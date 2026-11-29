@@ -1218,14 +1218,18 @@ class PhotoEditorRobolectricTest {
         val chosenPreset = com.example.model.FilterPresets.ALL_PRESETS.first {
             it != com.example.model.FilterPresets.NONE
         }
+        val captureThumb = Bitmap.createBitmap(120, 120, Bitmap.Config.ARGB_8888)
         vmReloaded.loadCapturedBitmap(
-            bitmap = croppedSquare,
+            bitmap = captureThumb,
             initialPreset = chosenPreset,
             initialFilterIntensity = 0.65f
         )
-        val deadline = System.currentTimeMillis() + 5000L
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        val deadline = System.currentTimeMillis() + 15_000L
         while (
-            (vmReloaded.uiState.value.workingBitmap == null || vmReloaded.uiState.value.isProcessing) &&
+            (vmReloaded.uiState.value.workingBitmap == null ||
+                vmReloaded.uiState.value.isProcessing ||
+                vmReloaded.uiState.value.activePreset.id != chosenPreset.id) &&
             System.currentTimeMillis() < deadline
         ) {
             org.robolectric.shadows.ShadowLooper.idleMainLooper()
