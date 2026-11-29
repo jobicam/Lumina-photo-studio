@@ -65,6 +65,7 @@ import androidx.compose.material.icons.filled.LensBlur
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.SwapVert
@@ -122,6 +123,7 @@ import com.example.ui.components.ReorderTabsModal
 import com.example.ui.components.RetouchPanel
 import com.example.ui.components.SaveOptionsModal
 import com.example.ui.components.SaveSuccessModal
+import com.example.ui.components.StampPanel
 import com.example.ui.components.StudioMotion
 import com.example.ui.components.bounceClickable
 import com.example.ui.components.editorTabIcon
@@ -187,6 +189,29 @@ fun PhotoEditorScreen(
         }
     }
 
+    val activeEditsCount = remember(
+        uiState.activePreset,
+        uiState.activeLut,
+        uiState.hasRetouchEdits,
+        uiState.adjustments,
+        uiState.colorGrade,
+        uiState.curves,
+        uiState.hsl,
+        uiState.activeFrame,
+        uiState.stamp
+    ) {
+        var c = 0
+        if (uiState.activePreset != com.example.model.FilterPresets.NONE || uiState.activeLut != null) c++
+        if (uiState.hasRetouchEdits) c++
+        if (!uiState.adjustments.isDefault) c++
+        if (!uiState.colorGrade.isDefault) c++
+        if (!uiState.curves.isDefault) c++
+        if (!uiState.hsl.isDefault) c++
+        if (uiState.activeFrame != com.example.model.FrameStyle.NONE) c++
+        if (uiState.stamp.hasVisibleEffect) c++
+        c
+    }
+
     // Intercept back button to return to Home screen
     BackHandler {
         viewModel.navigateTo(AppScreen.HOME)
@@ -206,12 +231,14 @@ fun PhotoEditorScreen(
                 canUndo = uiState.canUndo,
                 canRedo = uiState.canRedo,
                 isSplitView = uiState.isSplitView,
+                hasAnyEdits = activeEditsCount > 0,
                 lang = lang,
                 onNavigateHome = { viewModel.navigateTo(AppScreen.HOME) },
                 onOpenSettings = { viewModel.navigateTo(AppScreen.SETTINGS) },
                 onOpenPicker = { showPhotoPicker = true },
                 onOpenCamera = { showCamera = true },
                 onOpenReorderTabs = { showReorderTabsModal = true },
+                onResetAllEdits = { viewModel.resetAllEdits() },
                 onOpenWhatsNew = { showWhatsNew = true },
                 onCheckUpdates = { viewModel.checkForUpdates(openDialog = true) },
                 onUndo = { viewModel.undo() },
@@ -316,26 +343,6 @@ fun PhotoEditorScreen(
                 }
 
                 // Top-Right Compact Canvas Metadata & Active Look Pill (replaces duplicate floating Save button)
-                val activeEditsCount = remember(
-                    uiState.activePreset,
-                    uiState.activeLut,
-                    uiState.hasRetouchEdits,
-                    uiState.adjustments,
-                    uiState.colorGrade,
-                    uiState.curves,
-                    uiState.hsl,
-                    uiState.activeFrame
-                ) {
-                    var c = 0
-                    if (uiState.activePreset != com.example.model.FilterPresets.NONE || uiState.activeLut != null) c++
-                    if (uiState.hasRetouchEdits) c++
-                    if (!uiState.adjustments.isDefault) c++
-                    if (!uiState.colorGrade.isDefault) c++
-                    if (!uiState.curves.isDefault) c++
-                    if (!uiState.hsl.isDefault) c++
-                    if (uiState.activeFrame != com.example.model.FrameStyle.NONE) c++
-                    c
-                }
                 val activeBmp = uiState.displayBitmap
                 androidx.compose.animation.AnimatedVisibility(
                     visible = !uiState.isSplitView && activeBmp != null,
@@ -548,6 +555,7 @@ fun PhotoEditorScreen(
                             EditorTab.CURVES, EditorTab.COLOR_GRADE -> 296.dp
                             EditorTab.CROP -> 324.dp
                             EditorTab.RETOUCH -> 304.dp
+                            EditorTab.STAMPS -> 324.dp
                             EditorTab.ADJUST -> if (
                                 uiState.activeAdjustCategory == com.example.model.AdjustCategory.EFFECTS &&
                                 (uiState.adjustments.backgroundBlur > 0f || uiState.adjustments.motionBlurIntensity > 0f)
@@ -699,6 +707,25 @@ fun PhotoEditorScreen(
                                 onResetCrop = { viewModel.resetPendingCropRect() },
                                 activeFrame = uiState.activeFrame,
                                 onSelectFrame = { viewModel.selectFrame(it) },
+                                onOpenFrameStamps = { viewModel.openStampsTab() },
+                                lang = lang,
+                                hapticFeedback = hapticsEnabled
+                            )
+                            EditorTab.STAMPS -> StampPanel(
+                                stamp = uiState.stamp,
+                                activeFrame = uiState.activeFrame,
+                                onSelectStyle = { viewModel.selectStampStyle(it) },
+                                onLabelChanged = { viewModel.setStampLabel(it) },
+                                onSelectPosition = { viewModel.selectStampPosition(it) },
+                                onSelectColor = { viewModel.selectStampColor(it) },
+                                onOpacityChanged = { viewModel.setStampOpacity(it) },
+                                onSizeChanged = { viewModel.setStampSize(it) },
+                                onRotationChanged = { viewModel.setStampRotation(it) },
+                                onToggleDate = { viewModel.toggleStampDate() },
+                                onToggleFrameMargin = { viewModel.toggleStampFrameMargin() },
+                                onApplyPreset = { viewModel.applyStampPreset(it) },
+                                onReset = { viewModel.resetStamp() },
+                                onEditFinished = { viewModel.finishContinuousEdit() },
                                 lang = lang,
                                 hapticFeedback = hapticsEnabled
                             )
@@ -742,6 +769,7 @@ fun PhotoEditorScreen(
                                 EditorTab.CROP -> !uiState.pendingCropRect.isFull ||
                                     kotlin.math.abs(uiState.pendingStraightenDegrees) >= 0.1f ||
                                     uiState.activeFrame != com.example.model.FrameStyle.NONE
+                                EditorTab.STAMPS -> uiState.stamp.hasVisibleEffect
                             }
                             val tabInteraction = remember { MutableInteractionSource() }
                             val iconScale by animateFloatAsState(
@@ -844,12 +872,20 @@ fun PhotoEditorScreen(
         // CameraX Live Capture View
         if (showCamera) {
             CameraCaptureView(
-                onPhotoCaptured = { bitmap, preset ->
-                    viewModel.loadCapturedBitmap(bitmap, preset)
+                onPhotoCaptured = { bitmap, preset, intensity ->
+                    viewModel.loadCapturedBitmap(bitmap, preset, intensity)
                     showCamera = false
                 },
                 onClose = { showCamera = false },
                 defaultFrontCamera = uiState.settings.defaultFrontCamera,
+                defaultMirrorFrontCamera = uiState.settings.mirrorFrontCamera,
+                onMirrorFrontCameraChanged = { mirror ->
+                    viewModel.updateSettings { it.copy(mirrorFrontCamera = mirror) }
+                },
+                onOpenGallery = {
+                    showCamera = false
+                    showPhotoPicker = true
+                },
                 lang = lang,
                 modifier = Modifier.fillMaxSize()
             )
@@ -889,6 +925,8 @@ fun PhotoEditorScreen(
                 displayBitmap = uiState.displayBitmap!!,
                 initialFormat = uiState.settings.exportFormat,
                 initialQuality = uiState.settings.jpegQuality,
+                hasStamp = uiState.stamp.hasVisibleEffect,
+                activeFrame = uiState.activeFrame,
                 lang = lang,
                 onSave = { filename, format, quality, resolution ->
                     viewModel.saveToGallery(
@@ -927,12 +965,14 @@ private fun TopEditorBar(
     canUndo: Boolean,
     canRedo: Boolean,
     isSplitView: Boolean,
+    hasAnyEdits: Boolean,
     lang: com.example.model.AppLanguage,
     onNavigateHome: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenPicker: () -> Unit,
     onOpenCamera: () -> Unit,
     onOpenReorderTabs: () -> Unit,
+    onResetAllEdits: () -> Unit,
     onOpenWhatsNew: () -> Unit,
     onCheckUpdates: () -> Unit,
     onUndo: () -> Unit,
@@ -1154,6 +1194,29 @@ private fun TopEditorBar(
                             )
                         },
                         modifier = Modifier.testTag("editor_reorder_tabs_menu_item")
+                    )
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                text = AppStrings.resetAllEditsLabel(lang),
+                                color = if (hasAnyEdits) AccentAmber else TextDisabled,
+                                fontSize = 13.sp
+                            )
+                        },
+                        enabled = hasAnyEdits,
+                        onClick = {
+                            showMenu = false
+                            onResetAllEdits()
+                        },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Default.RestartAlt,
+                                contentDescription = null,
+                                tint = if (hasAnyEdits) AccentAmber else TextDisabled,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        modifier = Modifier.testTag("editor_reset_all_edits_menu_item")
                     )
                     DropdownMenuItem(
                         text = { Text(AppStrings.tabSettings(lang), color = TextPrimary, fontSize = 13.sp) },

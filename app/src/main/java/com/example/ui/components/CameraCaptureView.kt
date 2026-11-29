@@ -11,7 +11,9 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
@@ -22,6 +24,9 @@ import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -30,6 +35,10 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,6 +55,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -56,20 +66,28 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FlashAuto
 import androidx.compose.material.icons.filled.FlashOff
 import androidx.compose.material.icons.filled.FlashOn
+import androidx.compose.material.icons.filled.FlashlightOn
 import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -79,9 +97,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -90,34 +113,52 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.model.AppLanguage
+import com.example.model.CameraAspectRatio
+import com.example.model.CameraFlashMode
+import com.example.model.CameraFocusPoint
+import com.example.model.CameraGridMode
+import com.example.model.CameraStudioUtils
+import com.example.model.CameraTimerMode
 import com.example.model.FilterCategory
 import com.example.model.FilterPreset
 import com.example.model.FilterPresets
 import com.example.processing.BitmapProcessor
 import com.example.ui.theme.AccentAmber
 import com.example.ui.theme.AccentCyan
+import com.example.ui.theme.AccentPurple
 import com.example.ui.theme.StudioBackground
 import com.example.ui.theme.StudioBorder
 import com.example.ui.theme.StudioCard
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import com.example.util.AppStrings
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import kotlin.math.roundToInt
+
+private data class PendingCameraShot(
+    val bitmap: Bitmap,
+    val preset: FilterPreset,
+    val intensity: Float
+)
 
 @Composable
 fun CameraCaptureView(
-    onPhotoCaptured: (Bitmap, FilterPreset) -> Unit,
+    onPhotoCaptured: (Bitmap, FilterPreset, Float) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     defaultFrontCamera: Boolean = false,
+    defaultMirrorFrontCamera: Boolean = true,
+    onMirrorFrontCameraChanged: ((Boolean) -> Unit)? = null,
+    onOpenGallery: (() -> Unit)? = null,
     lang: AppLanguage = AppLanguage.SYSTEM
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-
-    BackHandler {
-        onClose()
-    }
+    val haptic = LocalHapticFeedback.current
+    val coroutineScope = rememberCoroutineScope()
 
     var hasCameraPermission by remember {
         mutableStateOf(
@@ -144,6 +185,7 @@ fun CameraCaptureView(
     }
 
     if (!hasCameraPermission) {
+        BackHandler { onClose() }
         // Permission Request Fallback Screen
         Box(
             modifier = modifier
@@ -195,7 +237,9 @@ fun CameraCaptureView(
                     onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) },
                     colors = ButtonDefaults.buttonColors(containerColor = AccentCyan),
                     shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.testTag("grant_camera_permission_button")
+                    modifier = Modifier
+                        .height(48.dp)
+                        .testTag("grant_camera_permission_button")
                 ) {
                     Text(AppStrings.grantPermission(lang), color = Color.Black, fontWeight = FontWeight.Bold)
                 }
@@ -205,7 +249,9 @@ fun CameraCaptureView(
                 Button(
                     onClick = onClose,
                     colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
-                    modifier = Modifier.testTag("cancel_camera_button")
+                    modifier = Modifier
+                        .height(48.dp)
+                        .testTag("cancel_camera_button")
                 ) {
                     Text(AppStrings.cancel(lang), color = TextSecondary)
                 }
@@ -214,34 +260,102 @@ fun CameraCaptureView(
         return
     }
 
-    // Camera Active
+    // Core CameraX State
     val initialLens = if (defaultFrontCamera) CameraSelector.LENS_FACING_FRONT else CameraSelector.LENS_FACING_BACK
     var lensFacing by remember(defaultFrontCamera) { mutableIntStateOf(initialLens) }
-    var flashMode by remember { mutableIntStateOf(ImageCapture.FLASH_MODE_OFF) }
+    var flashMode by remember { mutableStateOf(CameraFlashMode.OFF) }
     var imageCapture by remember { mutableStateOf<ImageCapture?>(null) }
+    var boundCamera by remember { mutableStateOf<Camera?>(null) }
     var isCapturing by remember { mutableStateOf(false) }
 
+    // Pro Controls State
+    var showProDrawer by remember { mutableStateOf(false) }
+    var aspectRatio by remember { mutableStateOf(CameraAspectRatio.FULL) }
+    var timerMode by remember { mutableStateOf(CameraTimerMode.OFF) }
+    var gridMode by remember { mutableStateOf(CameraGridMode.OFF) }
+    var mirrorFrontCamera by remember(defaultMirrorFrontCamera) { mutableStateOf(defaultMirrorFrontCamera) }
+    var quickReviewEnabled by remember { mutableStateOf(false) }
+
+    // Optical Zoom & Hardware Exposure State
+    var zoomRatio by remember { mutableFloatStateOf(1.0f) }
+    var minZoomRatio by remember { mutableFloatStateOf(1.0f) }
+    var maxZoomRatio by remember { mutableFloatStateOf(4.0f) }
+    var hasFlashUnit by remember { mutableStateOf(false) }
+    var exposureSupported by remember { mutableStateOf(false) }
+    var exposureIndex by remember { mutableIntStateOf(0) }
+    var exposureMin by remember { mutableIntStateOf(0) }
+    var exposureMax by remember { mutableIntStateOf(0) }
+    var exposureStep by remember { mutableFloatStateOf(0.33f) }
+
+    // Interactive Gesture & Capture Feedback State
+    var focusPoint by remember { mutableStateOf<CameraFocusPoint?>(null) }
+    var countdownSeconds by remember { mutableIntStateOf(0) }
+    var showFrontScreenFlash by remember { mutableStateOf(false) }
+    var showShutterBlink by remember { mutableStateOf(false) }
+    var lensSwitchTurns by remember { mutableIntStateOf(0) }
+    var pendingReviewShot by remember { mutableStateOf<PendingCameraShot?>(null) }
+
     // Live Filter Preview State
+    var selectedCategory by remember { mutableStateOf(FilterCategory.ALL) }
     var selectedPreset by remember { mutableStateOf(FilterPresets.NONE) }
+    var filterIntensity by remember { mutableFloatStateOf(1.0f) }
     var showFilterStrip by remember { mutableStateOf(true) }
     var livePreviewFrame by remember { mutableStateOf<Bitmap?>(null) }
     var isViewActive by remember { mutableStateOf(true) }
+
+    BackHandler {
+        when {
+            pendingReviewShot != null -> {
+                val bmp = pendingReviewShot?.bitmap
+                pendingReviewShot = null
+                if (bmp != null && !bmp.isRecycled) bmp.recycle()
+            }
+            countdownSeconds > 0 -> countdownSeconds = 0
+            showProDrawer -> showProDrawer = false
+            else -> onClose()
+        }
+    }
 
     DisposableEffect(Unit) {
         onDispose {
             isViewActive = false
             livePreviewFrame = null
+            val pending = pendingReviewShot?.bitmap
+            pendingReviewShot = null
+            if (pending != null && !pending.isRecycled) pending.recycle()
         }
     }
 
     val needLiveFrames by rememberUpdatedState(showFilterStrip || selectedPreset != FilterPresets.NONE)
     val activeLensFacing by rememberUpdatedState(lensFacing)
+    val currentMirrorFront by rememberUpdatedState(mirrorFrontCamera)
 
-    val presetColorFilters = remember {
+    val thumbnailColorFilters = remember {
         FilterPresets.ALL_PRESETS.associate { preset ->
             val androidMatrix = BitmapProcessor.buildPresetColorMatrix(preset, 1.0f)
             preset.id to ColorFilter.colorMatrix(ColorMatrix(androidMatrix.array))
         }
+    }
+
+    val activeColorFilter = remember(selectedPreset, filterIntensity) {
+        if (selectedPreset == FilterPresets.NONE || filterIntensity <= 0.01f) {
+            null
+        } else {
+            val androidMatrix = BitmapProcessor.buildPresetColorMatrix(selectedPreset, filterIntensity)
+            ColorFilter.colorMatrix(ColorMatrix(androidMatrix.array))
+        }
+    }
+
+    val categoryPresets = remember(selectedCategory) {
+        if (selectedCategory == FilterCategory.ALL) {
+            FilterPresets.ALL_PRESETS
+        } else {
+            listOf(FilterPresets.NONE) + FilterPresets.ALL_PRESETS.filter { it.category == selectedCategory }
+        }
+    }
+
+    val zoomPresets = remember(minZoomRatio, maxZoomRatio) {
+        CameraStudioUtils.buildZoomPresets(minZoomRatio, maxZoomRatio)
     }
 
     val previewView = remember {
@@ -255,10 +369,41 @@ fun CameraCaptureView(
         }
     }
 
-    LaunchedEffect(flashMode, imageCapture) {
-        imageCapture?.flashMode = flashMode
+    val applyZoomRatio: (Float) -> Unit = { target ->
+        val clamped = target.coerceIn(minZoomRatio, maxZoomRatio)
+        zoomRatio = clamped
+        boundCamera?.cameraControl?.setZoomRatio(clamped)
     }
 
+    val applyExposureIndex: (Int) -> Unit = { targetIndex ->
+        val clamped = targetIndex.coerceIn(exposureMin, exposureMax)
+        exposureIndex = clamped
+        boundCamera?.cameraControl?.setExposureCompensationIndex(clamped)
+    }
+
+    // Auto-clear focus reticle after 2.8 seconds
+    LaunchedEffect(focusPoint?.timestampMs) {
+        val ts = focusPoint?.timestampMs ?: return@LaunchedEffect
+        delay(2800L)
+        if (focusPoint?.timestampMs == ts) {
+            focusPoint = null
+        }
+    }
+
+    // Sync Flash & Torch mode with bound CameraX session
+    LaunchedEffect(flashMode, imageCapture, boundCamera, lensFacing, hasFlashUnit) {
+        val isFront = lensFacing == CameraSelector.LENS_FACING_FRONT
+        val captureFlash = when (flashMode) {
+            CameraFlashMode.OFF -> ImageCapture.FLASH_MODE_OFF
+            CameraFlashMode.AUTO -> ImageCapture.FLASH_MODE_AUTO
+            CameraFlashMode.ON, CameraFlashMode.TORCH -> ImageCapture.FLASH_MODE_ON
+        }
+        imageCapture?.flashMode = captureFlash
+        val enableTorch = !isFront && hasFlashUnit && flashMode == CameraFlashMode.TORCH
+        runCatching { boundCamera?.cameraControl?.enableTorch(enableTorch) }
+    }
+
+    // Bind CameraX Use Cases
     DisposableEffect(lensFacing, lifecycleOwner) {
         var activeProvider: ProcessCameraProvider? = null
         var disposed = false
@@ -266,6 +411,10 @@ fun CameraCaptureView(
         val mainExecutor = ContextCompat.getMainExecutor(context)
         var lastProcessedNs = 0L
         livePreviewFrame = null
+        focusPoint = null
+        if (lensFacing == CameraSelector.LENS_FACING_FRONT && flashMode == CameraFlashMode.TORCH) {
+            flashMode = CameraFlashMode.OFF
+        }
 
         val cameraProviderFuture = ProcessCameraProvider.getInstance(context)
         cameraProviderFuture.addListener({
@@ -278,9 +427,14 @@ fun CameraCaptureView(
                     it.setSurfaceProvider(previewView.surfaceProvider)
                 }
 
+                val captureFlash = when (flashMode) {
+                    CameraFlashMode.OFF -> ImageCapture.FLASH_MODE_OFF
+                    CameraFlashMode.AUTO -> ImageCapture.FLASH_MODE_AUTO
+                    CameraFlashMode.ON, CameraFlashMode.TORCH -> ImageCapture.FLASH_MODE_ON
+                }
                 val capture = ImageCapture.Builder()
                     .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
-                    .setFlashMode(flashMode)
+                    .setFlashMode(captureFlash)
                     .build()
 
                 imageCapture = capture
@@ -309,12 +463,13 @@ fun CameraCaptureView(
                                 val rotation = imageProxy.imageInfo.rotationDegrees
                                 val raw = imageProxy.toBitmap()
                                 val isFront = activeLensFacing == CameraSelector.LENS_FACING_FRONT
-                                val oriented = if (rotation != 0 || isFront) {
+                                val shouldMirror = isFront && currentMirrorFront
+                                val oriented = if (rotation != 0 || shouldMirror) {
                                     val matrix = Matrix()
                                     if (rotation != 0) {
                                         matrix.postRotate(rotation.toFloat())
                                     }
-                                    if (isFront) {
+                                    if (shouldMirror) {
                                         matrix.postScale(-1f, 1f)
                                     }
                                     val transformed = Bitmap.createBitmap(
@@ -351,7 +506,7 @@ fun CameraCaptureView(
                     .build()
 
                 cameraProvider.unbindAll()
-                try {
+                val camera = try {
                     cameraProvider.bindToLifecycle(
                         lifecycleOwner,
                         cameraSelector,
@@ -369,6 +524,21 @@ fun CameraCaptureView(
                         capture
                     )
                 }
+
+                boundCamera = camera
+                val zs = camera.cameraInfo.zoomState.value
+                minZoomRatio = zs?.minZoomRatio ?: 1.0f
+                maxZoomRatio = (zs?.maxZoomRatio ?: 4.0f).coerceAtLeast(minZoomRatio)
+                zoomRatio = 1.0f.coerceIn(minZoomRatio, maxZoomRatio)
+                camera.cameraControl.setZoomRatio(zoomRatio)
+
+                hasFlashUnit = camera.cameraInfo.hasFlashUnit()
+                val exp = camera.cameraInfo.exposureState
+                exposureSupported = exp.isExposureCompensationSupported
+                exposureMin = exp.exposureCompensationRange.lower
+                exposureMax = exp.exposureCompensationRange.upper
+                exposureStep = exp.exposureCompensationStep.toFloat()
+                exposureIndex = 0
             } catch (e: Exception) {
                 e.printStackTrace()
             }
@@ -376,6 +546,7 @@ fun CameraCaptureView(
 
         onDispose {
             disposed = true
+            boundCamera = null
             imageCapture = null
             livePreviewFrame = null
             activeProvider?.unbindAll()
@@ -383,143 +554,439 @@ fun CameraCaptureView(
         }
     }
 
+    val executeCapture: () -> Unit = rememberUpdatedState {
+        val capture = imageCapture
+        if (capture != null && !isCapturing) {
+            isCapturing = true
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            val appliedPreset = selectedPreset
+            val appliedIntensity = filterIntensity
+            val appliedAspect = aspectRatio
+            val isFrontCapture = lensFacing == CameraSelector.LENS_FACING_FRONT
+            val shouldMirrorSelfie = isFrontCapture && mirrorFrontCamera
+            val needScreenFillFlash = isFrontCapture &&
+                (flashMode == CameraFlashMode.ON || flashMode == CameraFlashMode.AUTO)
+
+            coroutineScope.launch {
+                if (needScreenFillFlash) {
+                    showFrontScreenFlash = true
+                    delay(170L)
+                }
+                showShutterBlink = true
+                delay(75L)
+                showShutterBlink = false
+
+                capture.takePicture(
+                    ContextCompat.getMainExecutor(context),
+                    object : ImageCapture.OnImageCapturedCallback() {
+                        override fun onCaptureSuccess(imageProxy: ImageProxy) {
+                            showFrontScreenFlash = false
+                            val rotationDegrees = imageProxy.imageInfo.rotationDegrees
+                            val rawBitmap = imageProxy.toBitmap()
+                            imageProxy.close()
+
+                            if (!isViewActive) {
+                                if (!rawBitmap.isRecycled) rawBitmap.recycle()
+                                isCapturing = false
+                                return
+                            }
+
+                            val orientedBitmap = if (rotationDegrees != 0 || shouldMirrorSelfie) {
+                                val matrix = Matrix().apply {
+                                    if (rotationDegrees != 0) {
+                                        postRotate(rotationDegrees.toFloat())
+                                    }
+                                    if (shouldMirrorSelfie) {
+                                        postScale(-1f, 1f)
+                                    }
+                                }
+                                val transformed = Bitmap.createBitmap(
+                                    rawBitmap, 0, 0, rawBitmap.width, rawBitmap.height, matrix, true
+                                )
+                                if (transformed !== rawBitmap) rawBitmap.recycle()
+                                transformed
+                            } else {
+                                rawBitmap
+                            }
+
+                            val finalBitmap = CameraStudioUtils.cropBitmapToAspectRatio(
+                                source = orientedBitmap,
+                                aspectRatio = appliedAspect
+                            )
+                            if (finalBitmap !== orientedBitmap && !orientedBitmap.isRecycled) {
+                                orientedBitmap.recycle()
+                            }
+
+                            isCapturing = false
+                            if (quickReviewEnabled) {
+                                val old = pendingReviewShot?.bitmap
+                                if (old != null && !old.isRecycled) old.recycle()
+                                pendingReviewShot = PendingCameraShot(
+                                    bitmap = finalBitmap,
+                                    preset = appliedPreset,
+                                    intensity = appliedIntensity
+                                )
+                            } else {
+                                onPhotoCaptured(finalBitmap, appliedPreset, appliedIntensity)
+                            }
+                        }
+
+                        override fun onError(exception: ImageCaptureException) {
+                            showFrontScreenFlash = false
+                            isCapturing = false
+                            if (!isViewActive) return
+                            Toast.makeText(
+                                context,
+                                AppStrings.cameraCaptureFailed(lang, exception.localizedMessage),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    }
+                )
+            }
+        }
+    }.value
+
+    // Countdown Timer Driver
+    LaunchedEffect(countdownSeconds) {
+        if (countdownSeconds > 0) {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            delay(1000L)
+            if (countdownSeconds > 1) {
+                countdownSeconds -= 1
+            } else if (countdownSeconds == 1) {
+                countdownSeconds = 0
+                executeCapture()
+            }
+        }
+    }
+
+    val currentApplyZoom by rememberUpdatedState(applyZoomRatio)
+    val currentZoomRatio by rememberUpdatedState(zoomRatio)
+    val currentBoundCamera by rememberUpdatedState(boundCamera)
+
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(Color.Black)
             .testTag("camera_capture_screen")
     ) {
-        // Base hardware CameraX PreviewView
-        AndroidView(
-            factory = { previewView },
-            modifier = Modifier.fillMaxSize()
-        )
-
-        // Real-time GPU ColorMatrix-filtered Live Viewfinder overlay when a filter preset is active
-        val frame = livePreviewFrame
-        if (selectedPreset != FilterPresets.NONE && frame != null && !frame.isRecycled) {
-            Image(
-                bitmap = frame.asImageBitmap(),
-                contentDescription = selectedPreset.name,
-                contentScale = ContentScale.Crop,
-                colorFilter = presetColorFilters[selectedPreset.id],
-                modifier = Modifier
-                    .fillMaxSize()
-                    .testTag("camera_filtered_viewfinder")
-            )
-        }
-
-        // Top Controls: Close, Live Filter Indicator, Filter Tray Toggle, Flash Toggle
-        Row(
+        // 1. Hardware CameraX Preview + Live Filter Layer + Gesture Surface
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+                .fillMaxSize()
+                .pointerInput(Unit) {
+                    detectTransformGestures { _, _, zoomChange, _ ->
+                        if (zoomChange != 1f) {
+                            currentApplyZoom(currentZoomRatio * zoomChange)
+                        }
+                    }
+                }
+                .pointerInput(Unit) {
+                    detectTapGestures { offset ->
+                        if (showProDrawer) {
+                            showProDrawer = false
+                            return@detectTapGestures
+                        }
+                        val cam = currentBoundCamera
+                        val factory = previewView.meteringPointFactory
+                        val point = factory.createPoint(offset.x, offset.y)
+                        val action = FocusMeteringAction.Builder(
+                            point,
+                            FocusMeteringAction.FLAG_AF or FocusMeteringAction.FLAG_AE or FocusMeteringAction.FLAG_AWB
+                        )
+                            .setAutoCancelDuration(3, TimeUnit.SECONDS)
+                            .build()
+                        focusPoint = CameraFocusPoint(
+                            x = offset.x,
+                            y = offset.y,
+                            locked = false,
+                            timestampMs = System.currentTimeMillis()
+                        )
+                        val future = cam?.cameraControl?.startFocusAndMetering(action)
+                        future?.addListener({
+                            runCatching {
+                                val res = future.get()
+                                focusPoint = focusPoint?.copy(locked = res.isFocusSuccessful)
+                            }
+                        }, ContextCompat.getMainExecutor(context))
+                    }
+                }
         ) {
-            IconButton(
-                onClick = onClose,
-                modifier = Modifier
-                    .size(48.dp)
-                    .background(Color.Black.copy(alpha = 0.55f), CircleShape)
-                    .testTag("close_camera_button")
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Close,
-                    contentDescription = AppStrings.cancel(lang),
-                    tint = Color.White
+            AndroidView(
+                factory = { previewView },
+                modifier = Modifier.fillMaxSize()
+            )
+
+            // Real-time GPU ColorMatrix-filtered Live Viewfinder overlay when a filter preset is active
+            val frame = livePreviewFrame
+            if (selectedPreset != FilterPresets.NONE && frame != null && !frame.isRecycled) {
+                Image(
+                    bitmap = frame.asImageBitmap(),
+                    contentDescription = selectedPreset.name,
+                    contentScale = ContentScale.Crop,
+                    colorFilter = activeColorFilter,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .testTag("camera_filtered_viewfinder")
                 )
             }
 
-            // Active Filter Badge Pill (toggles filter preview strip)
+            // Aspect Ratio Letterbox Mask & Viewfinder Guides
+            CameraAspectRatioMask(aspectRatio = aspectRatio)
+
+            // Composition Grid Overlay
+            CameraGridOverlay(gridMode = gridMode, aspectRatio = aspectRatio)
+
+            // Animated Tap-to-Focus Reticle
+            FocusReticleOverlay(focusPoint = focusPoint)
+        }
+
+        // Front Screen Fill-Flash Overlay
+        AnimatedVisibility(
+            visible = showFrontScreenFlash,
+            enter = fadeIn(tween(80)),
+            exit = fadeOut(tween(180))
+        ) {
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(
-                        if (selectedPreset != FilterPresets.NONE) AccentCyan.copy(alpha = 0.90f)
-                        else Color.Black.copy(alpha = 0.55f)
-                    )
-                    .border(
-                        width = 1.dp,
-                        color = if (selectedPreset != FilterPresets.NONE) AccentCyan else Color.White.copy(alpha = 0.25f),
-                        shape = RoundedCornerShape(20.dp)
-                    )
-                    .clickable { showFilterStrip = !showFilterStrip }
-                    .padding(horizontal = 12.dp, vertical = 7.dp)
-                    .testTag("camera_live_filter_badge")
+                    .fillMaxSize()
+                    .background(Color(0xF5FFF8EA))
+            )
+        }
+
+        // Brief Shutter Blink Feedback
+        AnimatedVisibility(
+            visible = showShutterBlink,
+            enter = fadeIn(tween(40)),
+            exit = fadeOut(tween(110))
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.White.copy(alpha = 0.55f))
+            )
+        }
+
+        // 2. Top Studio Bar + Expandable Pro Drawer
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .statusBarsPadding(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Default.AutoAwesome,
-                        contentDescription = AppStrings.liveFilters(lang),
-                        tint = if (selectedPreset != FilterPresets.NONE) Color.Black else AccentCyan,
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Spacer(modifier = Modifier.width(5.dp))
-                    Text(
-                        text = if (selectedPreset == FilterPresets.NONE) AppStrings.liveFilters(lang) else selectedPreset.name,
-                        color = if (selectedPreset != FilterPresets.NONE) Color.Black else Color.White,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                }
-            }
-
-            // Right Controls: Filter Tray Toggle + Flash Toggle
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Close button (48dp touch target)
                 IconButton(
-                    onClick = { showFilterStrip = !showFilterStrip },
-                    modifier = Modifier
-                        .size(48.dp)
-                        .background(
-                            if (showFilterStrip) AccentCyan.copy(alpha = 0.28f) else Color.Black.copy(alpha = 0.55f),
-                            CircleShape
-                        )
-                        .border(
-                            width = 1.dp,
-                            color = if (showFilterStrip) AccentCyan else Color.Transparent,
-                            shape = CircleShape
-                        )
-                        .testTag("toggle_camera_filters_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.AutoAwesome,
-                        contentDescription = AppStrings.liveFilters(lang),
-                        tint = if (showFilterStrip) AccentCyan else Color.White
-                    )
-                }
-
-                IconButton(
-                    onClick = {
-                        flashMode = when (flashMode) {
-                            ImageCapture.FLASH_MODE_OFF -> ImageCapture.FLASH_MODE_AUTO
-                            ImageCapture.FLASH_MODE_AUTO -> ImageCapture.FLASH_MODE_ON
-                            else -> ImageCapture.FLASH_MODE_OFF
-                        }
-                    },
+                    onClick = onClose,
                     modifier = Modifier
                         .size(48.dp)
                         .background(Color.Black.copy(alpha = 0.55f), CircleShape)
-                        .testTag("toggle_flash_button")
+                        .testTag("close_camera_button")
                 ) {
-                    val (flashIcon, flashColor) = when (flashMode) {
-                        ImageCapture.FLASH_MODE_ON -> Icons.Default.FlashOn to AccentAmber
-                        ImageCapture.FLASH_MODE_AUTO -> Icons.Default.FlashAuto to AccentCyan
-                        else -> Icons.Default.FlashOff to Color.White
-                    }
                     Icon(
-                        imageVector = flashIcon,
-                        contentDescription = "Toggle Flash",
-                        tint = flashColor
+                        imageVector = Icons.Default.Close,
+                        contentDescription = AppStrings.cancel(lang),
+                        tint = Color.White
                     )
                 }
+
+                // Active Filter + Aspect/Timer Pill
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(
+                                if (selectedPreset != FilterPresets.NONE) AccentCyan.copy(alpha = 0.92f)
+                                else Color.Black.copy(alpha = 0.55f)
+                            )
+                            .border(
+                                width = 1.dp,
+                                color = if (selectedPreset != FilterPresets.NONE) AccentCyan else Color.White.copy(alpha = 0.25f),
+                                shape = RoundedCornerShape(20.dp)
+                            )
+                            .clickable { showFilterStrip = !showFilterStrip }
+                            .padding(horizontal = 11.dp, vertical = 7.dp)
+                            .semantics(mergeDescendants = true) {}
+                            .testTag("camera_live_filter_badge")
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Default.AutoAwesome,
+                                contentDescription = AppStrings.liveFilters(lang),
+                                tint = if (selectedPreset != FilterPresets.NONE) Color.Black else AccentCyan,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Text(
+                                text = if (selectedPreset == FilterPresets.NONE) AppStrings.liveFilters(lang) else selectedPreset.name,
+                                color = if (selectedPreset != FilterPresets.NONE) Color.Black else Color.White,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+
+                    // Active timer / ratio indicator pill when customized
+                    if (timerMode != CameraTimerMode.OFF || aspectRatio != CameraAspectRatio.FULL) {
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(Color.Black.copy(alpha = 0.62f))
+                                .border(1.dp, AccentAmber.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
+                                .clickable { showProDrawer = !showProDrawer }
+                                .padding(horizontal = 8.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (aspectRatio != CameraAspectRatio.FULL) {
+                                Text(
+                                    text = aspectRatio.label,
+                                    color = AccentCyan,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            if (timerMode != CameraTimerMode.OFF) {
+                                Icon(
+                                    imageVector = Icons.Default.Timer,
+                                    contentDescription = null,
+                                    tint = AccentAmber,
+                                    modifier = Modifier.size(12.dp)
+                                )
+                                Text(
+                                    text = AppStrings.cameraTimerLabel(timerMode, lang),
+                                    color = AccentAmber,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Right Controls: Pro Drawer Toggle, Filter Tray Toggle, Flash Mode Toggle
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    val proHighlighted = showProDrawer ||
+                        aspectRatio != CameraAspectRatio.FULL ||
+                        timerMode != CameraTimerMode.OFF ||
+                        gridMode != CameraGridMode.OFF ||
+                        exposureIndex != 0
+                    IconButton(
+                        onClick = { showProDrawer = !showProDrawer },
+                        modifier = Modifier
+                            .size(48.dp)
+                            .background(
+                                if (showProDrawer) AccentPurple.copy(alpha = 0.34f)
+                                else if (proHighlighted) AccentPurple.copy(alpha = 0.18f)
+                                else Color.Black.copy(alpha = 0.55f),
+                                CircleShape
+                            )
+                            .border(
+                                width = 1.dp,
+                                color = if (proHighlighted) AccentPurple else Color.Transparent,
+                                shape = CircleShape
+                            )
+                            .testTag("toggle_camera_pro_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Tune,
+                            contentDescription = AppStrings.cameraProToolsLabel(lang),
+                            tint = if (proHighlighted) AccentPurple else Color.White
+                        )
+                    }
+
+                    IconButton(
+                        onClick = { showFilterStrip = !showFilterStrip },
+                        modifier = Modifier
+                            .size(48.dp)
+                            .background(
+                                if (showFilterStrip) AccentCyan.copy(alpha = 0.28f) else Color.Black.copy(alpha = 0.55f),
+                                CircleShape
+                            )
+                            .border(
+                                width = 1.dp,
+                                color = if (showFilterStrip) AccentCyan else Color.Transparent,
+                                shape = CircleShape
+                            )
+                            .testTag("toggle_camera_filters_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.AutoAwesome,
+                            contentDescription = AppStrings.liveFilters(lang),
+                            tint = if (showFilterStrip) AccentCyan else Color.White
+                        )
+                    }
+
+                    IconButton(
+                        onClick = {
+                            val isRearWithFlash = lensFacing == CameraSelector.LENS_FACING_BACK && hasFlashUnit
+                            flashMode = when (flashMode) {
+                                CameraFlashMode.OFF -> CameraFlashMode.AUTO
+                                CameraFlashMode.AUTO -> CameraFlashMode.ON
+                                CameraFlashMode.ON -> if (isRearWithFlash) CameraFlashMode.TORCH else CameraFlashMode.OFF
+                                CameraFlashMode.TORCH -> CameraFlashMode.OFF
+                            }
+                        },
+                        modifier = Modifier
+                            .size(48.dp)
+                            .background(Color.Black.copy(alpha = 0.55f), CircleShape)
+                            .testTag("toggle_flash_button")
+                    ) {
+                        val (flashIcon, flashColor) = when (flashMode) {
+                            CameraFlashMode.ON -> Icons.Default.FlashOn to AccentAmber
+                            CameraFlashMode.AUTO -> Icons.Default.FlashAuto to AccentCyan
+                            CameraFlashMode.TORCH -> Icons.Default.FlashlightOn to AccentAmber
+                            CameraFlashMode.OFF -> Icons.Default.FlashOff to Color.White
+                        }
+                        Icon(
+                            imageVector = flashIcon,
+                            contentDescription = AppStrings.cameraFlashLabel(flashMode, lang),
+                            tint = flashColor
+                        )
+                    }
+                }
             }
+
+            // Expandable Pro Control Drawer
+            CameraProControlDrawer(
+                visible = showProDrawer,
+                aspectRatio = aspectRatio,
+                timerMode = timerMode,
+                gridMode = gridMode,
+                exposureSupported = exposureSupported,
+                exposureIndex = exposureIndex,
+                exposureMin = exposureMin,
+                exposureMax = exposureMax,
+                exposureStep = exposureStep,
+                mirrorFrontCamera = mirrorFrontCamera,
+                quickReviewEnabled = quickReviewEnabled,
+                lang = lang,
+                onSelectAspectRatio = { aspectRatio = it },
+                onSelectTimerMode = { timerMode = it },
+                onSelectGridMode = { gridMode = it },
+                onExposureChange = { applyExposureIndex(it) },
+                onToggleMirrorFront = {
+                    val updated = !mirrorFrontCamera
+                    mirrorFrontCamera = updated
+                    onMirrorFrontCameraChanged?.invoke(updated)
+                },
+                onToggleQuickReview = { quickReviewEnabled = !quickReviewEnabled }
+            )
         }
 
-        // Bottom Stack: Live Filter Preview Strip + Shutter Controls
+        // 3. Bottom Stack: Zoom Bar + Live Filter Controls + Bottom Shutter Dock
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -527,29 +994,117 @@ fun CameraCaptureView(
                 .navigationBarsPadding(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            // Zoom Preset Pills
+            CameraZoomPillBar(
+                zoomRatio = zoomRatio,
+                presets = zoomPresets,
+                onSelectZoom = applyZoomRatio,
+                modifier = Modifier.padding(bottom = 10.dp)
+            )
+
+            // Live Filter Tray (Intensity Slider + Category Chips + Filter Thumbnails)
+            val frame = livePreviewFrame
             AnimatedVisibility(
                 visible = showFilterStrip,
                 enter = fadeIn() + slideInVertically { it / 2 },
                 exit = fadeOut() + slideOutVertically { it / 2 }
             ) {
-                Box(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = 14.dp)
-                        .background(Color.Black.copy(alpha = 0.45f))
-                        .padding(vertical = 10.dp)
-                        .testTag("camera_live_filter_strip")
+                        .padding(bottom = 12.dp)
+                        .background(Color.Black.copy(alpha = 0.56f))
+                        .padding(vertical = 8.dp)
+                        .testTag("camera_live_filter_strip"),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    // Live Filter Intensity Slider when a filter is selected
+                    AnimatedVisibility(visible = selectedPreset != FilterPresets.NONE) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(
+                                text = AppStrings.cameraFilterStrengthLabel(lang),
+                                color = TextSecondary,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Slider(
+                                value = filterIntensity,
+                                onValueChange = { filterIntensity = it.coerceIn(0.1f, 1.0f) },
+                                valueRange = 0.1f..1.0f,
+                                colors = SliderDefaults.colors(
+                                    thumbColor = AccentCyan,
+                                    activeTrackColor = AccentCyan,
+                                    inactiveTrackColor = Color.White.copy(alpha = 0.22f)
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(28.dp)
+                                    .testTag("camera_filter_intensity_slider")
+                            )
+                            Text(
+                                text = "${(filterIntensity * 100f).roundToInt()}%",
+                                color = AccentCyan,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+
+                    // Filter Category Chips
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .padding(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        FilterCategory.values().forEach { cat ->
+                            val isCatSelected = selectedCategory == cat
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(
+                                        if (isCatSelected) AccentCyan else Color.White.copy(alpha = 0.10f)
+                                    )
+                                    .clickable { selectedCategory = cat }
+                                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                                    .testTag("camera_filter_cat_${cat.name.lowercase()}"),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = AppStrings.filterCategory(cat, lang),
+                                    color = if (isCatSelected) Color.Black else Color.White,
+                                    fontSize = 10.sp,
+                                    fontWeight = if (isCatSelected) FontWeight.Bold else FontWeight.Medium,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        }
+                    }
+
+                    // Filter Thumbnails Row
                     LazyRow(
                         contentPadding = PaddingValues(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        items(FilterPresets.ALL_PRESETS, key = { it.id }) { preset ->
+                        items(categoryPresets, key = { it.id }) { preset ->
                             val isSelected = selectedPreset.id == preset.id
+                            val thumbFilter = if (isSelected && preset != FilterPresets.NONE) {
+                                activeColorFilter
+                            } else {
+                                thumbnailColorFilters[preset.id]
+                            }
                             CameraLiveFilterItem(
                                 preset = preset,
                                 liveFrame = frame,
-                                colorFilter = presetColorFilters[preset.id],
+                                colorFilter = thumbFilter,
                                 isSelected = isSelected,
                                 onClick = { selectedPreset = preset }
                             )
@@ -558,96 +1113,95 @@ fun CameraCaptureView(
                 }
             }
 
-            // Bottom Controls: Flip Camera & Shutter Button
+            // Bottom Controls: Gallery Shortcut, Animated Shutter Button, Lens Switch
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 28.dp, start = 32.dp, end = 32.dp),
+                    .padding(bottom = 24.dp, start = 28.dp, end = 28.dp),
                 horizontalArrangement = Arrangement.SpaceAround,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Spacer for balance
-                Spacer(modifier = Modifier.size(48.dp))
+                // Gallery Import Shortcut
+                if (onOpenGallery != null) {
+                    IconButton(
+                        onClick = onOpenGallery,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .background(Color.Black.copy(alpha = 0.55f), CircleShape)
+                            .border(1.dp, Color.White.copy(alpha = 0.18f), CircleShape)
+                            .testTag("camera_gallery_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.PhotoLibrary,
+                            contentDescription = AppStrings.cameraGalleryShortcut(lang),
+                            tint = Color.White
+                        )
+                    }
+                } else {
+                    Spacer(modifier = Modifier.size(48.dp))
+                }
 
-                // Main Shutter Button
+                // Main Shutter Button with spring press feedback
+                val shutterInteraction = remember { MutableInteractionSource() }
+                val ringColor = when {
+                    countdownSeconds > 0 -> AccentAmber
+                    selectedPreset != FilterPresets.NONE -> AccentCyan
+                    else -> Color.White.copy(alpha = 0.28f)
+                }
                 Box(
                     modifier = Modifier
-                        .size(76.dp)
+                        .size(78.dp)
+                        .pressBounce(shutterInteraction, pressedScale = 0.90f, enabled = !isCapturing)
                         .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.2f))
+                        .background(ringColor.copy(alpha = 0.24f))
+                        .border(2.5.dp, ringColor, CircleShape)
                         .padding(6.dp)
                         .clip(CircleShape)
                         .background(Color.White)
-                        .border(3.dp, Color.Black.copy(alpha = 0.2f), CircleShape)
-                        .clickable(enabled = !isCapturing) {
-                            val capture = imageCapture ?: return@clickable
-                            isCapturing = true
-                            val appliedPreset = selectedPreset
-                            val isFrontCapture = lensFacing == CameraSelector.LENS_FACING_FRONT
-
-                            capture.takePicture(
-                                ContextCompat.getMainExecutor(context),
-                                object : ImageCapture.OnImageCapturedCallback() {
-                                    override fun onCaptureSuccess(imageProxy: ImageProxy) {
-                                        val rotationDegrees = imageProxy.imageInfo.rotationDegrees
-                                        val rawBitmap = imageProxy.toBitmap()
-                                        imageProxy.close()
-
-                                        if (!isViewActive) {
-                                            if (!rawBitmap.isRecycled) rawBitmap.recycle()
-                                            isCapturing = false
-                                            return
-                                        }
-
-                                        val finalBitmap = if (rotationDegrees != 0 || isFrontCapture) {
-                                            val matrix = Matrix().apply {
-                                                if (rotationDegrees != 0) {
-                                                    postRotate(rotationDegrees.toFloat())
-                                                }
-                                                if (isFrontCapture) {
-                                                    postScale(-1f, 1f)
-                                                }
-                                            }
-                                            val transformed = Bitmap.createBitmap(
-                                                rawBitmap, 0, 0, rawBitmap.width, rawBitmap.height, matrix, true
-                                            )
-                                            if (transformed !== rawBitmap) rawBitmap.recycle()
-                                            transformed
-                                        } else {
-                                            rawBitmap
-                                        }
-
-                                        isCapturing = false
-                                        onPhotoCaptured(finalBitmap, appliedPreset)
-                                    }
-
-                                    override fun onError(exception: ImageCaptureException) {
-                                        isCapturing = false
-                                        if (!isViewActive) return
-                                        Toast.makeText(
-                                            context,
-                                            AppStrings.cameraCaptureFailed(lang, exception.localizedMessage),
-                                            Toast.LENGTH_SHORT
-                                        ).show()
-                                    }
-                                }
-                            )
+                        .clickable(
+                            interactionSource = shutterInteraction,
+                            indication = null,
+                            enabled = !isCapturing
+                        ) {
+                            if (countdownSeconds > 0) {
+                                countdownSeconds = 0
+                            } else if (timerMode != CameraTimerMode.OFF) {
+                                countdownSeconds = timerMode.seconds
+                            } else {
+                                executeCapture()
+                            }
                         }
                         .testTag("camera_shutter_button"),
                     contentAlignment = Alignment.Center
                 ) {
-                    if (isCapturing) {
-                        CircularProgressIndicator(
-                            color = Color.Black,
-                            strokeWidth = 3.dp,
-                            modifier = Modifier.size(32.dp)
-                        )
+                    when {
+                        isCapturing -> {
+                            CircularProgressIndicator(
+                                color = Color.Black,
+                                strokeWidth = 3.dp,
+                                modifier = Modifier.size(30.dp)
+                            )
+                        }
+                        timerMode != CameraTimerMode.OFF -> {
+                            Icon(
+                                imageVector = Icons.Default.Timer,
+                                contentDescription = AppStrings.cameraTimerTitle(lang),
+                                tint = Color.Black,
+                                modifier = Modifier.size(28.dp)
+                            )
+                        }
                     }
                 }
 
-                // Switch Camera Lens (Front / Back)
+                // Switch Camera Lens (Front / Back) with flip rotation animation
+                val switchRotation by animateFloatAsState(
+                    targetValue = lensSwitchTurns * 180f,
+                    animationSpec = spring(stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow),
+                    label = "camera_lens_switch_rot"
+                )
                 IconButton(
                     onClick = {
+                        lensSwitchTurns += 1
                         lensFacing = if (lensFacing == CameraSelector.LENS_FACING_BACK) {
                             CameraSelector.LENS_FACING_FRONT
                         } else {
@@ -657,15 +1211,54 @@ fun CameraCaptureView(
                     modifier = Modifier
                         .size(48.dp)
                         .background(Color.Black.copy(alpha = 0.55f), CircleShape)
+                        .border(1.dp, Color.White.copy(alpha = 0.18f), CircleShape)
                         .testTag("switch_camera_lens_button")
                 ) {
                     Icon(
                         imageVector = Icons.Default.Cameraswitch,
                         contentDescription = "Switch Camera",
-                        tint = Color.White
+                        tint = Color.White,
+                        modifier = Modifier.graphicsLayer { rotationZ = switchRotation }
                     )
                 }
             }
+        }
+
+        // 4. Countdown Overlay
+        if (countdownSeconds > 0) {
+            CameraCountdownOverlay(
+                secondsRemaining = countdownSeconds,
+                lang = lang,
+                onCancel = { countdownSeconds = 0 }
+            )
+        }
+
+        // 5. Post-Capture Quick Review Overlay
+        val reviewShot = pendingReviewShot
+        if (reviewShot != null && !reviewShot.bitmap.isRecycled) {
+            val reviewFilter = remember(reviewShot.preset, reviewShot.intensity) {
+                if (reviewShot.preset == FilterPresets.NONE || reviewShot.intensity <= 0.01f) {
+                    null
+                } else {
+                    val m = BitmapProcessor.buildPresetColorMatrix(reviewShot.preset, reviewShot.intensity)
+                    ColorFilter.colorMatrix(ColorMatrix(m.array))
+                }
+            }
+            CameraQuickReviewOverlay(
+                bitmap = reviewShot.bitmap,
+                colorFilter = reviewFilter,
+                aspectRatio = aspectRatio,
+                lang = lang,
+                onRetake = {
+                    val bmp = reviewShot.bitmap
+                    pendingReviewShot = null
+                    if (!bmp.isRecycled) bmp.recycle()
+                },
+                onUsePhoto = {
+                    pendingReviewShot = null
+                    onPhotoCaptured(reviewShot.bitmap, reviewShot.preset, reviewShot.intensity)
+                }
+            )
         }
     }
 }
@@ -683,6 +1276,7 @@ private fun CameraLiveFilterItem(
         modifier = Modifier
             .width(66.dp)
             .clickable(onClick = onClick)
+            .semantics(mergeDescendants = true) {}
             .testTag("camera_filter_${preset.id}")
     ) {
         Box(

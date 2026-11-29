@@ -40,7 +40,12 @@ import com.example.model.RetouchType
 import com.example.model.SavedImageInfo
 import com.example.model.SculptMode
 import com.example.model.SingleCurve
+import com.example.model.StampInkColor
+import com.example.model.StampPosition
+import com.example.model.StampPreset
 import com.example.model.StrokePoint
+import com.example.model.StudioStampState
+import com.example.model.StudioStampStyle
 import com.example.model.TransformState
 import com.example.model.UpdateStatus
 import com.example.model.UserSettings
@@ -77,7 +82,8 @@ enum class EditorTab(val label: String) {
     COLOR_GRADE("Grade"),
     CURVES("Curves"),
     HSL("HSL"),
-    CROP("Crop")
+    CROP("Crop"),
+    STAMPS("Stamps")
 }
 
 data class EditorHistorySnapshot(
@@ -93,6 +99,7 @@ data class EditorHistorySnapshot(
     val hsl: HslState,
     val transform: TransformState,
     val activeFrame: FrameStyle = FrameStyle.NONE,
+    val stamp: StudioStampState = StudioStampState(),
     val hasRetouchEdits: Boolean = false
 )
 
@@ -123,6 +130,7 @@ data class EditorUiState(
     val pendingStraightenDegrees: Float = 0f,
     val cropGridStyle: CropGridStyle = CropGridStyle.RULE_OF_THIRDS,
     val activeFrame: FrameStyle = FrameStyle.NONE,
+    val stamp: StudioStampState = StudioStampState(),
     // Retouch state
     val activeRetouchTool: RetouchType = RetouchType.SKIN_SMOOTH,
     val brushRadius: Float = RetouchType.SKIN_SMOOTH.defaultRadius,
@@ -162,10 +170,13 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
     private val prefs = application.getSharedPreferences("lumina_settings_prefs", Context.MODE_PRIVATE)
     private val versionPrefs = application.getSharedPreferences("lumina_version_prefs", Context.MODE_PRIVATE)
     private val initialSettings = loadSettings()
+    private val initialStampLabel = prefs.getString("stamp_saved_label", StudioStampState.DEFAULT_STAMP_LABEL)
+        ?.takeIf { it.isNotBlank() } ?: StudioStampState.DEFAULT_STAMP_LABEL
     private val _uiState = MutableStateFlow(
         EditorUiState(
             settings = initialSettings,
             cropGridStyle = initialSettings.defaultCropGridStyle,
+            stamp = StudioStampState(label = initialStampLabel),
             lastUpdateCheckMillis = prefs.getLong("last_update_check_ms", 0L),
             upgradedFromVersion = migrateFromOlderVersionIfNeeded(application)
         )
@@ -261,6 +272,7 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
             jpegQuality = prefs.getInt("jpeg_quality", 95).coerceIn(70, 100),
             maxResolution = prefs.getInt("max_resolution", 2048),
             defaultFrontCamera = prefs.getBoolean("default_front_camera", false),
+            mirrorFrontCamera = prefs.getBoolean("mirror_front_camera", true),
             showGridOverlay = prefs.getBoolean("show_grid_overlay", false),
             hapticFeedback = prefs.getBoolean("haptic_feedback", true),
             autoSaveDrafts = prefs.getBoolean("auto_save_drafts", true),
@@ -280,6 +292,7 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
             .putInt("jpeg_quality", s.jpegQuality)
             .putInt("max_resolution", s.maxResolution)
             .putBoolean("default_front_camera", s.defaultFrontCamera)
+            .putBoolean("mirror_front_camera", s.mirrorFrontCamera)
             .putBoolean("show_grid_overlay", s.showGridOverlay)
             .putBoolean("haptic_feedback", s.hapticFeedback)
             .putBoolean("auto_save_drafts", s.autoSaveDrafts)
@@ -630,7 +643,11 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
-    fun loadCapturedBitmap(bitmap: Bitmap, initialPreset: FilterPreset = FilterPresets.NONE) {
+    fun loadCapturedBitmap(
+        bitmap: Bitmap,
+        initialPreset: FilterPreset = FilterPresets.NONE,
+        initialFilterIntensity: Float = 1.0f
+    ) {
         viewModelScope.launch {
             _uiState.update { it.copy(isProcessing = true) }
             val loaded = withContext(Dispatchers.Default) {
@@ -639,7 +656,13 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
                 val hist = BitmapProcessor.calculateHistogram(scaled)
                 scaled to hist
             }
-            setNewInitialBitmap(loaded.first, loaded.second, autoNavigate = true, initialPreset = initialPreset)
+            setNewInitialBitmap(
+                bitmap = loaded.first,
+                initialHistogram = loaded.second,
+                autoNavigate = true,
+                initialPreset = initialPreset,
+                initialFilterIntensity = initialFilterIntensity
+            )
             if (initialPreset != FilterPresets.NONE) {
                 triggerRender()
             }
@@ -652,6 +675,7 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
         initialHistogram: HistogramData? = null,
         autoNavigate: Boolean = true,
         initialPreset: FilterPreset = FilterPresets.NONE,
+        initialFilterIntensity: Float = 1.0f,
         initialTab: EditorTab = EditorTab.FILTERS
     ) {
         renderJob?.cancel()
@@ -669,7 +693,7 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
                 activeTab = initialTab,
                 activeAdjustCategory = AdjustCategory.LIGHT,
                 activePreset = initialPreset,
-                filterIntensity = 1.0f,
+                filterIntensity = initialFilterIntensity.coerceIn(0f, 1f),
                 adjustments = AdjustmentState(),
                 colorGrade = ColorGradeState(),
                 activeLut = null,
@@ -682,6 +706,12 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
                 pendingCropRect = CropRect(),
                 pendingStraightenDegrees = 0f,
                 activeFrame = FrameStyle.NONE,
+                stamp = StudioStampState(
+                    style = StudioStampStyle.NONE,
+                    label = prefs.getString("stamp_saved_label", StudioStampState.DEFAULT_STAMP_LABEL)
+                        ?.takeIf { t -> t.isNotBlank() }
+                        ?: StudioStampState.DEFAULT_STAMP_LABEL
+                ),
                 hasRetouchEdits = false,
                 isEraser = false,
                 isSplitView = false,
@@ -722,6 +752,7 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
             hsl = state.hsl,
             transform = state.transform,
             activeFrame = state.activeFrame,
+            stamp = state.stamp,
             hasRetouchEdits = state.hasRetouchEdits
         )
         undoStack.add(snapshot)
@@ -752,6 +783,7 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
             hsl = currentState.hsl,
             transform = currentState.transform,
             activeFrame = currentState.activeFrame,
+            stamp = currentState.stamp,
             hasRetouchEdits = currentState.hasRetouchEdits
         )
         redoStack.add(redoSnapshot)
@@ -778,6 +810,7 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
                 pendingCropRect = CropRect(),
                 pendingStraightenDegrees = 0f,
                 activeFrame = previous.activeFrame,
+                stamp = previous.stamp,
                 hasRetouchEdits = previous.hasRetouchEdits,
                 canUndo = undoStack.isNotEmpty(),
                 canRedo = true
@@ -806,6 +839,7 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
             hsl = currentState.hsl,
             transform = currentState.transform,
             activeFrame = currentState.activeFrame,
+            stamp = currentState.stamp,
             hasRetouchEdits = currentState.hasRetouchEdits
         )
         undoStack.add(undoSnapshot)
@@ -832,6 +866,7 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
                 pendingCropRect = CropRect(),
                 pendingStraightenDegrees = 0f,
                 activeFrame = next.activeFrame,
+                stamp = next.stamp,
                 hasRetouchEdits = next.hasRetouchEdits,
                 canUndo = true,
                 canRedo = redoStack.isNotEmpty()
@@ -1556,6 +1591,198 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
         triggerRender()
     }
 
+    // --- STUDIO STAMPS ---
+    fun openStampsTab() {
+        continuousEditSnapshotted = false
+        _uiState.update {
+            val nextStamp = if (it.stamp.style == StudioStampStyle.NONE) {
+                it.stamp.copy(
+                    style = StudioStampStyle.EDITION_BLOCK,
+                    placeInFrameMargin = it.activeFrame != FrameStyle.NONE
+                )
+            } else {
+                it.stamp
+            }
+            it.copy(
+                activeTab = EditorTab.STAMPS,
+                stamp = nextStamp
+            )
+        }
+        triggerRender()
+    }
+
+    fun selectStampStyle(style: StudioStampStyle) {
+        continuousEditSnapshotted = false
+        pushHistory()
+        _uiState.update {
+            it.copy(stamp = it.stamp.copy(style = style))
+        }
+        triggerRender()
+    }
+
+    fun setStampLabel(label: String) {
+        val clipped = label.take(32)
+        beginContinuousEdit()
+        if (clipped.isNotBlank()) {
+            prefs.edit().putString("stamp_saved_label", clipped).apply()
+        }
+        _uiState.update {
+            val nextStyle = if (it.stamp.style == StudioStampStyle.NONE && clipped.isNotBlank()) {
+                StudioStampStyle.EXIF_BADGE
+            } else {
+                it.stamp.style
+            }
+            it.copy(stamp = it.stamp.copy(label = clipped, style = nextStyle))
+        }
+        triggerRender()
+    }
+
+    fun selectStampPosition(position: StampPosition) {
+        continuousEditSnapshotted = false
+        pushHistory()
+        _uiState.update {
+            val nextStyle = if (it.stamp.style == StudioStampStyle.NONE) StudioStampStyle.CIRCULAR_SEAL else it.stamp.style
+            it.copy(stamp = it.stamp.copy(position = position, style = nextStyle))
+        }
+        triggerRender()
+    }
+
+    fun selectStampColor(color: StampInkColor) {
+        continuousEditSnapshotted = false
+        pushHistory()
+        _uiState.update {
+            val nextStyle = if (it.stamp.style == StudioStampStyle.NONE) StudioStampStyle.CIRCULAR_SEAL else it.stamp.style
+            it.copy(stamp = it.stamp.copy(color = color, style = nextStyle))
+        }
+        triggerRender()
+    }
+
+    fun setStampOpacity(opacity: Float) {
+        beginContinuousEdit()
+        _uiState.update {
+            val nextStyle = if (it.stamp.style == StudioStampStyle.NONE) StudioStampStyle.CIRCULAR_SEAL else it.stamp.style
+            it.copy(stamp = it.stamp.copy(opacity = opacity.coerceIn(0.15f, 1.0f), style = nextStyle))
+        }
+        triggerRender()
+    }
+
+    fun setStampSize(sizeScale: Float) {
+        beginContinuousEdit()
+        _uiState.update {
+            val nextStyle = if (it.stamp.style == StudioStampStyle.NONE) StudioStampStyle.CIRCULAR_SEAL else it.stamp.style
+            it.copy(stamp = it.stamp.copy(sizeScale = sizeScale.coerceIn(0.6f, 1.8f), style = nextStyle))
+        }
+        triggerRender()
+    }
+
+    fun setStampRotation(degrees: Float) {
+        val clamped = degrees.coerceIn(-15f, 15f)
+        val snapped = if (kotlin.math.abs(clamped) < 0.8f) 0f else clamped
+        beginContinuousEdit()
+        _uiState.update {
+            val nextStyle = if (it.stamp.style == StudioStampStyle.NONE) StudioStampStyle.CIRCULAR_SEAL else it.stamp.style
+            it.copy(stamp = it.stamp.copy(rotationDegrees = snapped, style = nextStyle))
+        }
+        triggerRender()
+    }
+
+    fun toggleStampDate() {
+        continuousEditSnapshotted = false
+        pushHistory()
+        _uiState.update {
+            val nextStyle = if (it.stamp.style == StudioStampStyle.NONE) StudioStampStyle.EXIF_BADGE else it.stamp.style
+            it.copy(stamp = it.stamp.copy(includeDate = !it.stamp.includeDate, style = nextStyle))
+        }
+        triggerRender()
+    }
+
+    fun toggleStampFrameMargin() {
+        continuousEditSnapshotted = false
+        pushHistory()
+        _uiState.update {
+            val nextMargin = !it.stamp.placeInFrameMargin
+            val nextStampStyle = if (nextMargin && it.stamp.style == StudioStampStyle.NONE) {
+                StudioStampStyle.EDITION_BLOCK
+            } else {
+                it.stamp.style
+            }
+            it.copy(stamp = it.stamp.copy(placeInFrameMargin = nextMargin, style = nextStampStyle))
+        }
+        triggerRender()
+    }
+
+    fun applyStampPreset(preset: StampPreset) {
+        val lang = _uiState.value.settings.appLanguage
+        continuousEditSnapshotted = false
+        pushHistory()
+        prefs.edit().putString("stamp_saved_label", preset.label).apply()
+        _uiState.update {
+            it.copy(
+                stamp = it.stamp.copy(
+                    style = preset.style,
+                    label = preset.label,
+                    position = preset.position,
+                    color = preset.color,
+                    opacity = preset.opacity,
+                    sizeScale = preset.sizeScale,
+                    rotationDegrees = preset.rotationDegrees,
+                    includeDate = preset.includeDate
+                ),
+                statusMessage = AppStrings.statusStampPresetApplied(preset, lang)
+            )
+        }
+        triggerRender()
+    }
+
+    fun resetStamp() {
+        val lang = _uiState.value.settings.appLanguage
+        continuousEditSnapshotted = false
+        pushHistory()
+        val savedLabel = prefs.getString("stamp_saved_label", StudioStampState.DEFAULT_STAMP_LABEL)
+            ?.takeIf { it.isNotBlank() } ?: StudioStampState.DEFAULT_STAMP_LABEL
+        _uiState.update {
+            it.copy(
+                stamp = StudioStampState(style = StudioStampStyle.NONE, label = savedLabel),
+                statusMessage = AppStrings.statusStampReset(lang)
+            )
+        }
+        triggerRender()
+    }
+
+    fun resetAllEdits() {
+        val state = _uiState.value
+        val orig = state.originalBitmap ?: return
+        val lang = state.settings.appLanguage
+        continuousEditSnapshotted = false
+        pushHistory(isBitmapMutated = true)
+        val cleanCopy = orig.copy(Bitmap.Config.ARGB_8888, true)
+        val savedLabel = prefs.getString("stamp_saved_label", StudioStampState.DEFAULT_STAMP_LABEL)
+            ?.takeIf { it.isNotBlank() } ?: StudioStampState.DEFAULT_STAMP_LABEL
+        _uiState.update {
+            it.copy(
+                workingBitmap = cleanCopy,
+                adjustments = AdjustmentState(),
+                activePreset = FilterPresets.NONE,
+                filterIntensity = 1.0f,
+                colorGrade = ColorGradeState(),
+                activeLut = null,
+                lutIntensity = 1.0f,
+                curves = CurvesState(),
+                hsl = HslState(),
+                transform = TransformState(),
+                selectedCropRatio = CropAspectRatio.FREE,
+                isCropRatioInverted = false,
+                pendingCropRect = CropRect(),
+                pendingStraightenDegrees = 0f,
+                activeFrame = FrameStyle.NONE,
+                stamp = StudioStampState(style = StudioStampStyle.NONE, label = savedLabel),
+                hasRetouchEdits = false,
+                statusMessage = AppStrings.statusAllEditsReset(lang)
+            )
+        }
+        triggerRender()
+    }
+
     private fun applyTransformInternal(transformUpdate: (TransformState) -> TransformState) {
         val lang = _uiState.value.settings.appLanguage
 
@@ -1642,7 +1869,8 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
                     frameStyle = state.activeFrame,
                     colorGrade = state.colorGrade,
                     lut = state.activeLut,
-                    lutIntensity = state.lutIntensity
+                    lutIntensity = state.lutIntensity,
+                    stamp = state.stamp
                 )
                 ensureActive()
                 val h = BitmapProcessor.calculateHistogram(r)

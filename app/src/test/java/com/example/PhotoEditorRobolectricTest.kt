@@ -323,8 +323,8 @@ class PhotoEditorRobolectricTest {
         assertEquals("https://example.com/version.json", state.settings.updateFeedUrl)
         assertEquals("2.4.0", state.upgradedFromVersion)
         assertEquals(BuildConfig.VERSION_CODE, settingsPrefs.getInt("last_migrated_version_code", 0))
-        assertEquals("2.11.0", BuildConfig.VERSION_NAME)
-        assertEquals(18, BuildConfig.VERSION_CODE)
+        assertEquals("2.12.0", BuildConfig.VERSION_NAME)
+        assertEquals(19, BuildConfig.VERSION_CODE)
     }
 
     @Test
@@ -1041,5 +1041,199 @@ class PhotoEditorRobolectricTest {
         assertEquals(com.example.model.CropGridStyle.RULE_OF_THIRDS, resetState.settings.defaultCropGridStyle)
         assertTrue(resetState.settings.autoSaveDrafts)
         assertEquals(com.example.model.UserSettings.DEFAULT_EDITOR_TAB_ORDER, resetState.settings.editorTabOrder)
+    }
+
+    @Test
+    fun testStudioStamps_tiltFrameMarginPresetsAndPersistence() {
+        val src = Bitmap.createBitmap(180, 140, Bitmap.Config.ARGB_8888)
+        src.eraseColor(Color.rgb(180, 190, 200))
+
+        // 1. NONE stamp returns source reference unchanged
+        val untouched = com.example.processing.StampRenderer.applyStudioStamp(
+            source = src,
+            stamp = com.example.model.StudioStampState(style = com.example.model.StudioStampStyle.NONE)
+        )
+        assertTrue("NONE studio stamp should bypass copying", untouched === src)
+
+        // 2. Every visible StudioStampStyle renders with optional tilt onto a fresh bitmap copy of equal dimensions
+        com.example.model.StudioStampStyle.values()
+            .filter { it != com.example.model.StudioStampStyle.NONE }
+            .forEach { style ->
+                val stamped = com.example.processing.StampRenderer.applyStudioStamp(
+                    source = src,
+                    stamp = com.example.model.StudioStampState(
+                        style = style,
+                        label = "STUDIO TEST",
+                        rotationDegrees = -8.5f,
+                        includeDate = true
+                    ),
+                    dateOverride = "2025.03.10"
+                )
+                assertTrue("Stamp style $style should allocate fresh bitmap", stamped !== src)
+                assertEquals(src.width, stamped.width)
+                assertEquals(src.height, stamped.height)
+            }
+
+        // 3. Verify proportional anchor box placement across all 7 anchor positions
+        val tl = com.example.processing.StampRenderer.anchorBoxOrigin(1000, 800, 800f, 120f, 36f, com.example.model.StampPosition.TOP_LEFT)
+        val tc = com.example.processing.StampRenderer.anchorBoxOrigin(1000, 800, 800f, 120f, 36f, com.example.model.StampPosition.TOP_CENTER)
+        val tr = com.example.processing.StampRenderer.anchorBoxOrigin(1000, 800, 800f, 120f, 36f, com.example.model.StampPosition.TOP_RIGHT)
+        val ctr = com.example.processing.StampRenderer.anchorBoxOrigin(1000, 800, 800f, 120f, 36f, com.example.model.StampPosition.CENTER)
+        val bl = com.example.processing.StampRenderer.anchorBoxOrigin(1000, 800, 800f, 120f, 36f, com.example.model.StampPosition.BOTTOM_LEFT)
+        val bc = com.example.processing.StampRenderer.anchorBoxOrigin(1000, 800, 800f, 120f, 36f, com.example.model.StampPosition.BOTTOM_CENTER)
+        val br = com.example.processing.StampRenderer.anchorBoxOrigin(1000, 800, 800f, 120f, 36f, com.example.model.StampPosition.BOTTOM_RIGHT)
+        assertTrue(tl.first < tc.first && tc.first < tr.first)
+        assertTrue(bl.first < bc.first && bc.first < br.first)
+        assertTrue(tl.second < ctr.second && ctr.second < bl.second)
+        assertEquals(440f, ctr.first, 0.1f)
+        assertEquals(382f, ctr.second, 0.1f)
+
+        // 4. Frame Margin stamp rendering across all non-NONE FrameStyles & alignments
+        val positions = listOf(
+            com.example.model.StampPosition.BOTTOM_LEFT,
+            com.example.model.StampPosition.BOTTOM_CENTER,
+            com.example.model.StampPosition.BOTTOM_RIGHT
+        )
+        com.example.model.FrameStyle.values()
+            .filter { it != com.example.model.FrameStyle.NONE }
+            .forEachIndexed { idx, frame ->
+                val framed = BitmapProcessor.renderAdjustments(
+                    source = src,
+                    adjustments = AdjustmentState(),
+                    frameStyle = frame,
+                    stamp = com.example.model.StudioStampState(
+                        style = com.example.model.StudioStampStyle.EDITION_BLOCK,
+                        label = "EDITION 01",
+                        position = positions[idx % positions.size],
+                        placeInFrameMargin = true
+                    )
+                )
+                assertTrue("Framed bitmap with margin stamp must keep or grow dimensions for $frame", framed.width >= src.width && framed.height >= src.height)
+            }
+
+        // 5. ViewModel presets, openStampsTab, tilt clamping/snap, frame-margin toggle, persistence, undo/redo, and reset
+        val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
+        val vm = com.example.viewmodel.PhotoEditorViewModel(app)
+        vm.loadCapturedBitmap(src)
+        val loadDeadline = System.currentTimeMillis() + 5000L
+        while ((vm.uiState.value.workingBitmap?.width != 180 || vm.uiState.value.isProcessing) &&
+            System.currentTimeMillis() < loadDeadline
+        ) {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            Thread.sleep(20)
+        }
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+
+        vm.openStampsTab()
+        assertEquals(com.example.viewmodel.EditorTab.STAMPS, vm.uiState.value.activeTab)
+
+        // Apply 1-tap StampPreset Quick Look
+        vm.applyStampPreset(com.example.model.StampPreset.ANALOG_35MM)
+        assertEquals(com.example.model.StudioStampStyle.FILM_BORDER_MARK, vm.uiState.value.stamp.style)
+        assertEquals("35MM FILM", vm.uiState.value.stamp.label)
+        assertEquals(com.example.model.StampInkColor.FILM_AMBER, vm.uiState.value.stamp.color)
+        assertTrue(vm.uiState.value.stamp.includeDate)
+
+        // Tilt rotation clamping and zero-snap
+        vm.setStampRotation(-25f)
+        assertEquals(-15f, vm.uiState.value.stamp.rotationDegrees, 0.001f)
+        vm.setStampRotation(0.4f)
+        assertEquals(0f, vm.uiState.value.stamp.rotationDegrees, 0.001f)
+        vm.setStampRotation(6.5f)
+        assertEquals(6.5f, vm.uiState.value.stamp.rotationDegrees, 0.001f)
+        vm.finishContinuousEdit()
+
+        // Custom stamp label persists to SharedPreferences for next ViewModel instance
+        vm.setStampLabel("LEICA M6")
+        vm.finishContinuousEdit()
+        vm.selectStampPosition(com.example.model.StampPosition.TOP_LEFT)
+        vm.toggleStampFrameMargin()
+        assertTrue(vm.uiState.value.stamp.placeInFrameMargin)
+        assertEquals(com.example.model.StampPosition.TOP_LEFT, vm.uiState.value.stamp.position)
+
+        val vmReloaded = com.example.viewmodel.PhotoEditorViewModel(app)
+        assertEquals("LEICA M6", vmReloaded.uiState.value.stamp.label)
+
+        // Undo/Redo frame margin toggle
+        vm.undo()
+        assertFalse(vm.uiState.value.stamp.placeInFrameMargin)
+        vm.redo()
+        assertTrue(vm.uiState.value.stamp.placeInFrameMargin)
+
+        // resetStamp clears stamp style back to NONE while keeping saved label intact
+        vm.resetStamp()
+        assertEquals(com.example.model.StudioStampStyle.NONE, vm.uiState.value.stamp.style)
+        assertEquals("LEICA M6", vm.uiState.value.stamp.label)
+
+        // Undo restores active stamp, then resetAllEdits clears adjustments + frame + stamp (undoable)
+        vm.undo()
+        assertEquals(com.example.model.StudioStampStyle.FILM_BORDER_MARK, vm.uiState.value.stamp.style)
+        vm.updateAdjustments { it.copy(contrast = 35f) }
+        vm.finishContinuousEdit()
+        vm.selectFrame(com.example.model.FrameStyle.POLAROID)
+        vm.resetAllEdits()
+        assertTrue(vm.uiState.value.adjustments.isDefault)
+        assertEquals(com.example.model.FrameStyle.NONE, vm.uiState.value.activeFrame)
+        assertEquals(com.example.model.StudioStampStyle.NONE, vm.uiState.value.stamp.style)
+        assertEquals("LEICA M6", vm.uiState.value.stamp.label)
+
+        vm.undo()
+        assertEquals(com.example.model.FrameStyle.POLAROID, vm.uiState.value.activeFrame)
+        assertEquals(com.example.model.StudioStampStyle.FILM_BORDER_MARK, vm.uiState.value.stamp.style)
+    }
+
+    @Test
+    fun testCameraCaptureSettingsPersistence_and_filterIntensityHandoff() {
+        val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
+        val vm = com.example.viewmodel.PhotoEditorViewModel(app)
+
+        // Default mirrorFrontCamera is true
+        assertTrue(vm.uiState.value.settings.mirrorFrontCamera)
+        vm.updateSettings { it.copy(mirrorFrontCamera = false) }
+        assertFalse(vm.uiState.value.settings.mirrorFrontCamera)
+
+        val vmReloaded = com.example.viewmodel.PhotoEditorViewModel(app)
+        assertFalse(vmReloaded.uiState.value.settings.mirrorFrontCamera)
+
+        vmReloaded.resetAllSettingsToDefaults()
+        assertTrue(vmReloaded.uiState.value.settings.mirrorFrontCamera)
+
+        // Aspect ratio crop on portrait & landscape bitmaps
+        val portrait = Bitmap.createBitmap(1080, 1920, Bitmap.Config.ARGB_8888)
+        val cropped43 = com.example.model.CameraStudioUtils.cropBitmapToAspectRatio(
+            portrait,
+            com.example.model.CameraAspectRatio.RATIO_4_3
+        )
+        assertEquals(1080, cropped43.width)
+        assertEquals(1440, cropped43.height)
+
+        val croppedSquare = com.example.model.CameraStudioUtils.cropBitmapToAspectRatio(
+            portrait,
+            com.example.model.CameraAspectRatio.RATIO_1_1
+        )
+        assertEquals(1080, croppedSquare.width)
+        assertEquals(1080, croppedSquare.height)
+
+        // Captured bitmap handoff preserves selected filter preset and live intensity
+        val chosenPreset = com.example.model.FilterPresets.ALL_PRESETS.first {
+            it != com.example.model.FilterPresets.NONE
+        }
+        vmReloaded.loadCapturedBitmap(
+            bitmap = croppedSquare,
+            initialPreset = chosenPreset,
+            initialFilterIntensity = 0.65f
+        )
+        val deadline = System.currentTimeMillis() + 5000L
+        while (
+            (vmReloaded.uiState.value.workingBitmap == null || vmReloaded.uiState.value.isProcessing) &&
+            System.currentTimeMillis() < deadline
+        ) {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            Thread.sleep(20)
+        }
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+
+        assertEquals(chosenPreset.id, vmReloaded.uiState.value.activePreset.id)
+        assertEquals(0.65f, vmReloaded.uiState.value.filterIntensity, 0.001f)
     }
 }

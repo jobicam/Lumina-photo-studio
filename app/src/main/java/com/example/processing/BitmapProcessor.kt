@@ -26,6 +26,7 @@ import com.example.model.Lut3D
 import com.example.model.RetouchStroke
 import com.example.model.RetouchType
 import com.example.model.StrokePoint
+import com.example.model.StudioStampState
 import com.example.model.TransformState
 import kotlin.math.cos
 import kotlin.math.max
@@ -67,7 +68,8 @@ object BitmapProcessor {
         frameStyle: FrameStyle = FrameStyle.NONE,
         colorGrade: ColorGradeState = ColorGradeState(),
         lut: Lut3D? = null,
-        lutIntensity: Float = 1.0f
+        lutIntensity: Float = 1.0f,
+        stamp: StudioStampState = StudioStampState()
     ): Bitmap {
         val width = source.width
         val height = source.height
@@ -143,16 +145,39 @@ object BitmapProcessor {
             applyGrain(output, effGrain)
         }
 
-        // 7. Studio Frame Overlay
-        if (frameStyle != FrameStyle.NONE) {
-            val framed = applyStudioFrame(output, frameStyle)
-            if (framed !== output) {
+        // 6b. Non-Destructive Studio Stamp (interior pass)
+        val useFrameMargin = frameStyle != FrameStyle.NONE && stamp.placeInFrameMargin
+        val processedBase = if (!useFrameMargin && stamp.hasVisibleEffect) {
+            val stamped = StampRenderer.applyStudioStamp(output, stamp)
+            if (stamped !== output) {
                 output.recycle()
+            }
+            stamped
+        } else {
+            output
+        }
+
+        // 7. Studio Frame Overlay + optional Frame-Margin Stamp
+        if (frameStyle != FrameStyle.NONE) {
+            val framed = applyStudioFrame(processedBase, frameStyle)
+            if (framed !== processedBase) {
+                processedBase.recycle()
+            }
+            if (useFrameMargin && stamp.hasVisibleEffect) {
+                val marginAnnotated = StampRenderer.applyFrameMarginStamp(
+                    framedSource = framed,
+                    frameStyle = frameStyle,
+                    stamp = stamp
+                )
+                if (marginAnnotated !== framed) {
+                    framed.recycle()
+                }
+                return marginAnnotated
             }
             return framed
         }
 
-        return output
+        return processedBase
     }
 
     /**

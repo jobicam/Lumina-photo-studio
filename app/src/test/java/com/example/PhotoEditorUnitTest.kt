@@ -273,7 +273,7 @@ class PhotoEditorUnitTest {
         assertTrue(com.example.util.AppStrings.skinSmoothBannerTitle(km).isNotBlank())
         assertTrue(com.example.util.AppStrings.skinSmoothBannerDesc(en).isNotBlank())
         assertTrue(com.example.util.AppStrings.skinSmoothBannerDesc(km).isNotBlank())
-        assertTrue(com.example.util.AppStrings.studioCapabilities(en).contains("2.11"))
+        assertTrue(com.example.util.AppStrings.studioCapabilities(en).contains("2.12"))
         assertTrue(com.example.util.AppStrings.zoomIn(en).isNotBlank())
         assertTrue(com.example.util.AppStrings.zoomIn(km).isNotBlank())
         assertTrue(com.example.util.AppStrings.zoomOut(en).isNotBlank())
@@ -710,6 +710,149 @@ class PhotoEditorUnitTest {
         com.example.model.CropGridStyle.values().forEach { style ->
             assertTrue(com.example.util.AppStrings.cropGridStyleLabel(style, en).isNotBlank())
             assertTrue(com.example.util.AppStrings.cropGridStyleLabel(style, km).isNotBlank())
+        }
+    }
+
+    @Test
+    fun testStudioStampState_presetsTiltTabOrderAndBilingualStrings() {
+        val base = com.example.model.StudioStampState()
+        assertTrue(base.isDefault)
+        assertFalse(base.hasVisibleEffect)
+        assertEquals(com.example.model.StudioStampStyle.NONE, base.style)
+        assertEquals(com.example.model.StampPosition.BOTTOM_LEFT, base.position)
+        assertEquals(0f, base.rotationDegrees, 0.001f)
+        assertEquals(com.example.model.StudioStampState.DEFAULT_STAMP_LABEL, base.label)
+        assertEquals("SHOT ON LUMINA", base.resolvedStampLabel("2025.03.10"))
+
+        val active = base.copy(
+            style = com.example.model.StudioStampStyle.CIRCULAR_SEAL,
+            label = "gallery proof",
+            rotationDegrees = -7.5f,
+            includeDate = true
+        )
+        assertFalse(active.isDefault)
+        assertTrue(active.hasVisibleEffect)
+        assertEquals("GALLERY PROOF · 2025.03.10", active.resolvedStampLabel("2025.03.10"))
+
+        val blankFallsBack = active.copy(label = "   ", includeDate = false)
+        assertEquals("SHOT ON LUMINA", blankFallsBack.resolvedStampLabel())
+
+        // Verify all 6 quick labels are non-empty uppercase tags
+        assertEquals(6, com.example.model.StudioStampState.QUICK_LABELS.size)
+        com.example.model.StudioStampState.QUICK_LABELS.forEach { tag ->
+            assertTrue(tag.isNotBlank())
+            assertEquals(tag.uppercase(java.util.Locale.US), tag)
+        }
+
+        // Verify all 4 StampPreset quick looks configure valid non-NONE stamps
+        assertEquals(4, com.example.model.StampPreset.values().size)
+        com.example.model.StampPreset.values().forEach { preset ->
+            assertTrue(preset.style != com.example.model.StudioStampStyle.NONE)
+            assertTrue(preset.label.isNotBlank())
+            assertTrue(preset.rotationDegrees in -15f..15f)
+        }
+
+        // EditorTab.STAMPS is included in default order and migrates legacy WATERMARK preferences
+        assertTrue(com.example.viewmodel.EditorTab.STAMPS in com.example.model.UserSettings.DEFAULT_EDITOR_TAB_ORDER)
+        val migratedOrder = com.example.model.UserSettings.parseTabOrder("FILTERS,WATERMARK,CROP")
+        assertEquals(com.example.viewmodel.EditorTab.STAMPS, migratedOrder[1])
+        val missingOrder = com.example.model.UserSettings.parseTabOrder("FILTERS,CROP,ADJUST,RETOUCH,COLOR_GRADE,CURVES,HSL")
+        assertTrue(com.example.viewmodel.EditorTab.STAMPS in missingOrder)
+
+        // Bilingual EN & KM strings for Studio Stamps, Presets, Tilt, and Frame Margin
+        val en = com.example.model.AppLanguage.ENGLISH
+        val km = com.example.model.AppLanguage.KHMER
+        com.example.model.StudioStampStyle.values().forEach { style ->
+            assertTrue(com.example.util.AppStrings.stampStyleLabel(style, en).isNotBlank())
+            assertTrue(com.example.util.AppStrings.stampStyleLabel(style, km).isNotBlank())
+        }
+        com.example.model.StampPreset.values().forEach { preset ->
+            assertTrue(com.example.util.AppStrings.stampPresetLabel(preset, en).isNotBlank())
+            assertTrue(com.example.util.AppStrings.stampPresetLabel(preset, km).isNotBlank())
+        }
+        listOf(
+            com.example.util.AppStrings.tabStampsLabel(en) to com.example.util.AppStrings.tabStampsLabel(km),
+            com.example.util.AppStrings.stampsSectionLabel(en) to com.example.util.AppStrings.stampsSectionLabel(km),
+            com.example.util.AppStrings.stampsSubtitle(en) to com.example.util.AppStrings.stampsSubtitle(km),
+            com.example.util.AppStrings.stampActiveBadge(en) to com.example.util.AppStrings.stampActiveBadge(km),
+            com.example.util.AppStrings.stampTextHint(en) to com.example.util.AppStrings.stampTextHint(km),
+            com.example.util.AppStrings.stampDateLabel(en) to com.example.util.AppStrings.stampDateLabel(km),
+            com.example.util.AppStrings.stampOpacityLabel(en) to com.example.util.AppStrings.stampOpacityLabel(km),
+            com.example.util.AppStrings.stampSizeLabel(en) to com.example.util.AppStrings.stampSizeLabel(km),
+            com.example.util.AppStrings.stampTiltLabel(en) to com.example.util.AppStrings.stampTiltLabel(km),
+            com.example.util.AppStrings.stampPositionLabel(en) to com.example.util.AppStrings.stampPositionLabel(km),
+            com.example.util.AppStrings.stampInkLabel(en) to com.example.util.AppStrings.stampInkLabel(km),
+            com.example.util.AppStrings.stampPresetsTitle(en) to com.example.util.AppStrings.stampPresetsTitle(km),
+            com.example.util.AppStrings.frameMarginCaptionLabel(en) to com.example.util.AppStrings.frameMarginCaptionLabel(km),
+            com.example.util.AppStrings.addFrameStampHint(en) to com.example.util.AppStrings.addFrameStampHint(km),
+            com.example.util.AppStrings.statusStampReset(en) to com.example.util.AppStrings.statusStampReset(km),
+            com.example.util.AppStrings.resetAllEditsLabel(en) to com.example.util.AppStrings.resetAllEditsLabel(km),
+            com.example.util.AppStrings.statusAllEditsReset(en) to com.example.util.AppStrings.statusAllEditsReset(km),
+            com.example.util.AppStrings.statusStampPresetApplied(com.example.model.StampPreset.GALLERY_EDITION, en) to
+                com.example.util.AppStrings.statusStampPresetApplied(com.example.model.StampPreset.GALLERY_EDITION, km)
+        ).forEach { (enStr, kmStr) ->
+            assertTrue(enStr.isNotBlank())
+            assertTrue(kmStr.isNotBlank())
+        }
+    }
+
+    @Test
+    fun testCameraStudioModels_aspectRatioZoomEvAndBilingualStrings() {
+        // Orientation-aware aspect ratio targets
+        assertEquals(null, com.example.model.CameraAspectRatio.FULL.targetWidthToHeight(1080, 1920))
+        assertEquals(0.75f, com.example.model.CameraAspectRatio.RATIO_4_3.targetWidthToHeight(1080, 1920)!!, 0.001f)
+        assertEquals(4f / 3f, com.example.model.CameraAspectRatio.RATIO_4_3.targetWidthToHeight(1920, 1080)!!, 0.001f)
+        assertEquals(1f, com.example.model.CameraAspectRatio.RATIO_1_1.targetWidthToHeight(1920, 1080)!!, 0.001f)
+
+        // Zoom preset clamping and formatting
+        val ultraWidePresets = com.example.model.CameraStudioUtils.buildZoomPresets(0.6f, 8.0f)
+        assertEquals(listOf(0.6f, 1.0f, 2.0f, 3.0f, 5.0f), ultraWidePresets)
+        assertEquals("0.6x", com.example.model.CameraStudioUtils.formatZoomLabel(0.6f))
+        assertEquals("1x", com.example.model.CameraStudioUtils.formatZoomLabel(1.0f))
+        assertEquals("2.4x", com.example.model.CameraStudioUtils.formatZoomLabel(2.4f))
+
+        // EV compensation formatting
+        assertEquals("0.0 EV", com.example.model.CameraStudioUtils.formatExposureEv(0, 0.33f))
+        assertEquals("+1.0 EV", com.example.model.CameraStudioUtils.formatExposureEv(3, 0.333f))
+        assertEquals("-0.7 EV", com.example.model.CameraStudioUtils.formatExposureEv(-2, 0.333f))
+
+        // Bilingual EN & KM camera strings
+        val en = com.example.model.AppLanguage.ENGLISH
+        val km = com.example.model.AppLanguage.KHMER
+        com.example.model.CameraTimerMode.values().forEach { mode ->
+            assertTrue(com.example.util.AppStrings.cameraTimerLabel(mode, en).isNotBlank())
+            assertTrue(com.example.util.AppStrings.cameraTimerLabel(mode, km).isNotBlank())
+        }
+        com.example.model.CameraAspectRatio.values().forEach { ratio ->
+            assertTrue(com.example.util.AppStrings.cameraRatioLabel(ratio, en).isNotBlank())
+            assertTrue(com.example.util.AppStrings.cameraRatioLabel(ratio, km).isNotBlank())
+        }
+        com.example.model.CameraGridMode.values().forEach { grid ->
+            assertTrue(com.example.util.AppStrings.cameraGridLabel(grid, en).isNotBlank())
+            assertTrue(com.example.util.AppStrings.cameraGridLabel(grid, km).isNotBlank())
+        }
+        com.example.model.CameraFlashMode.values().forEach { flash ->
+            assertTrue(com.example.util.AppStrings.cameraFlashLabel(flash, en).isNotBlank())
+            assertTrue(com.example.util.AppStrings.cameraFlashLabel(flash, km).isNotBlank())
+        }
+        listOf(
+            com.example.util.AppStrings.cameraProToolsLabel(en) to com.example.util.AppStrings.cameraProToolsLabel(km),
+            com.example.util.AppStrings.cameraTimerTitle(en) to com.example.util.AppStrings.cameraTimerTitle(km),
+            com.example.util.AppStrings.cameraRatioTitle(en) to com.example.util.AppStrings.cameraRatioTitle(km),
+            com.example.util.AppStrings.cameraGridTitle(en) to com.example.util.AppStrings.cameraGridTitle(km),
+            com.example.util.AppStrings.cameraExposureLabel(en) to com.example.util.AppStrings.cameraExposureLabel(km),
+            com.example.util.AppStrings.cameraFilterStrengthLabel(en) to com.example.util.AppStrings.cameraFilterStrengthLabel(km),
+            com.example.util.AppStrings.cameraTimerCancelHint(en) to com.example.util.AppStrings.cameraTimerCancelHint(km),
+            com.example.util.AppStrings.cameraMirrorSelfieLabel(en) to com.example.util.AppStrings.cameraMirrorSelfieLabel(km),
+            com.example.util.AppStrings.cameraQuickReviewLabel(en) to com.example.util.AppStrings.cameraQuickReviewLabel(km),
+            com.example.util.AppStrings.cameraReviewRetake(en) to com.example.util.AppStrings.cameraReviewRetake(km),
+            com.example.util.AppStrings.cameraReviewUsePhoto(en) to com.example.util.AppStrings.cameraReviewUsePhoto(km),
+            com.example.util.AppStrings.cameraGalleryShortcut(en) to com.example.util.AppStrings.cameraGalleryShortcut(km),
+            com.example.util.AppStrings.mirrorFrontCam(en) to com.example.util.AppStrings.mirrorFrontCam(km),
+            com.example.util.AppStrings.mirrorFrontCamSub(en) to com.example.util.AppStrings.mirrorFrontCamSub(km)
+        ).forEach { (enStr, kmStr) ->
+            assertTrue(enStr.isNotBlank())
+            assertTrue(kmStr.isNotBlank())
         }
     }
 }

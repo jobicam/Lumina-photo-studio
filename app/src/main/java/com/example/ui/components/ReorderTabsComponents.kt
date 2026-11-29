@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -74,6 +75,7 @@ fun editorTabIcon(tab: EditorTab): ImageVector = when (tab) {
     EditorTab.CURVES -> Icons.AutoMirrored.Filled.ShowChart
     EditorTab.HSL -> Icons.Default.ColorLens
     EditorTab.CROP -> Icons.Default.Crop
+    EditorTab.STAMPS -> Icons.Default.Verified
 }
 
 fun editorTabLabel(tab: EditorTab, lang: AppLanguage): String = when (tab) {
@@ -84,6 +86,7 @@ fun editorTabLabel(tab: EditorTab, lang: AppLanguage): String = when (tab) {
     EditorTab.CURVES -> AppStrings.tabCurvesLabel(lang)
     EditorTab.HSL -> AppStrings.tabHslLabel(lang)
     EditorTab.CROP -> AppStrings.tabCropLabel(lang)
+    EditorTab.STAMPS -> AppStrings.tabStampsLabel(lang)
 }
 
 @Composable

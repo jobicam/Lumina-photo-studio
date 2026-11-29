@@ -1,10 +1,17 @@
 package com.example.ui.components
 
 import android.graphics.Bitmap
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,9 +31,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Filter
 import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.HighQuality
 import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -45,7 +53,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -57,8 +64,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.model.AppLanguage
 import com.example.model.ExportFormat
+import com.example.model.FrameStyle
+import com.example.ui.theme.AccentAmber
 import com.example.ui.theme.AccentCyan
+import com.example.ui.theme.AccentPurple
 import com.example.ui.theme.StudioBackground
 import com.example.ui.theme.StudioBorder
 import com.example.ui.theme.StudioCard
@@ -66,16 +77,20 @@ import com.example.ui.theme.StudioSurfaceVariant
 import com.example.ui.theme.TextDisabled
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
+import com.example.util.AppStrings
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.roundToInt
 
 @Composable
 fun SaveOptionsModal(
     displayBitmap: Bitmap,
     initialFormat: ExportFormat = ExportFormat.JPEG,
     initialQuality: Int = 95,
-    lang: com.example.model.AppLanguage = com.example.model.AppLanguage.SYSTEM,
+    hasStamp: Boolean = false,
+    activeFrame: FrameStyle = FrameStyle.NONE,
+    lang: AppLanguage = AppLanguage.SYSTEM,
     onSave: (filename: String, format: ExportFormat, quality: Int, targetMaxDimension: Int?) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -90,18 +105,26 @@ fun SaveOptionsModal(
     var jpegQuality by remember { mutableStateOf(initialQuality) }
     var selectedResolution by remember { mutableStateOf<Int?>(null) } // null = original
 
-    // Resolution options
-    val maxOriginal = maxOf(displayBitmap.width, displayBitmap.height)
-    val resolutionOptions = remember(displayBitmap.width, displayBitmap.height, lang) {
-        val originalLabel = if (com.example.util.AppStrings.isKhmer(lang)) {
-            "ទំហំដើម (${displayBitmap.width} × ${displayBitmap.height})"
+    // Resolution options with live computed output pixel dimensions
+    val origW = displayBitmap.width
+    val origH = displayBitmap.height
+    val maxOriginal = maxOf(origW, origH)
+    val resolutionOptions = remember(origW, origH, lang) {
+        fun scaledDimensions(maxDim: Int): String {
+            val scale = maxDim.toFloat() / maxOriginal.coerceAtLeast(1).toFloat()
+            val w = (origW * scale).roundToInt().coerceAtLeast(1)
+            val h = (origH * scale).roundToInt().coerceAtLeast(1)
+            return "$w × $h px"
+        }
+        val originalLabel = if (AppStrings.isKhmer(lang)) {
+            "ទំហំដើម ($origW × $origH px)"
         } else {
-            "Original (${displayBitmap.width} × ${displayBitmap.height})"
+            "Original ($origW × $origH px)"
         }
         listOfNotNull(
             null to originalLabel,
-            if (maxOriginal > 1920) 1920 to "HD (1920 px)" else null,
-            if (maxOriginal > 1080) 1080 to "Social (1080 px)" else null
+            if (maxOriginal > 1920) 1920 to "HD · ${scaledDimensions(1920)}" else null,
+            if (maxOriginal > 1080) 1080 to "Social · ${scaledDimensions(1080)}" else null
         )
     }
 
@@ -147,25 +170,28 @@ fun SaveOptionsModal(
                         Spacer(modifier = Modifier.width(12.dp))
                         Column {
                             Text(
-                                text = com.example.util.AppStrings.saveToDeviceGallery(lang),
+                                text = AppStrings.saveToDeviceGallery(lang),
                                 fontSize = 17.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = TextPrimary
                             )
                             Text(
-                                text = com.example.util.AppStrings.galleryAlbumHeader(lang),
+                                text = AppStrings.galleryAlbumHeader(lang),
                                 fontSize = 11.sp,
                                 color = AccentCyan
                             )
                         }
                     }
 
+                    val closeInteraction = remember { MutableInteractionSource() }
                     IconButton(
-                        onClick = onDismiss
+                        onClick = onDismiss,
+                        interactionSource = closeInteraction,
+                        modifier = Modifier.pressBounce(closeInteraction, pressedScale = 0.88f)
                     ) {
                         Icon(
                             imageVector = Icons.Default.Close,
-                            contentDescription = com.example.util.AppStrings.cancel(lang),
+                            contentDescription = AppStrings.cancel(lang),
                             tint = TextSecondary,
                             modifier = Modifier.size(20.dp)
                         )
@@ -174,7 +200,7 @@ fun SaveOptionsModal(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // Thumbnail & Album Banner
+                // Thumbnail & Album Banner + Active Overlay Status Badges
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -186,7 +212,7 @@ fun SaveOptionsModal(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(54.dp)
+                            .size(56.dp)
                             .clip(RoundedCornerShape(10.dp))
                             .border(1.dp, StudioBorder, RoundedCornerShape(10.dp))
                     ) {
@@ -194,7 +220,7 @@ fun SaveOptionsModal(
                             bitmap = displayBitmap.asImageBitmap(),
                             contentDescription = "Preview thumbnail",
                             contentScale = ContentScale.Crop,
-                            modifier = Modifier.size(54.dp)
+                            modifier = Modifier.size(56.dp)
                         )
                     }
 
@@ -210,7 +236,7 @@ fun SaveOptionsModal(
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = com.example.util.AppStrings.galleryAlbumLocation(lang),
+                                text = AppStrings.galleryAlbumLocation(lang),
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = TextPrimary
@@ -218,10 +244,65 @@ fun SaveOptionsModal(
                         }
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = com.example.util.AppStrings.visibleInGallery(lang),
+                            text = AppStrings.visibleInGallery(lang),
                             fontSize = 11.sp,
                             color = TextSecondary
                         )
+                        if (hasStamp || activeFrame != FrameStyle.NONE) {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                if (hasStamp) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .background(AccentPurple.copy(alpha = 0.16f))
+                                            .border(1.dp, AccentPurple.copy(alpha = 0.38f), RoundedCornerShape(6.dp))
+                                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                                            .testTag("save_modal_stamp_badge")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Verified,
+                                            contentDescription = null,
+                                            tint = AccentPurple,
+                                            modifier = Modifier.size(11.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            text = AppStrings.stampActiveBadge(lang),
+                                            fontSize = 9.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = AccentPurple
+                                        )
+                                    }
+                                }
+                                if (activeFrame != FrameStyle.NONE) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .background(AccentAmber.copy(alpha = 0.14f))
+                                            .border(1.dp, AccentAmber.copy(alpha = 0.35f), RoundedCornerShape(6.dp))
+                                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                                            .testTag("save_modal_frame_badge")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Filter,
+                                            contentDescription = null,
+                                            tint = AccentAmber,
+                                            modifier = Modifier.size(11.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            text = AppStrings.frameLabel(activeFrame, lang),
+                                            fontSize = 9.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = AccentAmber
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
 
@@ -229,7 +310,7 @@ fun SaveOptionsModal(
 
                 // File Name Input
                 Text(
-                    text = com.example.util.AppStrings.fileNameHeader(lang),
+                    text = AppStrings.fileNameHeader(lang),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     color = TextSecondary,
@@ -240,7 +321,7 @@ fun SaveOptionsModal(
                     value = filename,
                     onValueChange = { filename = it },
                     singleLine = true,
-                    placeholder = { Text(com.example.util.AppStrings.enterPhotoName(lang), color = TextDisabled, fontSize = 13.sp) },
+                    placeholder = { Text(AppStrings.enterPhotoName(lang), color = TextDisabled, fontSize = 13.sp) },
                     trailingIcon = {
                         Text(
                             text = ".${selectedFormat.extension}",
@@ -270,7 +351,7 @@ fun SaveOptionsModal(
 
                 // Format Selector
                 Text(
-                    text = com.example.util.AppStrings.formatHeader(lang),
+                    text = AppStrings.formatHeader(lang),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     color = TextSecondary,
@@ -283,18 +364,25 @@ fun SaveOptionsModal(
                 ) {
                     ExportFormat.values().forEach { fmt ->
                         val isSelected = selectedFormat == fmt
+                        val tileBg by animateColorAsState(
+                            targetValue = if (isSelected) AccentCyan else StudioCard,
+                            animationSpec = tween(160),
+                            label = "export_fmt_bg_${fmt.name}"
+                        )
+                        val tileBorder by animateColorAsState(
+                            targetValue = if (isSelected) AccentCyan else StudioBorder,
+                            animationSpec = tween(160),
+                            label = "export_fmt_border_${fmt.name}"
+                        )
                         Box(
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(if (isSelected) AccentCyan else StudioCard)
-                                .border(
-                                    width = 1.dp,
-                                    color = if (isSelected) AccentCyan else StudioBorder,
-                                    shape = RoundedCornerShape(12.dp)
-                                )
-                                .clickable { selectedFormat = fmt }
-                                .padding(vertical = 10.dp),
+                                .background(tileBg)
+                                .border(1.dp, tileBorder, RoundedCornerShape(12.dp))
+                                .bounceClickable(pressedScale = 0.95f) { selectedFormat = fmt }
+                                .padding(vertical = 10.dp)
+                                .testTag("save_format_${fmt.name.lowercase()}"),
                             contentAlignment = Alignment.Center
                         ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -306,9 +394,9 @@ fun SaveOptionsModal(
                                 )
                                 Text(
                                     text = if (fmt == ExportFormat.JPEG) {
-                                        com.example.util.AppStrings.compactWeb(lang)
+                                        AppStrings.compactWeb(lang)
                                     } else {
-                                        com.example.util.AppStrings.losslessPrint(lang)
+                                        AppStrings.losslessPrint(lang)
                                     },
                                     fontSize = 10.sp,
                                     color = if (isSelected) Color.Black.copy(alpha = 0.75f) else TextSecondary
@@ -318,46 +406,83 @@ fun SaveOptionsModal(
                     }
                 }
 
-                // JPEG Quality Slider
-                if (selectedFormat == ExportFormat.JPEG) {
-                    Spacer(modifier = Modifier.height(14.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = com.example.util.AppStrings.qualityHeader(lang),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = TextSecondary,
-                            letterSpacing = 1.sp
-                        )
-                        Text(
-                            text = "$jpegQuality%",
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = AccentCyan
+                // JPEG Quality Slider + Quick Preset Chips (smooth animated reveal)
+                AnimatedVisibility(
+                    visible = selectedFormat == ExportFormat.JPEG,
+                    enter = fadeIn(tween(180)) + expandVertically(tween(200)),
+                    exit = fadeOut(tween(140)) + shrinkVertically(tween(160))
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Spacer(modifier = Modifier.height(14.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = AppStrings.qualityHeader(lang),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = TextSecondary,
+                                letterSpacing = 1.sp
+                            )
+                            Text(
+                                text = "$jpegQuality% · ${AppStrings.qualityTierLabel(jpegQuality, lang)}",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = AccentCyan
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            listOf(80, 90, 95, 100).forEach { presetQ ->
+                                val isQSelected = jpegQuality == presetQ
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(if (isQSelected) AccentCyan.copy(alpha = 0.18f) else StudioCard)
+                                        .border(
+                                            1.dp,
+                                            if (isQSelected) AccentCyan else StudioBorder,
+                                            RoundedCornerShape(8.dp)
+                                        )
+                                        .bounceClickable(pressedScale = 0.93f) { jpegQuality = presetQ }
+                                        .padding(vertical = 5.dp)
+                                        .testTag("save_quality_preset_$presetQ"),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "$presetQ%",
+                                        fontSize = 11.sp,
+                                        fontWeight = if (isQSelected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (isQSelected) AccentCyan else TextSecondary
+                                    )
+                                }
+                            }
+                        }
+                        Slider(
+                            value = jpegQuality.toFloat(),
+                            onValueChange = { jpegQuality = it.toInt() },
+                            valueRange = 70f..100f,
+                            colors = SliderDefaults.colors(
+                                thumbColor = AccentCyan,
+                                activeTrackColor = AccentCyan,
+                                inactiveTrackColor = StudioBorder
+                            ),
+                            modifier = Modifier.testTag("save_quality_slider")
                         )
                     }
-                    Slider(
-                        value = jpegQuality.toFloat(),
-                        onValueChange = { jpegQuality = it.toInt() },
-                        valueRange = 70f..100f,
-                        colors = SliderDefaults.colors(
-                            thumbColor = AccentCyan,
-                            activeTrackColor = AccentCyan,
-                            inactiveTrackColor = StudioBorder
-                        ),
-                        modifier = Modifier.testTag("save_quality_slider")
-                    )
                 }
 
                 Spacer(modifier = Modifier.height(14.dp))
 
                 // Resolution Selector
                 Text(
-                    text = com.example.util.AppStrings.resolutionHeader(lang),
+                    text = AppStrings.resolutionHeader(lang),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     color = TextSecondary,
@@ -370,18 +495,28 @@ fun SaveOptionsModal(
                 ) {
                     resolutionOptions.forEach { (res, label) ->
                         val isSelected = selectedResolution == res
+                        val rowBg by animateColorAsState(
+                            targetValue = if (isSelected) StudioSurfaceVariant else StudioCard,
+                            animationSpec = tween(160),
+                            label = "res_bg_${res ?: 0}"
+                        )
+                        val rowBorder by animateColorAsState(
+                            targetValue = if (isSelected) AccentCyan else StudioBorder,
+                            animationSpec = tween(160),
+                            label = "res_border_${res ?: 0}"
+                        )
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(if (isSelected) StudioSurfaceVariant else StudioCard)
+                                .background(rowBg)
                                 .border(
                                     width = if (isSelected) 1.5.dp else 1.dp,
-                                    color = if (isSelected) AccentCyan else StudioBorder,
+                                    color = rowBorder,
                                     shape = RoundedCornerShape(10.dp)
                                 )
-                                .clickable { selectedResolution = res }
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                                .bounceClickable(pressedScale = 0.97f) { selectedResolution = res }
+                                .padding(horizontal = 14.dp, vertical = 11.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -402,34 +537,40 @@ fun SaveOptionsModal(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(22.dp))
 
                 // Action Buttons
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    val cancelInteraction = remember { MutableInteractionSource() }
                     Button(
                         onClick = onDismiss,
+                        interactionSource = cancelInteraction,
                         colors = ButtonDefaults.buttonColors(containerColor = StudioCard),
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier
                             .weight(1f)
                             .height(48.dp)
+                            .pressBounce(cancelInteraction, pressedScale = 0.94f)
                             .testTag("save_cancel_button")
                     ) {
-                        Text(com.example.util.AppStrings.cancel(lang), color = TextSecondary, fontSize = 13.sp)
+                        Text(AppStrings.cancel(lang), color = TextSecondary, fontSize = 13.sp)
                     }
 
+                    val saveInteraction = remember { MutableInteractionSource() }
                     Button(
                         onClick = {
                             onSave(filename, selectedFormat, jpegQuality, selectedResolution)
                         },
+                        interactionSource = saveInteraction,
                         colors = ButtonDefaults.buttonColors(containerColor = AccentCyan),
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier
                             .weight(2f)
                             .height(48.dp)
+                            .pressBounce(saveInteraction, pressedScale = 0.94f)
                             .testTag("confirm_save_to_gallery_button")
                     ) {
                         Icon(
@@ -440,7 +581,7 @@ fun SaveOptionsModal(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = com.example.util.AppStrings.saveToGalleryBtn(lang),
+                            text = AppStrings.saveToGalleryBtn(lang),
                             color = Color.Black,
                             fontWeight = FontWeight.Bold,
                             fontSize = 14.sp

@@ -57,6 +57,7 @@ import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -169,7 +170,8 @@ fun HomeScreen(
         uiState.colorGrade,
         uiState.curves,
         uiState.hsl,
-        uiState.activeFrame
+        uiState.activeFrame,
+        uiState.stamp
     ) {
         var c = 0
         if (uiState.activePreset != com.example.model.FilterPresets.NONE || uiState.activeLut != null) c++
@@ -179,6 +181,7 @@ fun HomeScreen(
         if (!uiState.curves.isDefault) c++
         if (!uiState.hsl.isDefault) c++
         if (uiState.activeFrame != com.example.model.FrameStyle.NONE) c++
+        if (uiState.stamp.hasVisibleEffect) c++
         c
     }
 
@@ -552,6 +555,13 @@ fun HomeScreen(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 FeatureBanner(
+                    title = com.example.util.AppStrings.stampsSectionLabel(lang),
+                    description = com.example.util.AppStrings.stampsSubtitle(lang),
+                    icon = Icons.Default.Verified,
+                    accent = AccentPurple
+                )
+
+                FeatureBanner(
                     title = com.example.util.AppStrings.skinSmoothBannerTitle(lang),
                     description = com.example.util.AppStrings.skinSmoothBannerDesc(lang),
                     icon = Icons.Default.Face,
@@ -694,12 +704,22 @@ fun HomeScreen(
         // Live Camera Capture Fullscreen View
         if (showCamera) {
             CameraCaptureView(
-                onPhotoCaptured = { bitmap, preset ->
-                    viewModel.loadCapturedBitmap(bitmap, preset)
+                onPhotoCaptured = { bitmap, preset, intensity ->
+                    viewModel.loadCapturedBitmap(bitmap, preset, intensity)
                     showCamera = false
                 },
                 onClose = { showCamera = false },
                 defaultFrontCamera = uiState.settings.defaultFrontCamera,
+                defaultMirrorFrontCamera = uiState.settings.mirrorFrontCamera,
+                onMirrorFrontCameraChanged = { mirror ->
+                    viewModel.updateSettings { it.copy(mirrorFrontCamera = mirror) }
+                },
+                onOpenGallery = {
+                    showCamera = false
+                    photoPickerLauncher.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                    )
+                },
                 lang = lang,
                 modifier = Modifier.fillMaxSize()
             )
@@ -739,6 +759,8 @@ fun HomeScreen(
                 displayBitmap = uiState.displayBitmap!!,
                 initialFormat = uiState.settings.exportFormat,
                 initialQuality = uiState.settings.jpegQuality,
+                hasStamp = uiState.stamp.hasVisibleEffect,
+                activeFrame = uiState.activeFrame,
                 lang = lang,
                 onSave = { filename, format, quality, resolution ->
                     viewModel.saveToGallery(

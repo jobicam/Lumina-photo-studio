@@ -20,6 +20,7 @@ data class UserSettings(
     val jpegQuality: Int = 95,
     val maxResolution: Int = 2048,
     val defaultFrontCamera: Boolean = false,
+    val mirrorFrontCamera: Boolean = true,
     val showGridOverlay: Boolean = false,
     val hapticFeedback: Boolean = true,
     val autoSaveDrafts: Boolean = true,
@@ -34,6 +35,7 @@ data class UserSettings(
             EditorTab.CROP,
             EditorTab.ADJUST,
             EditorTab.RETOUCH,
+            EditorTab.STAMPS,
             EditorTab.COLOR_GRADE,
             EditorTab.CURVES,
             EditorTab.HSL
@@ -54,7 +56,9 @@ data class UserSettings(
             if (raw.isNullOrBlank()) return DEFAULT_EDITOR_TAB_ORDER
             val parsed = raw.split(",")
                 .mapNotNull { token ->
-                    EditorTab.values().firstOrNull { it.name == token.trim() }
+                    val name = token.trim()
+                    if (name == "WATERMARK") EditorTab.STAMPS
+                    else EditorTab.values().firstOrNull { it.name == name }
                 }
             return normalizeTabOrder(parsed)
         }

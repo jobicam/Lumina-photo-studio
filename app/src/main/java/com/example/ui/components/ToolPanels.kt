@@ -99,6 +99,7 @@ import com.example.model.Lut3D
 import com.example.model.SingleCurve
 import com.example.ui.theme.AccentAmber
 import com.example.ui.theme.AccentCyan
+import com.example.ui.theme.AccentPurple
 import com.example.ui.theme.StudioBorder
 import com.example.ui.theme.StudioCard
 import com.example.ui.theme.StudioSurfaceVariant
@@ -1090,6 +1091,7 @@ fun CropPanel(
     onResetCrop: () -> Unit = {},
     activeFrame: FrameStyle = FrameStyle.NONE,
     onSelectFrame: (FrameStyle) -> Unit = {},
+    onOpenFrameStamps: () -> Unit = {},
     modifier: Modifier = Modifier,
     lang: AppLanguage = AppLanguage.SYSTEM,
     hapticFeedback: Boolean = true
@@ -1442,12 +1444,42 @@ fun CropPanel(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        Text(
-            text = AppStrings.studioFrames(lang),
-            fontSize = 12.sp,
-            color = TextSecondary,
-            modifier = Modifier.padding(horizontal = 16.dp)
-        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = AppStrings.studioFrames(lang),
+                fontSize = 12.sp,
+                color = TextSecondary
+            )
+
+            AnimatedVisibility(
+                visible = activeFrame != FrameStyle.NONE,
+                enter = fadeIn(tween(160)) + scaleIn(initialScale = 0.88f),
+                exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.88f)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(AccentPurple.copy(alpha = 0.16f))
+                        .border(1.dp, AccentPurple.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
+                        .bounceClickable(pressedScale = 0.92f, onClick = onOpenFrameStamps)
+                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                        .testTag("crop_add_frame_stamp_button")
+                ) {
+                    Text(
+                        text = AppStrings.addFrameStampHint(lang),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = AccentPurple
+                    )
+                }
+            }
+        }
 
         Spacer(modifier = Modifier.height(6.dp))
 

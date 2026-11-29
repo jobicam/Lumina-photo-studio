@@ -46,7 +46,10 @@ import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.SaveAlt
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.TouchApp
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.filled.ZoomIn
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -221,7 +224,7 @@ fun WhatsNewModal(
                 }
             }
 
-            // Section 1: CURRENT VERSION HIGHLIGHT (v2.11.0)
+            // Section 1: CURRENT VERSION HIGHLIGHT (v2.12.0)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -232,14 +235,14 @@ fun WhatsNewModal(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
-                    imageVector = Icons.Default.AutoAwesome,
+                    imageVector = Icons.Default.PhotoCamera,
                     contentDescription = null,
                     tint = AccentCyan,
                     modifier = Modifier.size(14.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = if (isKhmer) "កំណែថ្មី v$versionName (Build $versionCode) — លំដាប់ផ្ទាំងកែ Crop & ការកំណត់ថ្មី" else "What's New in v$versionName — Custom Tabs, Crop Studio & Settings",
+                    text = if (isKhmer) "កំណែថ្មី v$versionName (Build $versionCode) — ស្ទូឌីយោកាមេរ៉ា Pro & Live Filters" else "What's New in v$versionName — Pro Camera Studio",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     color = AccentCyan
@@ -250,33 +253,43 @@ fun WhatsNewModal(
 
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 WhatsNewItem(
-                    icon = Icons.Default.Crop,
+                    icon = Icons.Default.TouchApp,
                     iconTint = AccentCyan,
-                    title = if (isKhmer) "ស្ទូឌីយោ Crop & តម្រង់ជួរ -45°..+45° ថ្មី" else "Upgraded Crop & Straighten Studio",
+                    title = if (isKhmer) "ចុចផ្ដោត AF/AE, ពង្រីករូប & ពន្លឺ EV" else "Tap-to-Focus Reticle, Zoom & Exposure EV",
                     description = if (isKhmer)
-                        "បន្ថែមប៊ូតុងបង្វិល -90°/+90° រំកិលតម្រង់ជួរ -45°..+45° ប្តូរទិសដៅ Portrait/Landscape និងក្រឡាជំនួយ (3×3, Golden, 4×4)។"
+                        "ចុចលើអេក្រង់ដើម្បីផ្ដោត AF/AE អូសម្រាមពីរដើម្បីពង្រីក ឬជ្រើសកម្រិតពង្រីក (0.6x–3x) និងកែពន្លឺ EV ផ្ទាល់។"
                     else
-                        "Rotate -90°/+90°, live -45°..+45° Straighten slider with corner-safe auto-scale, Portrait/Landscape ratio swap, and selectable grid guides."
+                        "Animated focus & metering reticle on tap, smooth pinch-to-zoom with hardware preset pills, and live EV exposure slider."
                 )
 
                 WhatsNewItem(
-                    icon = Icons.Default.GridOn,
+                    icon = Icons.Default.Timer,
+                    iconTint = AccentAmber,
+                    title = if (isKhmer) "សមាមាត្ររូប កំណត់ម៉ោង ក្រឡា & ភ្លើង Torch" else "Aspect Framing, Timer, Grids & Torch / Screen Flash",
+                    description = if (isKhmer)
+                        "ស៊ុមកាត់រូបផ្ទាល់ (Full, 4:3, 16:9, 1:1) កម្មវិធីកំណត់ម៉ោង 3s/10s ក្រឡា 3×3 / Golden / Level ភ្លើង Torch និងពន្លឺអេក្រង់សម្រាប់សែលហ្វី។"
+                    else
+                        "Live Full / 4:3 / 16:9 / 1:1 framing masks with matching capture crop, 3s/10s countdown, composition grids, Torch, and selfie fill-flash."
+                )
+
+                WhatsNewItem(
+                    icon = Icons.Default.AutoAwesome,
                     iconTint = AccentPurple,
-                    title = if (isKhmer) "រៀបចំលំដាប់ផ្ទាំងឧបករណ៍តាមចិត្ត" else "Reorderable Editor Tabs & Improved Settings",
+                    title = if (isKhmer) "ប្រភេទតម្រងផ្ទាល់ & កម្រិតកម្លាំងតម្រង" else "Filter Categories, Live Strength & Quick Review",
                     description = if (isKhmer)
-                        "ផ្លាស់ប្តូរលំដាប់ផ្ទាំងកែរូបភាពតាមតម្រូវការក្នុងការកំណត់ ឬម៉ឺនុយ ព្រមទាំងការរក្សាទុក Session ក្រឡា Crop លំនាំដើម និងកំណត់ឡើងវិញ។"
+                        "រុករកតម្រងតាមប្រភេទ កែសម្រួលកម្លាំងតម្រងផ្ទាល់មុនពេលថត បើកពិនិត្យរូបមុនកែ និងបើកវិចិត្រសាលផ្ទាល់ពីកាមេរ៉ា។"
                     else
-                        "Customize your editor tab order from the toolbar menu or Settings, configure default Crop Grid & session recovery, and reset preferences anytime."
+                        "Browse live viewfinder filters by category, dial in exact filter strength before shooting, preview in Quick Review, or jump straight to Gallery."
                 )
 
                 WhatsNewItem(
-                    icon = Icons.Default.SystemUpdate,
+                    icon = Icons.Default.Tune,
                     iconTint = AccentPink,
-                    title = if (isKhmer) "ទាញយក និងដំឡើងបច្ចុប្បន្នភាពក្នុងកម្មវិធីផ្ទាល់" else "Direct In-App APK Download & Installer",
+                    title = if (isKhmer) "ការកំណត់ឆ្លុះកាមេរ៉ាមុខ & កែលម្អល្បឿន" else "Mirror Selfie Preference & Studio Dock Polish",
                     description = if (isKhmer)
-                        "ទាញយកឯកសារ APK ថ្មីដោយផ្ទាល់ជាមួយរបារវឌ្ឍនភាព និងបើកដំឡើងភ្លាមៗក្នុងកម្មវិធី។"
+                        "គ្រប់គ្រងការឆ្លុះរូបសែលហ្វីទាំងក្នុងកាមេរ៉ា និងការកំណត់ រក្សាទុកកម្លាំងតម្រងឆ្លងចូលកម្មវិធីកែរូបភាពដោយស្វ័យប្រវត្តិ។"
                     else
-                        "Download GitHub release APKs inside Lumina with live progress tracking, PK verification, and one-tap system package install."
+                        "Configure Mirror Front Camera in Settings or the Pro drawer, with seamless filter strength handoff into the editor."
                 )
             }
 
@@ -332,6 +345,13 @@ fun WhatsNewModal(
                 Column {
                     Spacer(modifier = Modifier.height(10.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        WhatsNewItem(
+                            icon = Icons.Default.Verified,
+                            iconTint = AccentPurple,
+                            title = "v2.11.0: Studio Stamps, Upgraded Crop & Custom Tab Order",
+                            description = "5 vector Studio Stamps with Quick Looks, 7-point placement & tilt, -45°..+45° Straighten Crop Studio, reorderable editor tabs, and direct in-app APK install."
+                        )
+
                         WhatsNewItem(
                             icon = Icons.Default.AutoFixHigh,
                             iconTint = AccentPink,

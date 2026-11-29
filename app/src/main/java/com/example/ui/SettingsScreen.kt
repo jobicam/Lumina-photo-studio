@@ -40,6 +40,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CameraFront
 import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.Flip
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Grid4x4
 import androidx.compose.material.icons.filled.GridOn
@@ -738,6 +739,20 @@ fun SettingsScreen(
                                 onCheckedChange = { checked ->
                                     viewModel.updateSettings { it.copy(defaultFrontCamera = checked) }
                                 }
+                            )
+
+                            SettingsHairlineDivider()
+
+                            SettingsSwitchRow(
+                                icon = Icons.Default.Flip,
+                                iconTint = AccentCyan,
+                                title = AppStrings.mirrorFrontCam(lang),
+                                subtitle = AppStrings.mirrorFrontCamSub(lang),
+                                checked = settings.mirrorFrontCamera,
+                                onCheckedChange = { checked ->
+                                    viewModel.updateSettings { it.copy(mirrorFrontCamera = checked) }
+                                },
+                                testTag = "settings_mirror_front_camera_switch"
                             )
 
                             SettingsHairlineDivider()

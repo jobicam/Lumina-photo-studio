@@ -38,7 +38,7 @@ object AppStrings {
     fun portraitBadge(lang: AppLanguage) = if (isKhmer(lang)) "មុខ & ស្បែក" else "Face & Skin"
     fun mountainSunset(lang: AppLanguage) = if (isKhmer(lang)) "ថ្ងៃលិចលើភ្នំ" else "Mountain Sunset"
     fun sunsetBadge(lang: AppLanguage) = if (isKhmer(lang)) "ពណ៌ & តម្រង" else "Color & Filter"
-    fun studioCapabilities(lang: AppLanguage) = if (isKhmer(lang)) "សមត្ថភាពស្ទូឌីយោ v2.11" else "STUDIO CAPABILITIES v2.11"
+    fun studioCapabilities(lang: AppLanguage) = if (isKhmer(lang)) "សមត្ថភាពស្ទូឌីយោ v2.12" else "STUDIO CAPABILITIES v2.12"
 
     // Feature Banners
     fun skinSmoothBannerTitle(lang: AppLanguage) = if (isKhmer(lang)) "រលោងស្បែក Gaussian & រក្សាភាពលម្អិត" else "Gaussian Mask Skin Smoothing"
@@ -47,8 +47,8 @@ object AppStrings {
     fun updateBannerDesc(lang: AppLanguage) = if (isKhmer(lang)) "ពិនិត្យកំណែថ្មី ប្រវត្តិអាប់ដេត និងការផ្ទៀងផ្ទាត់កំណែពី GitHub ដោយផ្ទាល់។" else "Instant version verification, release highlights & built-in GitHub release checks."
     fun cropBannerTitle(lang: AppLanguage) = if (isKhmer(lang)) "កាត់តម្រឹមរូបភាព & សមាមាត្រ" else "Interactive Crop & Aspect Presets"
     fun cropBannerDesc(lang: AppLanguage) = if (isKhmer(lang)) "អូសជ្រុងកាត់តម្រឹមដោយផ្ទាល់ជាមួយសមាមាត្រ 1:1 4:5 16:9 និងក្រឡា 1/3។" else "Drag corners and pan freely on canvas with locked 1:1, 4:5, 16:9 & rule-of-thirds guides."
-    fun cameraFilterBannerTitle(lang: AppLanguage) = if (isKhmer(lang)) "មើលតម្រងផ្ទាល់ពេលថតកាមេរ៉ា" else "Live Camera Filter Preview"
-    fun cameraFilterBannerDesc(lang: AppLanguage) = if (isKhmer(lang)) "សាកល្បងតម្រង ២០+ ផ្ទាល់លើអេក្រង់កាមេរ៉ាមុនពេលចុចថត និងកែសម្រួលបន្ត។" else "Preview 20+ real-time film and color looks directly in the viewfinder before you snap."
+    fun cameraFilterBannerTitle(lang: AppLanguage) = if (isKhmer(lang)) "កាមេរ៉ាស្ទូឌីយោ Pro & តម្រងផ្ទាល់" else "Pro Camera Studio & Live Filters"
+    fun cameraFilterBannerDesc(lang: AppLanguage) = if (isKhmer(lang)) "ចុចផ្ដោតលើអេក្រង់ ពង្រីក លៃតម្រូវ EV កម្មវិធីកំណត់ម៉ោង សមាមាត្រ ក្រឡា និងតម្រងផ្ទាល់ ២០+។" else "Tap-to-focus, pinch zoom, EV slider, 3s/10s timer, aspect ratios, grid guides & 20+ live filters."
     fun autoEnhanceBannerTitle(lang: AppLanguage) = if (isKhmer(lang)) "កែពន្លឺស្វ័យប្រវត្តិ (Auto Enhance)" else "1-Tap Smart Auto Enhance"
     fun autoEnhanceBannerDesc(lang: AppLanguage) = if (isKhmer(lang)) "វិភាគក្រាហ្វពន្លឺដើម្បីលៃតម្រូវ Exposure Contrast Shadows និងពណ៌ភ្លាមៗ។" else "Analyzes histogram percentiles to balance exposure, shadows, and vibrance in one tap."
     fun studioFramesBannerTitle(lang: AppLanguage) = if (isKhmer(lang)) "ស៊ុមរូបថតស្ទូឌីយោ & Polaroid" else "Studio & Cinema Frames"
@@ -85,6 +85,7 @@ object AppStrings {
     fun tabCurvesLabel(lang: AppLanguage) = if (isKhmer(lang)) "ខ្សែកោង" else "Curves"
     fun tabHslLabel(lang: AppLanguage) = if (isKhmer(lang)) "ពណ៌ HSL" else "HSL"
     fun tabCropLabel(lang: AppLanguage) = if (isKhmer(lang)) "កាត់តម្រឹម" else "Crop"
+    fun tabStampsLabel(lang: AppLanguage) = if (isKhmer(lang)) "ត្រាស្ទូឌីយោ" else "Stamps"
     fun autoSmoothSkin(lang: AppLanguage) = if (isKhmer(lang)) "រលោងស្បែកស្វ័យប្រវត្តិ" else "Auto Smooth"
     fun autoSmoothSubtitle(lang: AppLanguage) = if (isKhmer(lang)) "រកឃើញផ្ទៃស្បែក & ធ្វើឱ្យរលោងភ្លាមៗ" else "Auto-detect skin tones & smooth portrait"
     fun restoreBrushLabel(lang: AppLanguage) = if (isKhmer(lang)) "ស្ដារដើម" else "Restore"
@@ -155,6 +156,40 @@ object AppStrings {
     fun cameraPermDesc(lang: AppLanguage) = if (isKhmer(lang)) "សូមអនុញ្ញាតឱ្យប្រើកាមេរ៉ា ដើម្បីថតរូប និងកែសម្រួលផ្ទាល់ក្នុង Lumina Photo។" else "Please allow camera access to snap photos and edit them directly in Lumina Photo."
     fun grantPermission(lang: AppLanguage) = if (isKhmer(lang)) "ផ្តល់សិទ្ធិ" else "Grant Permission"
     fun liveFilters(lang: AppLanguage) = if (isKhmer(lang)) "តម្រងផ្ទាល់" else "Live Filters"
+    fun cameraProToolsLabel(lang: AppLanguage) = if (isKhmer(lang)) "ឧបករណ៍ Pro" else "Pro"
+    fun cameraTimerTitle(lang: AppLanguage) = if (isKhmer(lang)) "កំណត់ម៉ោង" else "Timer"
+    fun cameraTimerLabel(mode: com.example.model.CameraTimerMode, lang: AppLanguage): String = when (mode) {
+        com.example.model.CameraTimerMode.OFF -> if (isKhmer(lang)) "បិទ" else "Off"
+        com.example.model.CameraTimerMode.SEC_3 -> if (isKhmer(lang)) "3 វិ" else "3s"
+        com.example.model.CameraTimerMode.SEC_10 -> if (isKhmer(lang)) "10 វិ" else "10s"
+    }
+    fun cameraRatioTitle(lang: AppLanguage) = if (isKhmer(lang)) "សមាមាត្រ" else "Ratio"
+    fun cameraRatioLabel(ratio: com.example.model.CameraAspectRatio, lang: AppLanguage): String = when (ratio) {
+        com.example.model.CameraAspectRatio.FULL -> if (isKhmer(lang)) "ពេញ" else "Full"
+        else -> ratio.label
+    }
+    fun cameraGridTitle(lang: AppLanguage) = if (isKhmer(lang)) "ក្រឡាជំនួយ" else "Grid"
+    fun cameraGridLabel(mode: com.example.model.CameraGridMode, lang: AppLanguage): String = when (mode) {
+        com.example.model.CameraGridMode.OFF -> if (isKhmer(lang)) "បិទ" else "Off"
+        com.example.model.CameraGridMode.RULE_OF_THIRDS -> "3×3"
+        com.example.model.CameraGridMode.GOLDEN_RATIO -> if (isKhmer(lang)) "មាស" else "Golden"
+        com.example.model.CameraGridMode.CROSSHAIR -> if (isKhmer(lang)) "កណ្តាល" else "Level"
+    }
+    fun cameraFlashLabel(mode: com.example.model.CameraFlashMode, lang: AppLanguage): String = when (mode) {
+        com.example.model.CameraFlashMode.OFF -> if (isKhmer(lang)) "បិទភ្លើង" else "Off"
+        com.example.model.CameraFlashMode.AUTO -> if (isKhmer(lang)) "ស្វ័យប្រវត្តិ" else "Auto"
+        com.example.model.CameraFlashMode.ON -> if (isKhmer(lang)) "បើកភ្លើង" else "On"
+        com.example.model.CameraFlashMode.TORCH -> if (isKhmer(lang)) "ភ្លើងជាប់" else "Torch"
+    }
+    fun cameraExposureLabel(lang: AppLanguage) = if (isKhmer(lang)) "ពន្លឺ EV" else "Exposure"
+    fun cameraFilterStrengthLabel(lang: AppLanguage) = if (isKhmer(lang)) "កម្រិតតម្រង" else "Strength"
+    fun cameraTimerCancelHint(lang: AppLanguage) = if (isKhmer(lang)) "ចុចដើម្បីបោះបង់" else "Tap to cancel"
+    fun cameraMirrorSelfieLabel(lang: AppLanguage) = if (isKhmer(lang)) "ឆ្លុះកាមេរ៉ាមុខ" else "Mirror Selfie"
+    fun cameraQuickReviewLabel(lang: AppLanguage) = if (isKhmer(lang)) "ពិនិត្យមុនកែ" else "Review"
+    fun cameraReviewRetake(lang: AppLanguage) = if (isKhmer(lang)) "ថតម្ដងទៀត" else "Retake"
+    fun cameraReviewUsePhoto(lang: AppLanguage) = if (isKhmer(lang)) "កែរូបថតនេះ" else "Edit Photo"
+    fun cameraGalleryShortcut(lang: AppLanguage) = if (isKhmer(lang)) "វិចិត្រសាល" else "Gallery"
+    fun cameraFocusHint(lang: AppLanguage) = if (isKhmer(lang)) "ចុចផ្ដោត • ពង្រីកដោយម្រាមពីរ" else "Tap to focus • Pinch to zoom"
 
     // --- Save Modal ---
     fun saveToDeviceGallery(lang: AppLanguage) = if (isKhmer(lang)) "រក្សាទុកក្នុងវិចិត្រសាលទូរសព្ទ" else "Save to Device Gallery"
@@ -186,6 +221,8 @@ object AppStrings {
     fun cameraAndWorkspace(lang: AppLanguage) = if (isKhmer(lang)) "កាមេរ៉ា & កន្លែងធ្វើការ" else "CAMERA & WORKSPACE"
     fun defaultFrontCam(lang: AppLanguage) = if (isKhmer(lang)) "បើកកាមេរ៉ាមុខជាមុន" else "Default to Front Camera"
     fun defaultFrontCamSub(lang: AppLanguage) = if (isKhmer(lang)) "បើកកាមេរ៉ាក្នុងទម្រង់សែលហ្វី" else "Open camera in selfie mode"
+    fun mirrorFrontCam(lang: AppLanguage) = if (isKhmer(lang)) "ឆ្លុះរូបកាមេរ៉ាមុខ" else "Mirror Front Camera"
+    fun mirrorFrontCamSub(lang: AppLanguage) = if (isKhmer(lang)) "រក្សារូបភាពសែលហ្វីដូចកញ្ចក់" else "Save selfies as mirrored preview"
     fun gridLines(lang: AppLanguage) = if (isKhmer(lang)) "បន្ទាត់ក្រឡាច្បាប់ 1/3" else "Composition Grid Lines"
     fun gridLinesSub(lang: AppLanguage) = if (isKhmer(lang)) "បន្ទាត់ណែនាំលើផ្ទាំងរូបភាព" else "Rule-of-thirds guide on photo canvas"
     fun hapticFeedback(lang: AppLanguage) = if (isKhmer(lang)) "រំញ័រពេលអូសរបារ" else "Slider Haptic Feedback"
@@ -223,6 +260,38 @@ object AppStrings {
         else (if (isKhmer(lang)) "កែលំដាប់" else "Customize")
     fun statusTabOrderReset(lang: AppLanguage) = if (isKhmer(lang)) "បានកំណត់លំដាប់ផ្ទាំងឧបករណ៍ឡើងវិញ" else "Editor tab order reset"
     fun statusSettingsReset(lang: AppLanguage) = if (isKhmer(lang)) "បានស្ដារការកំណត់ទាំងអស់ទៅលំនាំដើម" else "Preferences restored to defaults"
+    fun resetAllEditsLabel(lang: AppLanguage) = if (isKhmer(lang)) "សម្អាតការកែទាំងអស់" else "Reset All Edits"
+    fun statusAllEditsReset(lang: AppLanguage) = if (isKhmer(lang)) "បានសម្អាតការកែទាំងអស់ហើយ" else "All photo edits reset"
+    fun stampsSectionLabel(lang: AppLanguage) = if (isKhmer(lang)) "ត្រាស្ទូឌីយោ Pro" else "Studio Stamps"
+    fun stampsSubtitle(lang: AppLanguage) = if (isKhmer(lang)) "ត្រាមូល EXIF កូដហ្វីល 35mm និងត្រាក្នុងស៊ុម" else "Vector seals, EXIF tags, 35mm codes & frame stamps"
+    fun stampActiveBadge(lang: AppLanguage) = if (isKhmer(lang)) "មានត្រា" else "Stamp"
+    fun stampTextHint(lang: AppLanguage) = if (isKhmer(lang)) "អក្សរលើត្រា (ឧ. 35MM)..." else "Stamp badge label..."
+    fun stampDateLabel(lang: AppLanguage) = if (isKhmer(lang)) "+ កាលបរិច្ឆេទ" else "+ Date"
+    fun stampOpacityLabel(lang: AppLanguage) = if (isKhmer(lang)) "ភាពថ្លា" else "Opacity"
+    fun stampSizeLabel(lang: AppLanguage) = if (isKhmer(lang)) "ទំហំ" else "Size"
+    fun stampTiltLabel(lang: AppLanguage) = if (isKhmer(lang)) "ទ្រេត" else "Tilt"
+    fun stampPositionLabel(lang: AppLanguage) = if (isKhmer(lang)) "ទីតាំង" else "Placement"
+    fun stampInkLabel(lang: AppLanguage) = if (isKhmer(lang)) "ពណ៌ទឹក" else "Ink"
+    fun stampStyleLabel(style: com.example.model.StudioStampStyle, lang: AppLanguage): String = when (style) {
+        com.example.model.StudioStampStyle.NONE -> if (isKhmer(lang)) "បិទ" else "Off"
+        com.example.model.StudioStampStyle.CIRCULAR_SEAL -> if (isKhmer(lang)) "ត្រាមូល" else "Studio Seal"
+        com.example.model.StudioStampStyle.EXIF_BADGE -> if (isKhmer(lang)) "ផ្លាកកាមេរ៉ា" else "Camera Tag"
+        com.example.model.StudioStampStyle.FILM_BORDER_MARK -> if (isKhmer(lang)) "កូដ 35mm" else "35mm Code"
+        com.example.model.StudioStampStyle.EDITION_BLOCK -> if (isKhmer(lang)) "ប្រអប់ Edition" else "Edition Box"
+        com.example.model.StudioStampStyle.VERIFIED_TICK -> if (isKhmer(lang)) "ត្រាបញ្ជាក់" else "Verified"
+    }
+    fun stampPresetsTitle(lang: AppLanguage) = if (isKhmer(lang)) "ម៉ូដរហ័ស" else "Quick Looks"
+    fun stampPresetLabel(preset: com.example.model.StampPreset, lang: AppLanguage): String = when (preset) {
+        com.example.model.StampPreset.GALLERY_EDITION -> if (isKhmer(lang)) "វិចិត្រសាល" else "Gallery"
+        com.example.model.StampPreset.ANALOG_35MM -> if (isKhmer(lang)) "ហ្វីល 35mm" else "35mm Film"
+        com.example.model.StampPreset.STUDIO_SEAL -> if (isKhmer(lang)) "ត្រាស្ទូឌីយោ" else "Proof Seal"
+        com.example.model.StampPreset.CAMERA_TAG -> if (isKhmer(lang)) "កាមេរ៉ា EXIF" else "Camera Tag"
+    }
+    fun frameMarginCaptionLabel(lang: AppLanguage) = if (isKhmer(lang)) "ក្នុងស៊ុម" else "In Frame"
+    fun addFrameStampHint(lang: AppLanguage) = if (isKhmer(lang)) "បន្ថែមត្រា →" else "Add Stamp →"
+    fun statusStampReset(lang: AppLanguage) = if (isKhmer(lang)) "បានលុបត្រាស្ទូឌីយោ" else "Studio stamp removed"
+    fun statusStampPresetApplied(preset: com.example.model.StampPreset, lang: AppLanguage): String =
+        if (isKhmer(lang)) "បានអនុវត្តម៉ូដត្រា៖ ${stampPresetLabel(preset, lang)}" else "${stampPresetLabel(preset, lang)} stamp applied"
     fun storageAndMemory(lang: AppLanguage) = if (isKhmer(lang)) "ទំហំផ្ទុក & ឃ្លាំងសម្ងាត់" else "STORAGE & MEMORY"
     fun tempCache(lang: AppLanguage) = if (isKhmer(lang)) "ឃ្លាំងសម្ងាត់រូបភាពបណ្តោះអាសន្ន" else "Temporary Image Cache"
     fun cacheSizePrefix(lang: AppLanguage) = if (isKhmer(lang)) "ទំហំឃ្លាំងសម្ងាត់៖" else "Cache Size:"
