@@ -83,7 +83,6 @@ import androidx.compose.ui.unit.sp
 import com.example.model.AppLanguage
 import com.example.model.CropGridStyle
 import com.example.model.CropRect
-import com.example.model.HistogramData
 import com.example.model.RetouchType
 import com.example.model.SculptMode
 import com.example.model.StrokePoint
@@ -1239,77 +1238,6 @@ private fun applyCropDrag(
             CropRect(nl, anchorB - newH, (nl + newW).coerceAtMost(1f), anchorB)
         }
         else -> rect
-    }
-}
-
-/**
- * Floating real-time RGB + Luminance Histogram HUD overlay for PhotoEditorScreen (v2.0).
- */
-@Composable
-fun LiveHistogramHud(
-    histogram: HistogramData,
-    modifier: Modifier = Modifier
-) {
-    Column(
-        modifier = modifier
-            .width(164.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(StudioSurface.copy(alpha = 0.86f))
-            .border(1.dp, StudioBorder, RoundedCornerShape(12.dp))
-            .padding(8.dp)
-            .testTag("live_histogram_hud")
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "RGB HISTOGRAM",
-                fontSize = 9.sp,
-                fontWeight = FontWeight.Bold,
-                color = TextSecondary,
-                letterSpacing = 0.8.sp
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Box(modifier = Modifier.size(6.dp).background(Color(0xFFFF5252), CircleShape))
-                Box(modifier = Modifier.size(6.dp).background(Color(0xFF69F0AE), CircleShape))
-                Box(modifier = Modifier.size(6.dp).background(Color(0xFF448AFF), CircleShape))
-            }
-        }
-
-        Spacer(modifier = Modifier.height(6.dp))
-
-        Canvas(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(64.dp)
-        ) {
-            val w = size.width
-            val h = size.height
-            val maxC = histogram.maxCount.toFloat().coerceAtLeast(1f)
-
-            fun drawChannel(bins: IntArray, fillColor: Color, strokeColor: Color) {
-                val path = Path()
-                path.moveTo(0f, h)
-                val step = 2
-                for (i in bins.indices step step) {
-                    val x = (i / 255f) * w
-                    val norm = (bins[i] / maxC).coerceIn(0f, 1f)
-                    val y = h - norm * h
-                    path.lineTo(x, y)
-                }
-                path.lineTo(w, h)
-                path.close()
-                drawPath(path = path, color = fillColor)
-                drawPath(path = path, color = strokeColor, style = Stroke(width = 1.dp.toPx()))
-            }
-
-            drawChannel(histogram.luminance, Color.White.copy(alpha = 0.14f), Color.White.copy(alpha = 0.45f))
-            drawChannel(histogram.red, Color(0xFFFF5252).copy(alpha = 0.18f), Color(0xFFFF5252).copy(alpha = 0.75f))
-            drawChannel(histogram.green, Color(0xFF69F0AE).copy(alpha = 0.18f), Color(0xFF69F0AE).copy(alpha = 0.75f))
-            drawChannel(histogram.blue, Color(0xFF448AFF).copy(alpha = 0.18f), Color(0xFF448AFF).copy(alpha = 0.75f))
-        }
     }
 }
 

@@ -604,13 +604,6 @@ fun HomeScreen(
                 )
 
                 FeatureBanner(
-                    title = com.example.util.AppStrings.histogramBannerTitle(lang),
-                    description = com.example.util.AppStrings.histogramBannerDesc(lang),
-                    icon = Icons.AutoMirrored.Filled.ShowChart,
-                    accent = AccentCyan
-                )
-
-                FeatureBanner(
                     title = com.example.util.AppStrings.retouchStudioTitle(lang),
                     description = com.example.util.AppStrings.retouchStudioDesc(lang),
                     icon = Icons.Default.AutoFixHigh,

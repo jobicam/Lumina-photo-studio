@@ -27,7 +27,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.model.CurveChannel
 import com.example.model.CurvePoint
-import com.example.model.HistogramData
 import com.example.model.SingleCurve
 import com.example.ui.theme.AccentCyan
 import com.example.ui.theme.StudioBorder
@@ -40,7 +39,6 @@ fun CurvesCanvas(
     channel: CurveChannel,
     onCurveChanged: (SingleCurve) -> Unit,
     modifier: Modifier = Modifier,
-    histogram: HistogramData? = null,
     onEditFinished: () -> Unit = {}
 ) {
     var draggedIndex by remember(channel) { mutableStateOf<Int?>(null) }
@@ -152,33 +150,6 @@ fun CurvesCanvas(
         ) {
             val width = size.width
             val height = size.height
-
-            // 0. Draw Real-Time Histogram Underlay (v2.0 Pro)
-            if (histogram != null && histogram.maxCount > 0) {
-                val bins = when (channel) {
-                    CurveChannel.RGB -> histogram.luminance
-                    CurveChannel.RED -> histogram.red
-                    CurveChannel.GREEN -> histogram.green
-                    CurveChannel.BLUE -> histogram.blue
-                }
-                val histPath = Path()
-                histPath.moveTo(0f, height)
-                val maxC = histogram.maxCount.toFloat().coerceAtLeast(1f)
-                val binCount = bins.size
-                for (b in 0 until binCount) {
-                    val x = (b.toFloat() / (binCount - 1)) * width
-                    val ratio = (bins[b] / maxC).coerceIn(0f, 1f)
-                    val y = height - (ratio * height * 0.85f)
-                    histPath.lineTo(x, y)
-                }
-                histPath.lineTo(width, height)
-                histPath.close()
-
-                drawPath(
-                    path = histPath,
-                    color = curveColor.copy(alpha = 0.22f)
-                )
-            }
 
             // 1. Draw Grid
             for (i in 1..3) {

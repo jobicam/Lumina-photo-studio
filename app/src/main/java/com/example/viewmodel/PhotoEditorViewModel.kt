@@ -28,7 +28,6 @@ import com.example.model.FilterBrowserMode
 import com.example.model.FilterPreset
 import com.example.model.FilterPresets
 import com.example.model.FrameStyle
-import com.example.model.HistogramData
 import com.example.model.HslChannelAdjustment
 import com.example.model.HslColorChannel
 import com.example.model.HslState
@@ -154,9 +153,6 @@ data class EditorUiState(
     val canUndo: Boolean = false,
     val canRedo: Boolean = false,
     val statusMessage: String? = null,
-    // Real-time Histogram state (v2.0)
-    val histogram: HistogramData? = null,
-    val showHistogramOverlay: Boolean = false,
     // App Update Checker & Upgrade Migration state (v2.4 - v2.5)
     val updateStatus: UpdateStatus = UpdateStatus.Idle,
     val apkDownloadState: ApkDownloadState = ApkDownloadState.Idle,
@@ -570,16 +566,14 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
                     if (scaled !== rawBmp && !rawBmp.isRecycled) {
                         rawBmp.recycle()
                     }
-                    val hist = BitmapProcessor.calculateHistogram(scaled)
-                    scaled to hist
+                    scaled
                 } else {
                     null
                 }
             }
             if (result != null) {
                 setNewInitialBitmap(
-                    bitmap = result.first,
-                    initialHistogram = result.second,
+                    bitmap = result,
                     autoNavigate = autoNavigate,
                     initialTab = initialTab
                 )
@@ -614,14 +608,13 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
                         if (scaled !== orientedBmp && !orientedBmp.isRecycled) {
                             orientedBmp.recycle()
                         }
-                        val hist = BitmapProcessor.calculateHistogram(scaled)
-                        scaled to hist
+                        scaled
                     } else {
                         null
                     }
                 }
                 if (loaded != null) {
-                    setNewInitialBitmap(loaded.first, loaded.second, autoNavigate = true)
+                    setNewInitialBitmap(loaded, autoNavigate = true)
                 } else {
                     val lang = _uiState.value.settings.appLanguage
                     _uiState.update { it.copy(statusMessage = AppStrings.statusLoadFailed(lang)) }
@@ -674,16 +667,13 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
             _uiState.update { it.copy(isProcessing = true) }
             val loaded = withContext(Dispatchers.Default) {
                 val maxDim = _uiState.value.settings.maxResolution
-                val scaled = BitmapProcessor.downscaleIfNeeded(bitmap, maxDim)
-                val hist = BitmapProcessor.calculateHistogram(scaled)
-                scaled to hist
+                BitmapProcessor.downscaleIfNeeded(bitmap, maxDim)
             }
             if (initialStamp.hasVisibleEffect && initialStamp.label.isNotBlank()) {
                 prefs.edit().putString("stamp_saved_label", initialStamp.label.trim().take(28)).apply()
             }
             setNewInitialBitmap(
-                bitmap = loaded.first,
-                initialHistogram = loaded.second,
+                bitmap = loaded,
                 autoNavigate = true,
                 initialPreset = initialPreset,
                 initialFilterIntensity = initialFilterIntensity,
@@ -698,7 +688,6 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
 
     private fun setNewInitialBitmap(
         bitmap: Bitmap,
-        initialHistogram: HistogramData? = null,
         autoNavigate: Boolean = true,
         initialPreset: FilterPreset = FilterPresets.NONE,
         initialFilterIntensity: Float = 1.0f,
@@ -716,7 +705,6 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
                 originalBitmap = bitmap,
                 workingBitmap = copyBmp,
                 displayBitmap = copyBmp,
-                histogram = initialHistogram,
                 activeTab = initialTab,
                 activeAdjustCategory = AdjustCategory.LIGHT,
                 activePreset = initialPreset,
@@ -1628,7 +1616,7 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
         _uiState.update {
             val nextStamp = if (it.stamp.style == StudioStampStyle.NONE) {
                 it.stamp.copy(
-                    style = StudioStampStyle.EDITION_BLOCK,
+                    style = StudioStampStyle.EXIF_BADGE,
                     placeInFrameMargin = it.activeFrame != FrameStyle.NONE
                 )
             } else {
@@ -1878,10 +1866,6 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
         _uiState.update { it.copy(statusMessage = null) }
     }
 
-    fun toggleHistogramOverlay() {
-        _uiState.update { it.copy(showHistogramOverlay = !it.showHistogramOverlay) }
-    }
-
     // --- RENDER PIPELINE ---
     private fun triggerRender() {
         renderJob?.cancel()
@@ -1889,7 +1873,7 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
             val state = _uiState.value
             val working = state.workingBitmap ?: return@launch
 
-            val (rendered, histogram) = withContext(Dispatchers.Default) {
+            val rendered = withContext(Dispatchers.Default) {
                 val r = BitmapProcessor.renderAdjustments(
                     source = working,
                     adjustments = state.adjustments,
@@ -1904,15 +1888,11 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
                     stamp = state.stamp
                 )
                 ensureActive()
-                val h = BitmapProcessor.calculateHistogram(r)
-                r to h
+                r
             }
 
             _uiState.update {
-                it.copy(
-                    displayBitmap = rendered,
-                    histogram = histogram
-                )
+                it.copy(displayBitmap = rendered)
             }
         }
     }

@@ -90,8 +90,6 @@ import com.example.model.FilterBrowserMode
 import com.example.model.FilterCategory
 import com.example.model.FilterPreset
 import com.example.model.FilterPresets
-import com.example.model.FrameStyle
-import com.example.model.HistogramData
 import com.example.model.HslChannelAdjustment
 import com.example.model.HslColorChannel
 import com.example.model.HslState
@@ -820,7 +818,6 @@ fun CurvesPanel(
     onCurveChanged: (SingleCurve) -> Unit,
     onResetChannel: () -> Unit,
     modifier: Modifier = Modifier,
-    histogram: HistogramData? = null,
     lang: AppLanguage = AppLanguage.SYSTEM,
     onEditFinished: () -> Unit = {}
 ) {
@@ -909,12 +906,11 @@ fun CurvesPanel(
 
         Spacer(modifier = Modifier.height(6.dp))
 
-        // Curves interactive canvas with live histogram underlay
+        // Curves interactive canvas
         CurvesCanvas(
             curve = curves.getActiveCurve(),
             channel = curves.activeChannel,
             onCurveChanged = onCurveChanged,
-            histogram = histogram,
             onEditFinished = onEditFinished
         )
 
@@ -1089,9 +1085,6 @@ fun CropPanel(
     onCycleGridStyle: () -> Unit = {},
     onApplyCrop: () -> Unit = {},
     onResetCrop: () -> Unit = {},
-    activeFrame: FrameStyle = FrameStyle.NONE,
-    onSelectFrame: (FrameStyle) -> Unit = {},
-    onOpenFrameStamps: () -> Unit = {},
     modifier: Modifier = Modifier,
     lang: AppLanguage = AppLanguage.SYSTEM,
     hapticFeedback: Boolean = true
@@ -1435,115 +1428,6 @@ fun CropPanel(
                         color = if (isSelected) Color.Black else AccentCyan,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = AppStrings.studioFrames(lang),
-                fontSize = 12.sp,
-                color = TextSecondary
-            )
-
-            AnimatedVisibility(
-                visible = activeFrame != FrameStyle.NONE,
-                enter = fadeIn(tween(160)) + scaleIn(initialScale = 0.88f),
-                exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.88f)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(AccentPurple.copy(alpha = 0.16f))
-                        .border(1.dp, AccentPurple.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
-                        .bounceClickable(pressedScale = 0.92f, onClick = onOpenFrameStamps)
-                        .padding(horizontal = 8.dp, vertical = 3.dp)
-                        .testTag("crop_add_frame_stamp_button")
-                ) {
-                    Text(
-                        text = AppStrings.addFrameStampHint(lang),
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = AccentPurple
-                    )
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(6.dp))
-
-        // Studio Frames Row
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            FrameStyle.values().forEach { frame ->
-                val isSelected = activeFrame == frame
-                val frameChipBg by animateColorAsState(
-                    targetValue = if (isSelected) AccentCyan.copy(alpha = 0.16f) else StudioCard,
-                    animationSpec = tween(160),
-                    label = "frame_bg_${frame.name}"
-                )
-                val frameChipBorder by animateColorAsState(
-                    targetValue = if (isSelected) AccentCyan else StudioBorder,
-                    animationSpec = tween(160),
-                    label = "frame_border_${frame.name}"
-                )
-                val frameBg = when (frame) {
-                    FrameStyle.NONE -> StudioSurfaceVariant
-                    FrameStyle.CLASSIC_WHITE -> Color(0xFFF6F6F4)
-                    FrameStyle.POLAROID -> Color(0xFFF7F4EC)
-                    FrameStyle.CINEMA -> Color(0xFF0E0E12)
-                    FrameStyle.OBSIDIAN -> Color(0xFF14151B)
-                }
-                val frameAccent = when (frame) {
-                    FrameStyle.NONE -> StudioBorder
-                    FrameStyle.CLASSIC_WHITE -> Color(0xFFCCCCCC)
-                    FrameStyle.POLAROID -> Color(0xFFD0C9BA)
-                    FrameStyle.CINEMA -> AccentCyan.copy(alpha = 0.7f)
-                    FrameStyle.OBSIDIAN -> Color(0xFFD4AF37)
-                }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(frameChipBg)
-                        .border(
-                            width = if (isSelected) 1.5.dp else 1.dp,
-                            color = frameChipBorder,
-                            shape = RoundedCornerShape(12.dp)
-                        )
-                        .bounceClickable(pressedScale = 0.94f) { onSelectFrame(frame) }
-                        .padding(horizontal = 10.dp, vertical = 7.dp)
-                        .testTag("frame_style_${frame.name.lowercase()}")
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(16.dp)
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(frameBg)
-                            .border(1.5.dp, frameAccent, RoundedCornerShape(4.dp))
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = AppStrings.frameLabel(frame, lang),
-                        color = if (isSelected) AccentCyan else TextPrimary,
-                        fontSize = 12.sp,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                         maxLines = 1,
                         softWrap = false
                     )

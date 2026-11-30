@@ -135,8 +135,6 @@ class PhotoEditorUnitTest {
 
         assertEquals("Save", com.example.util.AppStrings.save(en))
         assertEquals("រក្សាទុក", com.example.util.AppStrings.save(km))
-        assertEquals("Histogram", com.example.util.AppStrings.histogramHud(en))
-        assertTrue(com.example.util.AppStrings.histogramHud(km).isNotBlank())
         assertTrue(com.example.util.AppStrings.autoEnhance(km).isNotBlank())
         assertTrue(com.example.util.AppStrings.sliderSoftGlow(km).isNotBlank())
         assertEquals("Live Filters", com.example.util.AppStrings.liveFilters(en))
@@ -777,6 +775,8 @@ class PhotoEditorUnitTest {
             com.example.util.AppStrings.stampActiveBadge(en) to com.example.util.AppStrings.stampActiveBadge(km),
             com.example.util.AppStrings.stampTextHint(en) to com.example.util.AppStrings.stampTextHint(km),
             com.example.util.AppStrings.stampDateLabel(en) to com.example.util.AppStrings.stampDateLabel(km),
+            com.example.util.AppStrings.stampDeviceChip(en) to com.example.util.AppStrings.stampDeviceChip(km),
+            com.example.util.AppStrings.stampFineTuneLabel(en) to com.example.util.AppStrings.stampFineTuneLabel(km),
             com.example.util.AppStrings.stampOpacityLabel(en) to com.example.util.AppStrings.stampOpacityLabel(km),
             com.example.util.AppStrings.stampSizeLabel(en) to com.example.util.AppStrings.stampSizeLabel(km),
             com.example.util.AppStrings.stampTiltLabel(en) to com.example.util.AppStrings.stampTiltLabel(km),

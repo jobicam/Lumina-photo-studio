@@ -116,7 +116,6 @@ import com.example.ui.components.CropPanel
 import com.example.ui.components.CurvesPanel
 import com.example.ui.components.FiltersPanel
 import com.example.ui.components.HslPanel
-import com.example.ui.components.LiveHistogramHud
 import com.example.ui.components.PhotoCanvas
 import com.example.ui.components.PhotoPickerModal
 import com.example.ui.components.ReorderTabsModal
@@ -320,28 +319,6 @@ fun PhotoEditorScreen(
                     onRetouchStroke = { viewModel.applyRetouchStroke(it) }
                 )
 
-                // Live Histogram HUD (Top Left, offset below BEFORE label if Split View is active)
-                val hudTopPadding by animateDpAsState(
-                    targetValue = if (uiState.isSplitView) 48.dp else 12.dp,
-                    animationSpec = StudioMotion.PanelHeightSpring,
-                    label = "histogram_hud_top_padding"
-                )
-                androidx.compose.animation.AnimatedVisibility(
-                    visible = uiState.showHistogramOverlay && uiState.histogram != null,
-                    enter = fadeIn(tween(180)) + scaleIn(initialScale = 0.92f),
-                    exit = fadeOut(tween(140)) + scaleOut(targetScale = 0.92f),
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(
-                            top = hudTopPadding,
-                            start = 12.dp
-                        )
-                ) {
-                    uiState.histogram?.let { hist ->
-                        LiveHistogramHud(histogram = hist)
-                    }
-                }
-
                 // Top-Right Compact Canvas Metadata & Active Look Pill (replaces duplicate floating Save button)
                 val activeBmp = uiState.displayBitmap
                 androidx.compose.animation.AnimatedVisibility(
@@ -390,59 +367,6 @@ fun PhotoEditorScreen(
                                 text = infoLabel,
                                 color = TextPrimary,
                                 fontSize = 10.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                        }
-                    }
-                }
-
-                // Live Histogram HUD Toggle Pill (Bottom Left, hidden in Crop mode to keep bottom handles clear)
-                val histPillBg by animateColorAsState(
-                    targetValue = if (uiState.showHistogramOverlay) AccentCyan.copy(alpha = 0.92f) else StudioSurface.copy(alpha = 0.85f),
-                    animationSpec = tween(180),
-                    label = "histogram_pill_bg"
-                )
-                val histPillBorder by animateColorAsState(
-                    targetValue = if (uiState.showHistogramOverlay) AccentCyan else StudioBorder,
-                    animationSpec = tween(180),
-                    label = "histogram_pill_border"
-                )
-                androidx.compose.animation.AnimatedVisibility(
-                    visible = uiState.activeTab != EditorTab.CROP,
-                    enter = fadeIn(tween(180)) + slideInVertically { it / 3 },
-                    exit = fadeOut(tween(140)) + slideOutVertically { it / 3 },
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .padding(16.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(24.dp))
-                            .background(histPillBg)
-                            .border(
-                                width = 1.dp,
-                                color = histPillBorder,
-                                shape = RoundedCornerShape(24.dp)
-                            )
-                            .bounceClickable(pressedScale = 0.94f) { viewModel.toggleHistogramOverlay() }
-                            .padding(horizontal = 12.dp, vertical = 8.dp)
-                            .testTag("toggle_histogram_hud_button"),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ShowChart,
-                                contentDescription = AppStrings.histogramHud(lang),
-                                tint = if (uiState.showHistogramOverlay) Color.Black else AccentCyan,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = AppStrings.histogramHud(lang),
-                                color = if (uiState.showHistogramOverlay) Color.Black else TextPrimary,
-                                fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                                 softWrap = false
@@ -676,7 +600,6 @@ fun PhotoEditorScreen(
                                 onSelectChannel = { viewModel.selectCurveChannel(it) },
                                 onCurveChanged = { viewModel.updateActiveCurve(it) },
                                 onResetChannel = { viewModel.resetActiveCurve() },
-                                histogram = uiState.histogram,
                                 lang = lang,
                                 onEditFinished = { viewModel.finishContinuousEdit() }
                             )
@@ -705,9 +628,6 @@ fun PhotoEditorScreen(
                                 onCycleGridStyle = { viewModel.cycleCropGridStyle() },
                                 onApplyCrop = { viewModel.applyPendingCrop() },
                                 onResetCrop = { viewModel.resetPendingCropRect() },
-                                activeFrame = uiState.activeFrame,
-                                onSelectFrame = { viewModel.selectFrame(it) },
-                                onOpenFrameStamps = { viewModel.openStampsTab() },
                                 lang = lang,
                                 hapticFeedback = hapticsEnabled
                             )
@@ -723,6 +643,7 @@ fun PhotoEditorScreen(
                                 onRotationChanged = { viewModel.setStampRotation(it) },
                                 onToggleDate = { viewModel.toggleStampDate() },
                                 onToggleFrameMargin = { viewModel.toggleStampFrameMargin() },
+                                onSelectFrame = { viewModel.selectFrame(it) },
                                 onApplyPreset = { viewModel.applyStampPreset(it) },
                                 onReset = { viewModel.resetStamp() },
                                 onEditFinished = { viewModel.finishContinuousEdit() },
@@ -767,9 +688,9 @@ fun PhotoEditorScreen(
                                 EditorTab.CURVES -> !uiState.curves.isDefault
                                 EditorTab.HSL -> !uiState.hsl.isDefault
                                 EditorTab.CROP -> !uiState.pendingCropRect.isFull ||
-                                    kotlin.math.abs(uiState.pendingStraightenDegrees) >= 0.1f ||
+                                    kotlin.math.abs(uiState.pendingStraightenDegrees) >= 0.1f
+                                EditorTab.STAMPS -> uiState.stamp.hasVisibleEffect ||
                                     uiState.activeFrame != com.example.model.FrameStyle.NONE
-                                EditorTab.STAMPS -> uiState.stamp.hasVisibleEffect
                             }
                             val tabInteraction = remember { MutableInteractionSource() }
                             val iconScale by animateFloatAsState(

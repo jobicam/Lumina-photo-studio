@@ -3,8 +3,10 @@ package com.example.ui.components
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -26,17 +28,12 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Block
-import androidx.compose.material.icons.filled.Bookmarks
 import androidx.compose.material.icons.filled.CalendarToday
-import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FilterFrames
-import androidx.compose.material.icons.filled.Movie
-import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.PhoneAndroid
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -48,6 +45,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -58,6 +56,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -71,6 +70,7 @@ import com.example.model.StampPreset
 import com.example.model.StudioStampState
 import com.example.model.StudioStampStyle
 import com.example.ui.theme.AccentAmber
+import com.example.ui.theme.AccentCyan
 import com.example.ui.theme.AccentPurple
 import com.example.ui.theme.StudioBackground
 import com.example.ui.theme.StudioBorder
@@ -96,6 +96,7 @@ fun StampPanel(
     onRotationChanged: (Float) -> Unit,
     onToggleDate: () -> Unit,
     onToggleFrameMargin: () -> Unit,
+    onSelectFrame: (FrameStyle) -> Unit = {},
     onApplyPreset: (StampPreset) -> Unit,
     onReset: () -> Unit,
     onEditFinished: () -> Unit = {},
@@ -105,222 +106,129 @@ fun StampPanel(
 ) {
     val focusManager = LocalFocusManager.current
     val haptics = LocalHapticFeedback.current
+    val deviceLabel = remember { StudioStampState.deviceShotOnLabel() }
+    val enabled = stamp.hasVisibleEffect
+
+    var showFineTune by remember { mutableStateOf(false) }
     var lastOpacityStep by remember { mutableIntStateOf((stamp.opacity * 20).roundToInt()) }
     var lastSizeStep by remember { mutableIntStateOf((stamp.sizeScale * 10).roundToInt()) }
     var lastTiltStep by remember { mutableIntStateOf(stamp.rotationDegrees.roundToInt()) }
+
+    val cornerPositions = remember {
+        listOf(
+            StampPosition.BOTTOM_LEFT,
+            StampPosition.BOTTOM_RIGHT,
+            StampPosition.TOP_LEFT,
+            StampPosition.TOP_RIGHT
+        )
+    }
 
     Column(
         modifier = modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
-            .padding(vertical = 8.dp)
-            .testTag("stamp_panel")
+            .padding(horizontal = 16.dp, vertical = 10.dp)
+            .testTag("stamp_panel"),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        // Header Row: Studio Stamps Pill + Live Preview Chip + In Frame Toggle + Reset
+        // 1. Clean Header Row: Stamp Title / Live Preview + +Date + In Frame (if active) + On/Off Pill
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp),
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.weight(1f)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(AccentPurple.copy(alpha = 0.16f))
-                        .border(1.dp, AccentPurple.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
-                        .padding(horizontal = 9.dp, vertical = 5.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Verified,
-                        contentDescription = null,
-                        tint = AccentPurple,
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Spacer(modifier = Modifier.width(5.dp))
+                Icon(
+                    imageVector = Icons.Default.Verified,
+                    contentDescription = null,
+                    tint = if (enabled) AccentCyan else TextSecondary,
+                    modifier = Modifier.size(17.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Column {
                     Text(
                         text = AppStrings.stampsSectionLabel(lang),
-                        fontSize = 11.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
-                        color = AccentPurple,
+                        color = TextPrimary,
                         maxLines = 1
                     )
-                }
-
-                // Live Preview Pill showing current stamp text + ink color
-                if (stamp.hasVisibleEffect) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(StudioCard)
-                            .border(1.dp, StudioBorder, RoundedCornerShape(10.dp))
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
-                            .testTag("stamp_live_preview_pill")
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(8.dp)
-                                .clip(CircleShape)
-                                .background(Color(stamp.color.argb))
-                                .border(0.5.dp, StudioBorder, CircleShape)
-                        )
-                        Spacer(modifier = Modifier.width(5.dp))
+                    if (enabled) {
                         Text(
                             text = stamp.resolvedStampLabel(),
                             fontSize = 10.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = TextPrimary,
+                            color = AccentCyan,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.testTag("stamp_live_preview_pill")
                         )
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.width(6.dp))
+            Spacer(modifier = Modifier.width(8.dp))
 
             Row(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                AnimatedVisibility(
-                    visible = activeFrame != FrameStyle.NONE,
-                    enter = fadeIn(tween(160)),
-                    exit = fadeOut(tween(120))
-                ) {
+                if (activeFrame != FrameStyle.NONE) {
                     val isMargin = stamp.placeInFrameMargin
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .heightIn(min = 32.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(if (isMargin) AccentAmber.copy(alpha = 0.20f) else StudioCard)
-                            .border(
-                                1.dp,
-                                if (isMargin) AccentAmber else StudioBorder,
-                                RoundedCornerShape(10.dp)
-                            )
-                            .bounceClickable(pressedScale = 0.92f, onClick = onToggleFrameMargin)
-                            .padding(horizontal = 8.dp, vertical = 5.dp)
-                            .testTag("stamp_frame_margin_toggle")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.FilterFrames,
-                            contentDescription = AppStrings.frameMarginCaptionLabel(lang),
-                            tint = if (isMargin) AccentAmber else TextSecondary,
-                            modifier = Modifier.size(12.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = AppStrings.frameMarginCaptionLabel(lang),
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (isMargin) AccentAmber else TextSecondary
-                        )
-                    }
-                }
-
-                AnimatedVisibility(
-                    visible = stamp.hasVisibleEffect,
-                    enter = fadeIn(tween(150)),
-                    exit = fadeOut(tween(120))
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .heightIn(min = 32.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(StudioCard)
-                            .border(1.dp, StudioBorder, RoundedCornerShape(10.dp))
-                            .bounceClickable(pressedScale = 0.92f, onClick = onReset)
-                            .padding(horizontal = 8.dp, vertical = 5.dp)
-                            .testTag("stamp_reset_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Refresh,
-                            contentDescription = AppStrings.resetCrop(lang),
-                            tint = TextSecondary,
-                            modifier = Modifier.size(12.dp)
-                        )
-                        Spacer(modifier = Modifier.width(3.dp))
-                        Text(
-                            text = AppStrings.resetCrop(lang),
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = TextSecondary
-                        )
-                    }
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        // Row 1: 4 Curated 1-Tap Quick Looks
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(7.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(end = 2.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.AutoAwesome,
-                    contentDescription = null,
-                    tint = AccentPurple,
-                    modifier = Modifier.size(12.dp)
-                )
-                Spacer(modifier = Modifier.width(3.dp))
-                Text(
-                    text = AppStrings.stampPresetsTitle(lang),
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = AccentPurple
-                )
-            }
-            StampPreset.values().forEach { preset ->
-                val isPresetActive = stamp.style == preset.style &&
-                    stamp.label == preset.label &&
-                    stamp.color == preset.color &&
-                    stamp.position == preset.position
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(if (isPresetActive) AccentPurple.copy(alpha = 0.22f) else StudioCard)
-                        .border(
-                            1.dp,
-                            if (isPresetActive) AccentPurple else StudioBorder,
-                            RoundedCornerShape(10.dp)
-                        )
-                        .bounceClickable(pressedScale = 0.93f) { onApplyPreset(preset) }
-                        .padding(horizontal = 10.dp, vertical = 6.dp)
-                        .testTag("stamp_preset_${preset.name.lowercase()}")
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(7.dp)
-                            .clip(CircleShape)
-                            .background(Color(preset.color.argb))
+                    StampActionChip(
+                        icon = Icons.Default.FilterFrames,
+                        label = AppStrings.frameMarginCaptionLabel(lang),
+                        selected = isMargin,
+                        accent = AccentAmber,
+                        onClick = onToggleFrameMargin,
+                        modifier = Modifier.testTag("stamp_frame_margin_toggle")
                     )
-                    Spacer(modifier = Modifier.width(5.dp))
+                }
+
+                StampActionChip(
+                    icon = Icons.Default.CalendarToday,
+                    label = AppStrings.stampDateLabel(lang),
+                    selected = stamp.includeDate && enabled,
+                    accent = AccentAmber,
+                    onClick = onToggleDate,
+                    modifier = Modifier.testTag("stamp_date_toggle")
+                )
+
+                val onOffBg by animateColorAsState(
+                    targetValue = if (enabled) AccentCyan else StudioCard,
+                    animationSpec = tween(160),
+                    label = "stamp_on_off_bg"
+                )
+                Box(
+                    modifier = Modifier
+                        .heightIn(min = 34.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(onOffBg)
+                        .border(
+                            width = 1.dp,
+                            color = if (enabled) AccentCyan else StudioBorder,
+                            shape = RoundedCornerShape(10.dp)
+                        )
+                        .bounceClickable(pressedScale = 0.93f) {
+                            if (enabled) {
+                                onReset()
+                            } else {
+                                onSelectStyle(StudioStampStyle.EXIF_BADGE)
+                            }
+                        }
+                        .padding(horizontal = 11.dp, vertical = 6.dp)
+                        .semantics(mergeDescendants = true) {}
+                        .testTag("stamp_reset_button"),
+                    contentAlignment = Alignment.Center
+                ) {
                     Text(
-                        text = AppStrings.stampPresetLabel(preset, lang),
-                        fontSize = 10.sp,
-                        fontWeight = if (isPresetActive) FontWeight.Bold else FontWeight.SemiBold,
-                        color = if (isPresetActive) AccentPurple else TextPrimary,
+                        text = AppStrings.cameraShotOnStateLabel(enabled, lang),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (enabled) Color.Black else TextSecondary,
                         maxLines = 1,
                         softWrap = false
                     )
@@ -328,52 +236,35 @@ fun StampPanel(
             }
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
-
-        // Row 2: 6 Visual Studio Stamp Style Tiles
+        // 2. Clean Single-Row Style Selector (Off, Camera Tag, 35mm Code, Studio Seal, Edition Box, Verified)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
+                .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(7.dp)
         ) {
             StudioStampStyle.values().forEach { style ->
                 val isSelected = stamp.style == style
-                val icon = when (style) {
-                    StudioStampStyle.NONE -> Icons.Default.Block
-                    StudioStampStyle.CIRCULAR_SEAL -> Icons.Default.Verified
-                    StudioStampStyle.EXIF_BADGE -> Icons.Default.CameraAlt
-                    StudioStampStyle.FILM_BORDER_MARK -> Icons.Default.Movie
-                    StudioStampStyle.EDITION_BLOCK -> Icons.Default.Bookmarks
-                    StudioStampStyle.VERIFIED_TICK -> Icons.Default.CheckCircle
-                }
-                val styleBg by animateColorAsState(
-                    targetValue = if (isSelected) AccentPurple else StudioCard,
-                    animationSpec = tween(160),
-                    label = "stamp_style_bg_${style.name}"
+                val chipBg by animateColorAsState(
+                    targetValue = if (isSelected) AccentCyan else StudioCard,
+                    animationSpec = tween(150),
+                    label = "stamp_style_chip_${style.name}"
                 )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
+                Box(
                     modifier = Modifier
+                        .heightIn(min = 34.dp)
                         .clip(RoundedCornerShape(10.dp))
-                        .background(styleBg)
+                        .background(chipBg)
                         .border(
-                            1.dp,
-                            if (isSelected) AccentPurple else StudioBorder,
-                            RoundedCornerShape(10.dp)
+                            width = 1.dp,
+                            color = if (isSelected) AccentCyan else StudioBorder,
+                            shape = RoundedCornerShape(10.dp)
                         )
-                        .bounceClickable(pressedScale = 0.93f) { onSelectStyle(style) }
-                        .padding(horizontal = 10.dp, vertical = 7.dp)
-                        .testTag("stamp_style_${style.name.lowercase()}")
+                        .bounceClickable(pressedScale = 0.94f) { onSelectStyle(style) }
+                        .padding(horizontal = 11.dp, vertical = 6.dp)
+                        .testTag("stamp_style_${style.name.lowercase()}"),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = if (isSelected) Color.Black else AccentPurple,
-                        modifier = Modifier.size(13.dp)
-                    )
-                    Spacer(modifier = Modifier.width(5.dp))
                     Text(
                         text = AppStrings.stampStyleLabel(style, lang),
                         fontSize = 11.sp,
@@ -386,14 +277,10 @@ fun StampPanel(
             }
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
-
-        // Row 3: Custom Stamp Label Field + +Date Toggle + Quick Tag Chips
+        // 3. Clean Text Input + 1-Tap "Device" Shot-On Shortcut
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             OutlinedTextField(
@@ -411,19 +298,19 @@ fun StampPanel(
                     if (stamp.label.isNotEmpty()) {
                         IconButton(
                             onClick = { onLabelChanged("") },
-                            modifier = Modifier.size(32.dp)
+                            modifier = Modifier.size(36.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Close,
-                                contentDescription = "Clear",
+                                contentDescription = AppStrings.clear(lang),
                                 tint = TextSecondary,
-                                modifier = Modifier.size(15.dp)
+                                modifier = Modifier.size(16.dp)
                             )
                         }
                     }
                 },
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = AccentPurple,
+                    focusedBorderColor = AccentCyan,
                     unfocusedBorderColor = StudioBorder,
                     focusedTextColor = TextPrimary,
                     unfocusedTextColor = TextPrimary,
@@ -444,453 +331,408 @@ fun StampPanel(
                     .testTag("stamp_label_input")
             )
 
+            val isDeviceSelected = enabled && stamp.label.equals(deviceLabel, ignoreCase = true)
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .height(48.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(if (stamp.includeDate) AccentAmber.copy(alpha = 0.18f) else StudioCard)
+                    .background(if (isDeviceSelected) AccentCyan.copy(alpha = 0.18f) else StudioCard)
                     .border(
-                        1.dp,
-                        if (stamp.includeDate) AccentAmber else StudioBorder,
-                        RoundedCornerShape(12.dp)
+                        width = 1.dp,
+                        color = if (isDeviceSelected) AccentCyan else StudioBorder,
+                        shape = RoundedCornerShape(12.dp)
                     )
-                    .bounceClickable(pressedScale = 0.92f, onClick = onToggleDate)
-                    .padding(horizontal = 10.dp)
-                    .testTag("stamp_date_toggle")
+                    .bounceClickable(pressedScale = 0.94f) {
+                        onLabelChanged(deviceLabel)
+                        onEditFinished()
+                        focusManager.clearFocus()
+                    }
+                    .padding(horizontal = 11.dp)
+                    .semantics(mergeDescendants = true) {}
+                    .testTag("stamp_device_label_chip")
             ) {
                 Icon(
-                    imageVector = Icons.Default.CalendarToday,
+                    imageVector = Icons.Default.PhoneAndroid,
                     contentDescription = null,
-                    tint = if (stamp.includeDate) AccentAmber else TextSecondary,
-                    modifier = Modifier.size(13.dp)
+                    tint = if (isDeviceSelected) AccentCyan else TextSecondary,
+                    modifier = Modifier.size(15.dp)
                 )
-                Spacer(modifier = Modifier.width(4.dp))
+                Spacer(modifier = Modifier.width(5.dp))
                 Text(
-                    text = AppStrings.stampDateLabel(lang),
+                    text = AppStrings.stampDeviceChip(lang),
                     fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (stamp.includeDate) AccentAmber else TextSecondary
+                    fontWeight = if (isDeviceSelected) FontWeight.Bold else FontWeight.SemiBold,
+                    color = if (isDeviceSelected) AccentCyan else TextPrimary,
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
         }
 
-        Spacer(modifier = Modifier.height(6.dp))
-
+        // 4. Single Compact Row: 4 Corner Chips (BL, BR, TL, TR) + Ink Swatches + Size/Opacity Toggle
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            StudioStampState.QUICK_LABELS.forEach { quickLabel ->
-                val isTagSelected = stamp.label.equals(quickLabel, ignoreCase = true)
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(if (isTagSelected) AccentPurple.copy(alpha = 0.18f) else StudioSurfaceVariant)
-                        .border(
-                            1.dp,
-                            if (isTagSelected) AccentPurple else StudioBorder,
-                            RoundedCornerShape(8.dp)
-                        )
-                        .bounceClickable(pressedScale = 0.93f) {
-                            onLabelChanged(quickLabel)
-                            onEditFinished()
-                        }
-                        .padding(horizontal = 8.dp, vertical = 5.dp)
-                ) {
-                    Text(
-                        text = quickLabel,
-                        fontSize = 9.sp,
-                        fontWeight = if (isTagSelected) FontWeight.Bold else FontWeight.Medium,
-                        color = if (isTagSelected) AccentPurple else TextSecondary,
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        // Row 4: Visual Mini Frame Placement Pad + Stamp Ink Swatches
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.Top
-        ) {
-            // Visual Mini-Frame Placement Pad (TL / TC / TR, C, BL / BC / BR)
-            Column(
-                modifier = Modifier
-                    .weight(1.15f)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(StudioCard)
-                    .border(1.dp, StudioBorder, RoundedCornerShape(12.dp))
-                    .padding(8.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = AppStrings.stampPositionLabel(lang),
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = TextSecondary
-                    )
-                    Text(
-                        text = stamp.position.shortCode,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = AccentPurple
-                    )
-                }
-                Spacer(modifier = Modifier.height(6.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        StampPadCell(
-                            pos = StampPosition.TOP_LEFT,
-                            selected = stamp.position == StampPosition.TOP_LEFT,
-                            onClick = { onSelectPosition(StampPosition.TOP_LEFT) },
-                            modifier = Modifier.weight(1f)
-                        )
-                        StampPadCell(
-                            pos = StampPosition.TOP_CENTER,
-                            selected = stamp.position == StampPosition.TOP_CENTER,
-                            onClick = { onSelectPosition(StampPosition.TOP_CENTER) },
-                            modifier = Modifier.weight(1f)
-                        )
-                        StampPadCell(
-                            pos = StampPosition.TOP_RIGHT,
-                            selected = stamp.position == StampPosition.TOP_RIGHT,
-                            onClick = { onSelectPosition(StampPosition.TOP_RIGHT) },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        Spacer(modifier = Modifier.weight(1f))
-                        StampPadCell(
-                            pos = StampPosition.CENTER,
-                            selected = stamp.position == StampPosition.CENTER,
-                            onClick = { onSelectPosition(StampPosition.CENTER) },
-                            modifier = Modifier.weight(1f)
-                        )
-                        Spacer(modifier = Modifier.weight(1f))
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        StampPadCell(
-                            pos = StampPosition.BOTTOM_LEFT,
-                            selected = stamp.position == StampPosition.BOTTOM_LEFT,
-                            onClick = { onSelectPosition(StampPosition.BOTTOM_LEFT) },
-                            modifier = Modifier.weight(1f)
-                        )
-                        StampPadCell(
-                            pos = StampPosition.BOTTOM_CENTER,
-                            selected = stamp.position == StampPosition.BOTTOM_CENTER,
-                            onClick = { onSelectPosition(StampPosition.BOTTOM_CENTER) },
-                            modifier = Modifier.weight(1f)
-                        )
-                        StampPadCell(
-                            pos = StampPosition.BOTTOM_RIGHT,
-                            selected = stamp.position == StampPosition.BOTTOM_RIGHT,
-                            onClick = { onSelectPosition(StampPosition.BOTTOM_RIGHT) },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
-            }
-
-            // Ink Color Selector Card
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(StudioCard)
-                    .border(1.dp, StudioBorder, RoundedCornerShape(12.dp))
-                    .padding(8.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = AppStrings.stampInkLabel(lang),
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = TextSecondary
-                    )
-                    Text(
-                        text = stamp.color.label,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = AccentPurple
-                    )
-                }
-                Spacer(modifier = Modifier.height(10.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    StampInkColor.values().forEach { colorOption ->
-                        val isColorSelected = stamp.color == colorOption
-                        val swatchColor = Color(colorOption.argb)
-                        Box(
-                            modifier = Modifier
-                                .size(28.dp)
-                                .clip(CircleShape)
-                                .background(swatchColor)
-                                .border(
-                                    width = if (isColorSelected) 2.5.dp else 1.dp,
-                                    color = if (isColorSelected) AccentPurple else StudioBorder,
-                                    shape = CircleShape
-                                )
-                                .bounceClickable(pressedScale = 0.88f) { onSelectColor(colorOption) }
-                                .testTag("stamp_color_${colorOption.name.lowercase()}"),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (isColorSelected) {
-                                Icon(
-                                    imageVector = Icons.Default.Check,
-                                    contentDescription = colorOption.label,
-                                    tint = if (colorOption == StampInkColor.OBSIDIAN) Color.White else StudioBackground,
-                                    modifier = Modifier.size(13.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = if (stamp.placeInFrameMargin && activeFrame != FrameStyle.NONE) {
-                        AppStrings.frameMarginCaptionLabel(lang)
-                    } else {
-                        "${(stamp.opacity * 100).roundToInt()}% · ${(stamp.sizeScale * 100).roundToInt()}%"
-                    },
-                    fontSize = 9.sp,
-                    color = TextSecondary,
-                    maxLines = 1
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        // Row 5: Opacity, Size & Tilt Sliders
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = AppStrings.stampOpacityLabel(lang),
-                        fontSize = 11.sp,
-                        color = TextSecondary
-                    )
-                    Text(
-                        text = "${(stamp.opacity * 100).roundToInt()}%",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = AccentPurple,
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                cornerPositions.forEach { pos ->
+                    val isPosSelected = stamp.position == pos
+                    Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .bounceClickable(pressedScale = 0.92f) {
-                                onOpacityChanged(0.88f)
-                                onEditFinished()
-                            }
-                            .padding(horizontal = 4.dp, vertical = 1.dp)
-                    )
+                            .heightIn(min = 32.dp)
+                            .clip(RoundedCornerShape(9.dp))
+                            .background(if (isPosSelected) AccentAmber else StudioCard)
+                            .border(
+                                width = 1.dp,
+                                color = if (isPosSelected) AccentAmber else StudioBorder,
+                                shape = RoundedCornerShape(9.dp)
+                            )
+                            .bounceClickable(pressedScale = 0.92f) { onSelectPosition(pos) }
+                            .padding(horizontal = 9.dp, vertical = 5.dp)
+                            .testTag("stamp_pos_${pos.name.lowercase()}"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = pos.shortCode,
+                            fontSize = 10.sp,
+                            fontWeight = if (isPosSelected) FontWeight.Bold else FontWeight.Medium,
+                            color = if (isPosSelected) Color.Black else TextSecondary
+                        )
+                    }
                 }
-                Slider(
-                    value = stamp.opacity,
-                    onValueChange = { next ->
-                        val step = (next * 20).roundToInt()
-                        if (hapticFeedback && step != lastOpacityStep) {
-                            lastOpacityStep = step
-                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        }
-                        onOpacityChanged(next)
-                    },
-                    onValueChangeFinished = onEditFinished,
-                    valueRange = 0.15f..1.0f,
-                    colors = SliderDefaults.colors(
-                        thumbColor = AccentPurple,
-                        activeTrackColor = AccentPurple,
-                        inactiveTrackColor = StudioSurfaceVariant
-                    ),
-                    modifier = Modifier
-                        .height(28.dp)
-                        .testTag("stamp_opacity_slider")
-                )
             }
 
-            Column(modifier = Modifier.weight(1f)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = AppStrings.stampSizeLabel(lang),
-                        fontSize = 11.sp,
-                        color = TextSecondary
-                    )
-                    Text(
-                        text = "${(stamp.sizeScale * 100).roundToInt()}%",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = AccentPurple,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .bounceClickable(pressedScale = 0.92f) {
-                                onSizeChanged(1.0f)
-                                onEditFinished()
-                            }
-                            .padding(horizontal = 4.dp, vertical = 1.dp)
-                    )
-                }
-                Slider(
-                    value = stamp.sizeScale,
-                    onValueChange = { next ->
-                        val step = (next * 10).roundToInt()
-                        if (hapticFeedback && step != lastSizeStep) {
-                            lastSizeStep = step
-                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        }
-                        onSizeChanged(next)
-                    },
-                    onValueChangeFinished = onEditFinished,
-                    valueRange = 0.6f..1.8f,
-                    colors = SliderDefaults.colors(
-                        thumbColor = AccentPurple,
-                        activeTrackColor = AccentPurple,
-                        inactiveTrackColor = StudioSurfaceVariant
-                    ),
-                    modifier = Modifier
-                        .height(28.dp)
-                        .testTag("stamp_size_slider")
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(6.dp))
-
-        // Tilt (-15°..+15°) Slider with tap-to-reset 0°
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-        ) {
-            val tiltRounded = stamp.rotationDegrees.roundToInt()
-            val tiltDisplay = when {
-                tiltRounded > 0 -> "+$tiltRounded°"
-                tiltRounded < 0 -> "$tiltRounded°"
-                else -> "0°"
-            }
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = AppStrings.stampTiltLabel(lang),
-                    fontSize = 11.sp,
-                    color = TextSecondary
-                )
-                Text(
-                    text = tiltDisplay,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = if (abs(stamp.rotationDegrees) >= 0.5f) AccentPurple else TextSecondary,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(if (abs(stamp.rotationDegrees) >= 0.5f) AccentPurple.copy(alpha = 0.14f) else Color.Transparent)
-                        .bounceClickable(pressedScale = 0.92f) {
-                            onRotationChanged(0f)
-                            onEditFinished()
+                StampInkColor.values().forEach { colorOption ->
+                    val isColorSelected = stamp.color == colorOption
+                    Box(
+                        modifier = Modifier
+                            .size(22.dp)
+                            .clip(CircleShape)
+                            .background(Color(colorOption.argb))
+                            .border(
+                                width = if (isColorSelected) 2.2.dp else 1.dp,
+                                color = if (isColorSelected) AccentCyan else StudioBorder,
+                                shape = CircleShape
+                            )
+                            .bounceClickable(pressedScale = 0.88f) { onSelectColor(colorOption) }
+                            .testTag("stamp_color_${colorOption.name.lowercase()}"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (isColorSelected) {
+                            Icon(
+                                imageVector = Icons.Default.Check,
+                                contentDescription = colorOption.label,
+                                tint = if (colorOption == StampInkColor.OBSIDIAN) Color.White else StudioBackground,
+                                modifier = Modifier.size(11.dp)
+                            )
                         }
-                        .padding(horizontal = 6.dp, vertical = 2.dp)
-                        .testTag("stamp_tilt_reset")
+                    }
+                }
+
+                // Expand/Collapse fine-tune sliders
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(if (showFineTune) AccentPurple.copy(alpha = 0.20f) else StudioCard)
+                        .border(
+                            width = 1.dp,
+                            color = if (showFineTune) AccentPurple else StudioBorder,
+                            shape = RoundedCornerShape(9.dp)
+                        )
+                        .bounceClickable(pressedScale = 0.90f) { showFineTune = !showFineTune }
+                        .testTag("stamp_adjust_toggle"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Tune,
+                        contentDescription = AppStrings.stampFineTuneLabel(lang),
+                        tint = if (showFineTune) AccentPurple else TextSecondary,
+                        modifier = Modifier.size(15.dp)
+                    )
+                }
+            }
+        }
+
+        // 5. Optional Collapsible Fine-Tune Sliders (Size, Opacity, Tilt)
+        AnimatedVisibility(
+            visible = showFineTune,
+            enter = fadeIn(tween(160)) + expandVertically(tween(180)),
+            exit = fadeOut(tween(120)) + shrinkVertically(tween(150))
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(StudioCard)
+                    .border(1.dp, StudioBorder, RoundedCornerShape(12.dp))
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    StampMiniSlider(
+                        label = AppStrings.stampSizeLabel(lang),
+                        valueText = "${(stamp.sizeScale * 100).roundToInt()}%",
+                        value = stamp.sizeScale,
+                        valueRange = 0.6f..1.8f,
+                        onValueChange = { next ->
+                            val step = (next * 10).roundToInt()
+                            if (hapticFeedback && step != lastSizeStep) {
+                                lastSizeStep = step
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                            onSizeChanged(next)
+                        },
+                        onResetClick = {
+                            onSizeChanged(1.0f)
+                            onEditFinished()
+                        },
+                        onEditFinished = onEditFinished,
+                        sliderTag = "stamp_size_slider",
+                        modifier = Modifier.weight(1f)
+                    )
+
+                    StampMiniSlider(
+                        label = AppStrings.stampOpacityLabel(lang),
+                        valueText = "${(stamp.opacity * 100).roundToInt()}%",
+                        value = stamp.opacity,
+                        valueRange = 0.15f..1.0f,
+                        onValueChange = { next ->
+                            val step = (next * 20).roundToInt()
+                            if (hapticFeedback && step != lastOpacityStep) {
+                                lastOpacityStep = step
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                            onOpacityChanged(next)
+                        },
+                        onResetClick = {
+                            onOpacityChanged(0.88f)
+                            onEditFinished()
+                        },
+                        onEditFinished = onEditFinished,
+                        sliderTag = "stamp_opacity_slider",
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                val tiltRounded = stamp.rotationDegrees.roundToInt()
+                val tiltDisplay = when {
+                    tiltRounded > 0 -> "+$tiltRounded°"
+                    tiltRounded < 0 -> "$tiltRounded°"
+                    else -> "0°"
+                }
+                StampMiniSlider(
+                    label = AppStrings.stampTiltLabel(lang),
+                    valueText = tiltDisplay,
+                    value = stamp.rotationDegrees,
+                    valueRange = -15f..15f,
+                    highlightReset = abs(stamp.rotationDegrees) >= 0.5f,
+                    onValueChange = { next ->
+                        val step = next.roundToInt()
+                        if (hapticFeedback && step != lastTiltStep) {
+                            lastTiltStep = step
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+                        onRotationChanged(next)
+                    },
+                    onResetClick = {
+                        onRotationChanged(0f)
+                        onEditFinished()
+                    },
+                    onEditFinished = onEditFinished,
+                    sliderTag = "stamp_rotation_slider",
+                    resetTag = "stamp_tilt_reset",
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
-            Slider(
-                value = stamp.rotationDegrees,
-                onValueChange = { next ->
-                    val step = next.roundToInt()
-                    if (hapticFeedback && step != lastTiltStep) {
-                        lastTiltStep = step
-                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    }
-                    onRotationChanged(next)
-                },
-                onValueChangeFinished = onEditFinished,
-                valueRange = -15f..15f,
-                colors = SliderDefaults.colors(
-                    thumbColor = AccentPurple,
-                    activeTrackColor = AccentPurple,
-                    inactiveTrackColor = StudioSurfaceVariant
-                ),
-                modifier = Modifier
-                    .height(28.dp)
-                    .testTag("stamp_rotation_slider")
+        }
+
+        // 6. Border / Studio Frame Row (None, White, Polaroid, Cinema, Obsidian)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = AppStrings.studioFrames(lang),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = if (activeFrame != FrameStyle.NONE) AccentCyan else TextSecondary,
+                maxLines = 1,
+                softWrap = false
             )
+
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                FrameStyle.values().forEach { frame ->
+                    val isSelected = activeFrame == frame
+                    val frameChipBg by animateColorAsState(
+                        targetValue = if (isSelected) AccentCyan.copy(alpha = 0.16f) else StudioCard,
+                        animationSpec = tween(160),
+                        label = "stamp_frame_bg_${frame.name}"
+                    )
+                    val frameChipBorder by animateColorAsState(
+                        targetValue = if (isSelected) AccentCyan else StudioBorder,
+                        animationSpec = tween(160),
+                        label = "stamp_frame_border_${frame.name}"
+                    )
+                    val frameSwatchBg = when (frame) {
+                        FrameStyle.NONE -> StudioSurfaceVariant
+                        FrameStyle.CLASSIC_WHITE -> Color(0xFFF6F6F4)
+                        FrameStyle.POLAROID -> Color(0xFFF7F4EC)
+                        FrameStyle.CINEMA -> Color(0xFF0E0E12)
+                        FrameStyle.OBSIDIAN -> Color(0xFF14151B)
+                    }
+                    val frameSwatchAccent = when (frame) {
+                        FrameStyle.NONE -> StudioBorder
+                        FrameStyle.CLASSIC_WHITE -> Color(0xFFCCCCCC)
+                        FrameStyle.POLAROID -> Color(0xFFD0C9BA)
+                        FrameStyle.CINEMA -> AccentCyan.copy(alpha = 0.7f)
+                        FrameStyle.OBSIDIAN -> Color(0xFFD4AF37)
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .heightIn(min = 34.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(frameChipBg)
+                            .border(
+                                width = if (isSelected) 1.5.dp else 1.dp,
+                                color = frameChipBorder,
+                                shape = RoundedCornerShape(10.dp)
+                            )
+                            .bounceClickable(pressedScale = 0.94f) { onSelectFrame(frame) }
+                            .padding(horizontal = 9.dp, vertical = 6.dp)
+                            .testTag("frame_style_${frame.name.lowercase()}")
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(14.dp)
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(frameSwatchBg)
+                                .border(1.5.dp, frameSwatchAccent, RoundedCornerShape(4.dp))
+                        )
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text(
+                            text = AppStrings.frameLabel(frame, lang),
+                            color = if (isSelected) AccentCyan else TextPrimary,
+                            fontSize = 11.sp,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun StampPadCell(
-    pos: StampPosition,
+private fun StampActionChip(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
     selected: Boolean,
+    accent: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val bg by animateColorAsState(
-        targetValue = if (selected) AccentPurple.copy(alpha = 0.24f) else StudioSurfaceVariant,
-        animationSpec = tween(140),
-        label = "stamp_pad_${pos.name}"
-    )
-    Box(
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
-            .height(28.dp)
-            .clip(RoundedCornerShape(7.dp))
-            .background(bg)
+            .heightIn(min = 34.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (selected) accent.copy(alpha = 0.18f) else StudioCard)
             .border(
-                1.dp,
-                if (selected) AccentPurple else StudioBorder,
-                RoundedCornerShape(7.dp)
+                width = 1.dp,
+                color = if (selected) accent else StudioBorder,
+                shape = RoundedCornerShape(10.dp)
             )
-            .bounceClickable(pressedScale = 0.91f, onClick = onClick)
-            .testTag("stamp_pos_${pos.name.lowercase()}"),
-        contentAlignment = Alignment.Center
+            .bounceClickable(pressedScale = 0.93f, onClick = onClick)
+            .padding(horizontal = 9.dp, vertical = 5.dp)
+            .semantics(mergeDescendants = true) {}
     ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = if (selected) accent else TextSecondary,
+            modifier = Modifier.size(13.dp)
+        )
+        Spacer(modifier = Modifier.width(4.dp))
         Text(
-            text = pos.shortCode,
-            fontSize = 10.sp,
+            text = label,
+            fontSize = 11.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            color = if (selected) AccentPurple else TextSecondary
+            color = if (selected) accent else TextSecondary,
+            maxLines = 1,
+            softWrap = false
+        )
+    }
+}
+
+@Composable
+private fun StampMiniSlider(
+    label: String,
+    valueText: String,
+    value: Float,
+    valueRange: ClosedFloatingPointRange<Float>,
+    onValueChange: (Float) -> Unit,
+    onResetClick: () -> Unit,
+    onEditFinished: () -> Unit,
+    sliderTag: String,
+    modifier: Modifier = Modifier,
+    highlightReset: Boolean = false,
+    resetTag: String? = null
+) {
+    Column(modifier = modifier) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = label,
+                fontSize = 11.sp,
+                color = TextSecondary
+            )
+            Text(
+                text = valueText,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                color = if (highlightReset) AccentCyan else AccentPurple,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .bounceClickable(pressedScale = 0.92f, onClick = onResetClick)
+                    .padding(horizontal = 4.dp, vertical = 1.dp)
+                    .then(if (resetTag != null) Modifier.testTag(resetTag) else Modifier)
+            )
+        }
+        Slider(
+            value = value,
+            onValueChange = onValueChange,
+            onValueChangeFinished = onEditFinished,
+            valueRange = valueRange,
+            colors = SliderDefaults.colors(
+                thumbColor = AccentCyan,
+                activeTrackColor = AccentCyan,
+                inactiveTrackColor = StudioSurfaceVariant
+            ),
+            modifier = Modifier
+                .height(26.dp)
+                .testTag(sliderTag)
         )
     }
 }
