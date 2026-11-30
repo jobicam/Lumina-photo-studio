@@ -283,13 +283,13 @@ fun WhatsNewModal(
                 )
 
                 WhatsNewItem(
-                    icon = Icons.Default.Tune,
+                    icon = Icons.Default.Verified,
                     iconTint = AccentPink,
-                    title = if (isKhmer) "ការកំណត់ឆ្លុះកាមេរ៉ាមុខ & កែលម្អល្បឿន" else "Mirror Selfie Preference & Studio Dock Polish",
+                    title = if (isKhmer) "ត្រា Shot On ឈ្មោះឧបករណ៍ + កាលបរិច្ឆេទ" else "Shot-On Device + Date Camera Stamp",
                     description = if (isKhmer)
-                        "គ្រប់គ្រងការឆ្លុះរូបសែលហ្វីទាំងក្នុងកាមេរ៉ា និងការកំណត់ រក្សាទុកកម្លាំងតម្រងឆ្លងចូលកម្មវិធីកែរូបភាពដោយស្វ័យប្រវត្តិ។"
+                        "បង្ហាញត្រា Shot On ឈ្មោះឧបករណ៍ និងកាលបរិច្ឆេទផ្ទាល់លើអេក្រង់ថត ហើយផ្ទេរចូលកម្មវិធីកែរូបភាពដោយអាចប្ដូរឬលុបវិញបាន។"
                     else
-                        "Configure Mirror Front Camera in Settings or the Pro drawer, with seamless filter strength handoff into the editor."
+                        "Preview a clean Shot On device name + date stamp live on the camera viewfinder with non-destructive handoff into the editor."
                 )
             }
 

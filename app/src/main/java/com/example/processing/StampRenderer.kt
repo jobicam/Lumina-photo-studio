@@ -41,6 +41,22 @@ object StampRenderer {
     }
 
     /**
+     * Renders a transparent [width]x[height] ARGB_8888 bitmap containing only [stamp]
+     * for live WYSIWYG camera viewfinder overlays. Returns null if [stamp] is NONE.
+     */
+    fun createStampOverlayBitmap(
+        width: Int,
+        height: Int,
+        stamp: StudioStampState,
+        dateOverride: String? = null
+    ): Bitmap? {
+        if (!stamp.hasVisibleEffect || width <= 1 || height <= 1) return null
+        val overlay = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        drawStampOnCanvas(Canvas(overlay), width, height, stamp, dateOverride)
+        return overlay
+    }
+
+    /**
      * Renders the active Studio Stamp neatly inside the bottom margin of an active [FrameStyle]
      * with frame-aware auto-contrast ink and horizontal alignment derived from [StudioStampState.position].
      */

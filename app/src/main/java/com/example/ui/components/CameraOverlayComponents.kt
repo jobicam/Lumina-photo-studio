@@ -43,6 +43,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AspectRatio
+import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Exposure
@@ -50,6 +51,7 @@ import androidx.compose.material.icons.filled.Flip
 import androidx.compose.material.icons.filled.GridOn
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -85,6 +87,10 @@ import com.example.model.CameraFocusPoint
 import com.example.model.CameraGridMode
 import com.example.model.CameraStudioUtils
 import com.example.model.CameraTimerMode
+import com.example.model.StampPosition
+import com.example.model.StudioStampState
+import com.example.model.StudioStampStyle
+import com.example.processing.StampRenderer
 import com.example.ui.theme.AccentAmber
 import com.example.ui.theme.AccentCyan
 import com.example.ui.theme.AccentPurple
@@ -843,34 +849,310 @@ private fun ProToggleChip(
 }
 
 /**
- * Optional post-capture Quick Review sheet allowing users to inspect the captured frame & filter
- * before transferring to Photo Editor or retaking.
+ * Live transparent vector "Shot On" stamp preview rendered by [StampRenderer] and aligned
+ * cleanly inside the active [aspectRatio] viewfinder frame.
+ */
+@Composable
+fun CameraShotOnStampOverlay(
+    stamp: StudioStampState,
+    aspectRatio: CameraAspectRatio,
+    modifier: Modifier = Modifier
+) {
+    if (!stamp.hasVisibleEffect) return
+
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxSize()
+            .testTag("camera_shot_on_overlay"),
+        contentAlignment = Alignment.Center
+    ) {
+        val density = LocalDensity.current
+        val maxW = with(density) { maxWidth.toPx() }.coerceAtLeast(1f)
+        val maxH = with(density) { maxHeight.toPx() }.coerceAtLeast(1f)
+        val targetRatio = aspectRatio.targetWidthToHeight(
+            width = maxW.roundToInt().coerceAtLeast(1),
+            height = maxH.roundToInt().coerceAtLeast(1)
+        )
+
+        val (frameW, frameH) = if (targetRatio == null) {
+            maxW to maxH
+        } else {
+            val containerRatio = maxW / maxH
+            if (containerRatio < targetRatio) {
+                maxW to (maxW / targetRatio)
+            } else {
+                (maxH * targetRatio) to maxH
+            }
+        }
+
+        val scaleFactor = 720f / maxOf(frameW, frameH).coerceAtLeast(1f)
+        val ovW = (frameW * scaleFactor).roundToInt().coerceIn(160, 960)
+        val ovH = (frameH * scaleFactor).roundToInt().coerceIn(160, 960)
+
+        val overlayBitmap = remember(stamp, ovW, ovH) {
+            StampRenderer.createStampOverlayBitmap(
+                width = ovW,
+                height = ovH,
+                stamp = stamp
+            )
+        }
+
+        if (overlayBitmap != null && !overlayBitmap.isRecycled) {
+            val frameWidthDp = with(density) { frameW.toDp() }
+            val frameHeightDp = with(density) { frameH.toDp() }
+            Image(
+                bitmap = overlayBitmap.asImageBitmap(),
+                contentDescription = stamp.resolvedStampLabel(),
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.size(width = frameWidthDp, height = frameHeightDp)
+            )
+        }
+    }
+}
+
+/**
+ * Minimal drawer for toggling "Shot On <Device Name> + Date" Camera Stamps inside the viewfinder.
+ */
+@Composable
+fun CameraShotOnStampDrawer(
+    visible: Boolean,
+    stamp: StudioStampState,
+    lang: AppLanguage,
+    onStampChange: (StudioStampState) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val deviceLabel = remember { StudioStampState.deviceShotOnLabel() }
+    val cornerPositions = remember {
+        listOf(
+            StampPosition.BOTTOM_LEFT,
+            StampPosition.BOTTOM_RIGHT,
+            StampPosition.TOP_LEFT,
+            StampPosition.TOP_RIGHT
+        )
+    }
+    val enabled = stamp.hasVisibleEffect
+    val previewText = remember(deviceLabel, stamp.includeDate) {
+        StudioStampState(
+            style = StudioStampStyle.EXIF_BADGE,
+            label = deviceLabel,
+            includeDate = stamp.includeDate
+        ).resolvedStampLabel()
+    }
+
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(tween(180)) + scaleIn(initialScale = 0.96f, animationSpec = tween(180)),
+        exit = fadeOut(tween(140)) + scaleOut(targetScale = 0.96f, animationSpec = tween(140)),
+        modifier = modifier
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp)
+                .clip(RoundedCornerShape(18.dp))
+                .background(Color(0xE310131C))
+                .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(18.dp))
+                .padding(14.dp)
+                .testTag("camera_stamp_drawer"),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            // Row 1: Title + On/Off Pill + Date Pill
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Default.Verified,
+                        contentDescription = null,
+                        tint = if (enabled) AccentCyan else TextSecondary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = AppStrings.cameraShotOnTitle(lang),
+                        color = TextPrimary,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    // Date toggle chip
+                    Row(
+                        modifier = Modifier
+                            .heightIn(min = 32.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(
+                                if (stamp.includeDate) AccentAmber.copy(alpha = 0.22f)
+                                else Color.White.copy(alpha = 0.08f)
+                            )
+                            .border(
+                                width = 1.dp,
+                                color = if (stamp.includeDate) AccentAmber else Color.White.copy(alpha = 0.16f),
+                                shape = RoundedCornerShape(10.dp)
+                            )
+                            .clickable {
+                                onStampChange(
+                                    stamp.copy(
+                                        style = StudioStampStyle.EXIF_BADGE,
+                                        label = deviceLabel,
+                                        includeDate = !stamp.includeDate
+                                    )
+                                )
+                            }
+                            .padding(horizontal = 10.dp, vertical = 5.dp)
+                            .semantics(mergeDescendants = true) {}
+                            .testTag("camera_stamp_date_toggle"),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.CalendarToday,
+                            contentDescription = null,
+                            tint = if (stamp.includeDate) AccentAmber else TextSecondary,
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text(
+                            text = AppStrings.stampDateLabel(lang),
+                            color = if (stamp.includeDate) AccentAmber else TextPrimary,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+
+                    // On / Off toggle chip
+                    ProOptionChip(
+                        label = AppStrings.cameraShotOnStateLabel(enabled, lang),
+                        selected = enabled,
+                        accent = AccentCyan,
+                        onClick = {
+                            val nextStyle = if (enabled) StudioStampStyle.NONE else StudioStampStyle.EXIF_BADGE
+                            onStampChange(
+                                stamp.copy(
+                                    style = nextStyle,
+                                    label = deviceLabel
+                                )
+                            )
+                        },
+                        modifier = Modifier.testTag("camera_stamp_enable_toggle")
+                    )
+                }
+            }
+
+            // Row 2: Live Device + Date Stamp Badge Preview & Corner Position Chips
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color.Black.copy(alpha = 0.38f))
+                        .border(
+                            width = 1.dp,
+                            color = if (enabled) AccentCyan.copy(alpha = 0.45f) else Color.White.copy(alpha = 0.12f),
+                            shape = RoundedCornerShape(10.dp)
+                        )
+                        .padding(horizontal = 10.dp, vertical = 7.dp)
+                ) {
+                    Text(
+                        text = previewText,
+                        color = if (enabled) AccentCyan else TextSecondary,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.testTag("camera_stamp_preview_text")
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    cornerPositions.forEach { pos ->
+                        ProOptionChip(
+                            label = pos.shortCode,
+                            selected = stamp.position == pos,
+                            accent = AccentAmber,
+                            onClick = {
+                                onStampChange(
+                                    stamp.copy(
+                                        style = StudioStampStyle.EXIF_BADGE,
+                                        label = deviceLabel,
+                                        position = pos
+                                    )
+                                )
+                            },
+                            modifier = Modifier.testTag("camera_stamp_pos_${pos.shortCode.lowercase()}")
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Optional post-capture Quick Review sheet allowing users to inspect the captured frame, filter,
+ * and active Shot-On Stamp before transferring to Photo Editor or retaking.
  */
 @Composable
 fun CameraQuickReviewOverlay(
     bitmap: Bitmap,
     colorFilter: ColorFilter?,
     aspectRatio: CameraAspectRatio,
+    stamp: StudioStampState = StudioStampState(),
     lang: AppLanguage,
     onRetake: () -> Unit,
     onUsePhoto: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val stampOverlay = remember(bitmap.width, bitmap.height, stamp) {
+        if (!stamp.hasVisibleEffect || bitmap.width <= 1 || bitmap.height <= 1) {
+            null
+        } else {
+            val scale = 720f / maxOf(bitmap.width, bitmap.height).coerceAtLeast(1)
+            val w = (bitmap.width * scale).roundToInt().coerceIn(160, 960)
+            val h = (bitmap.height * scale).roundToInt().coerceIn(160, 960)
+            StampRenderer.createStampOverlayBitmap(w, h, stamp)
+        }
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(Color.Black)
             .testTag("camera_quick_review")
     ) {
-        Image(
-            bitmap = bitmap.asImageBitmap(),
-            contentDescription = AppStrings.cameraQuickReviewLabel(lang),
-            contentScale = ContentScale.Fit,
-            colorFilter = colorFilter,
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(top = 68.dp, bottom = 104.dp, start = 12.dp, end = 12.dp)
-        )
+                .padding(top = 68.dp, bottom = 104.dp, start = 12.dp, end = 12.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Image(
+                bitmap = bitmap.asImageBitmap(),
+                contentDescription = AppStrings.cameraQuickReviewLabel(lang),
+                contentScale = ContentScale.Fit,
+                colorFilter = colorFilter,
+                modifier = Modifier.fillMaxSize()
+            )
+            if (stampOverlay != null && !stampOverlay.isRecycled) {
+                Image(
+                    bitmap = stampOverlay.asImageBitmap(),
+                    contentDescription = stamp.resolvedStampLabel(),
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+        }
 
         // Top info pill
         Row(
@@ -888,8 +1170,9 @@ fun CameraQuickReviewOverlay(
                     .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(14.dp))
                     .padding(horizontal = 12.dp, vertical = 6.dp)
             ) {
+                val stampNote = if (stamp.hasVisibleEffect) " • ${stamp.style.label}" else ""
                 Text(
-                    text = "${AppStrings.cameraRatioLabel(aspectRatio, lang)} • ${bitmap.width}×${bitmap.height}",
+                    text = "${AppStrings.cameraRatioLabel(aspectRatio, lang)} • ${bitmap.width}×${bitmap.height}$stampNote",
                     color = TextPrimary,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold

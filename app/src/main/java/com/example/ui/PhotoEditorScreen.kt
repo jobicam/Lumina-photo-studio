@@ -872,8 +872,8 @@ fun PhotoEditorScreen(
         // CameraX Live Capture View
         if (showCamera) {
             CameraCaptureView(
-                onPhotoCaptured = { bitmap, preset, intensity ->
-                    viewModel.loadCapturedBitmap(bitmap, preset, intensity)
+                onPhotoCaptured = { bitmap, preset, intensity, stamp ->
+                    viewModel.loadCapturedBitmap(bitmap, preset, intensity, stamp)
                     showCamera = false
                 },
                 onClose = { showCamera = false },
@@ -881,6 +881,10 @@ fun PhotoEditorScreen(
                 defaultMirrorFrontCamera = uiState.settings.mirrorFrontCamera,
                 onMirrorFrontCameraChanged = { mirror ->
                     viewModel.updateSettings { it.copy(mirrorFrontCamera = mirror) }
+                },
+                defaultCameraStamp = uiState.settings.cameraStamp,
+                onCameraStampChanged = { stamp ->
+                    viewModel.updateSettings { it.copy(cameraStamp = stamp) }
                 },
                 onOpenGallery = {
                     showCamera = false

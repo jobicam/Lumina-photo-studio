@@ -27,7 +27,8 @@ data class UserSettings(
     val autoCheckUpdates: Boolean = true,
     val updateFeedUrl: String = AppUpdateChecker.DEFAULT_UPDATE_FEED_URL,
     val editorTabOrder: List<EditorTab> = DEFAULT_EDITOR_TAB_ORDER,
-    val defaultCropGridStyle: CropGridStyle = CropGridStyle.RULE_OF_THIRDS
+    val defaultCropGridStyle: CropGridStyle = CropGridStyle.RULE_OF_THIRDS,
+    val cameraStamp: StudioStampState = StudioStampState.defaultCameraShotOnStamp(enabled = false)
 ) {
     companion object {
         val DEFAULT_EDITOR_TAB_ORDER: List<EditorTab> = listOf(

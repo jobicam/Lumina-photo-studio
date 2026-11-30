@@ -266,6 +266,15 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
         val gridName = prefs.getString("default_crop_grid_style", CropGridStyle.RULE_OF_THIRDS.name)
         val gridStyle = CropGridStyle.values().firstOrNull { it.name == gridName } ?: CropGridStyle.RULE_OF_THIRDS
         val tabOrder = UserSettings.parseTabOrder(prefs.getString("editor_tab_order", null))
+        val camStampStyleName = prefs.getString("camera_stamp_style", StudioStampStyle.NONE.name)
+        val camStampStyle = StudioStampStyle.values().firstOrNull { it.name == camStampStyleName } ?: StudioStampStyle.NONE
+        val camStampPosName = prefs.getString("camera_stamp_position", StampPosition.BOTTOM_LEFT.name)
+        val camStampPos = StampPosition.values().firstOrNull { it.name == camStampPosName } ?: StampPosition.BOTTOM_LEFT
+        val camStampColorName = prefs.getString("camera_stamp_color", StampInkColor.WHITE.name)
+        val camStampColor = StampInkColor.values().firstOrNull { it.name == camStampColorName } ?: StampInkColor.WHITE
+        val camStampLabel = prefs.getString("camera_stamp_label", null)
+            ?.takeIf { it.isNotBlank() } ?: StudioStampState.deviceShotOnLabel()
+        val camStampIncludeDate = prefs.getBoolean("camera_stamp_include_date", true)
         return UserSettings(
             appLanguage = lang,
             exportFormat = fmt,
@@ -281,7 +290,14 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
                 ?.takeIf { it.isNotBlank() }
                 ?: AppUpdateChecker.DEFAULT_UPDATE_FEED_URL,
             editorTabOrder = tabOrder,
-            defaultCropGridStyle = gridStyle
+            defaultCropGridStyle = gridStyle,
+            cameraStamp = StudioStampState(
+                style = camStampStyle,
+                label = camStampLabel,
+                position = camStampPos,
+                color = camStampColor,
+                includeDate = camStampIncludeDate
+            )
         )
     }
 
@@ -300,6 +316,11 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
             .putString("update_feed_url", s.updateFeedUrl)
             .putString("editor_tab_order", UserSettings.serializeTabOrder(s.editorTabOrder))
             .putString("default_crop_grid_style", s.defaultCropGridStyle.name)
+            .putString("camera_stamp_style", s.cameraStamp.style.name)
+            .putString("camera_stamp_label", s.cameraStamp.label)
+            .putString("camera_stamp_position", s.cameraStamp.position.name)
+            .putString("camera_stamp_color", s.cameraStamp.color.name)
+            .putBoolean("camera_stamp_include_date", s.cameraStamp.includeDate)
             .apply()
     }
 
@@ -646,7 +667,8 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
     fun loadCapturedBitmap(
         bitmap: Bitmap,
         initialPreset: FilterPreset = FilterPresets.NONE,
-        initialFilterIntensity: Float = 1.0f
+        initialFilterIntensity: Float = 1.0f,
+        initialStamp: StudioStampState = StudioStampState()
     ) {
         viewModelScope.launch {
             _uiState.update { it.copy(isProcessing = true) }
@@ -656,14 +678,18 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
                 val hist = BitmapProcessor.calculateHistogram(scaled)
                 scaled to hist
             }
+            if (initialStamp.hasVisibleEffect && initialStamp.label.isNotBlank()) {
+                prefs.edit().putString("stamp_saved_label", initialStamp.label.trim().take(28)).apply()
+            }
             setNewInitialBitmap(
                 bitmap = loaded.first,
                 initialHistogram = loaded.second,
                 autoNavigate = true,
                 initialPreset = initialPreset,
-                initialFilterIntensity = initialFilterIntensity
+                initialFilterIntensity = initialFilterIntensity,
+                initialStamp = initialStamp
             )
-            if (initialPreset != FilterPresets.NONE) {
+            if (initialPreset != FilterPresets.NONE || initialStamp.hasVisibleEffect) {
                 triggerRender()
             }
             _uiState.update { it.copy(isProcessing = false) }
@@ -676,7 +702,8 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
         autoNavigate: Boolean = true,
         initialPreset: FilterPreset = FilterPresets.NONE,
         initialFilterIntensity: Float = 1.0f,
-        initialTab: EditorTab = EditorTab.FILTERS
+        initialTab: EditorTab = EditorTab.FILTERS,
+        initialStamp: StudioStampState = StudioStampState()
     ) {
         renderJob?.cancel()
         undoStack.clear()
@@ -706,12 +733,16 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
                 pendingCropRect = CropRect(),
                 pendingStraightenDegrees = 0f,
                 activeFrame = FrameStyle.NONE,
-                stamp = StudioStampState(
-                    style = StudioStampStyle.NONE,
-                    label = prefs.getString("stamp_saved_label", StudioStampState.DEFAULT_STAMP_LABEL)
-                        ?.takeIf { t -> t.isNotBlank() }
-                        ?: StudioStampState.DEFAULT_STAMP_LABEL
-                ),
+                stamp = if (initialStamp.hasVisibleEffect) {
+                    initialStamp
+                } else {
+                    StudioStampState(
+                        style = StudioStampStyle.NONE,
+                        label = prefs.getString("stamp_saved_label", StudioStampState.DEFAULT_STAMP_LABEL)
+                            ?.takeIf { t -> t.isNotBlank() }
+                            ?: StudioStampState.DEFAULT_STAMP_LABEL
+                    )
+                },
                 hasRetouchEdits = false,
                 isEraser = false,
                 isSplitView = false,

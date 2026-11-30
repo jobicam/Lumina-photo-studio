@@ -66,6 +66,26 @@ data class StudioStampState(
             "STUDIO PROOF",
             "PORTRAIT"
         )
+
+        fun deviceShotOnLabel(): String {
+            val rawModel = android.os.Build.MODEL?.trim().orEmpty()
+            val valid = rawModel.isNotEmpty() &&
+                !rawModel.equals("unknown", ignoreCase = true) &&
+                !rawModel.equals("android", ignoreCase = true)
+            return if (valid) {
+                "SHOT ON ${rawModel.uppercase(Locale.US).take(18)}"
+            } else {
+                DEFAULT_STAMP_LABEL
+            }
+        }
+
+        fun defaultCameraShotOnStamp(enabled: Boolean = false): StudioStampState = StudioStampState(
+            style = if (enabled) StudioStampStyle.EXIF_BADGE else StudioStampStyle.NONE,
+            label = deviceShotOnLabel(),
+            position = StampPosition.BOTTOM_LEFT,
+            color = StampInkColor.WHITE,
+            includeDate = true
+        )
     }
 }
 

@@ -71,6 +71,7 @@ import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -122,6 +123,8 @@ import com.example.model.CameraTimerMode
 import com.example.model.FilterCategory
 import com.example.model.FilterPreset
 import com.example.model.FilterPresets
+import com.example.model.StudioStampState
+import com.example.model.StudioStampStyle
 import com.example.processing.BitmapProcessor
 import com.example.ui.theme.AccentAmber
 import com.example.ui.theme.AccentCyan
@@ -141,17 +144,20 @@ import kotlin.math.roundToInt
 private data class PendingCameraShot(
     val bitmap: Bitmap,
     val preset: FilterPreset,
-    val intensity: Float
+    val intensity: Float,
+    val stamp: StudioStampState
 )
 
 @Composable
 fun CameraCaptureView(
-    onPhotoCaptured: (Bitmap, FilterPreset, Float) -> Unit,
+    onPhotoCaptured: (Bitmap, FilterPreset, Float, StudioStampState) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     defaultFrontCamera: Boolean = false,
     defaultMirrorFrontCamera: Boolean = true,
+    defaultCameraStamp: StudioStampState = StudioStampState(),
     onMirrorFrontCameraChanged: ((Boolean) -> Unit)? = null,
+    onCameraStampChanged: ((StudioStampState) -> Unit)? = null,
     onOpenGallery: (() -> Unit)? = null,
     lang: AppLanguage = AppLanguage.SYSTEM
 ) {
@@ -268,8 +274,10 @@ fun CameraCaptureView(
     var boundCamera by remember { mutableStateOf<Camera?>(null) }
     var isCapturing by remember { mutableStateOf(false) }
 
-    // Pro Controls State
+    // Pro Controls & Shot-On Stamp State
     var showProDrawer by remember { mutableStateOf(false) }
+    var showStampDrawer by remember { mutableStateOf(false) }
+    var cameraStamp by remember(defaultCameraStamp) { mutableStateOf(defaultCameraStamp) }
     var aspectRatio by remember { mutableStateOf(CameraAspectRatio.FULL) }
     var timerMode by remember { mutableStateOf(CameraTimerMode.OFF) }
     var gridMode by remember { mutableStateOf(CameraGridMode.OFF) }
@@ -311,6 +319,7 @@ fun CameraCaptureView(
                 if (bmp != null && !bmp.isRecycled) bmp.recycle()
             }
             countdownSeconds > 0 -> countdownSeconds = 0
+            showStampDrawer -> showStampDrawer = false
             showProDrawer -> showProDrawer = false
             else -> onClose()
         }
@@ -562,6 +571,7 @@ fun CameraCaptureView(
             val appliedPreset = selectedPreset
             val appliedIntensity = filterIntensity
             val appliedAspect = aspectRatio
+            val appliedStamp = cameraStamp
             val isFrontCapture = lensFacing == CameraSelector.LENS_FACING_FRONT
             val shouldMirrorSelfie = isFrontCapture && mirrorFrontCamera
             val needScreenFillFlash = isFrontCapture &&
@@ -624,10 +634,11 @@ fun CameraCaptureView(
                                 pendingReviewShot = PendingCameraShot(
                                     bitmap = finalBitmap,
                                     preset = appliedPreset,
-                                    intensity = appliedIntensity
+                                    intensity = appliedIntensity,
+                                    stamp = appliedStamp
                                 )
                             } else {
-                                onPhotoCaptured(finalBitmap, appliedPreset, appliedIntensity)
+                                onPhotoCaptured(finalBitmap, appliedPreset, appliedIntensity, appliedStamp)
                             }
                         }
 
@@ -684,8 +695,9 @@ fun CameraCaptureView(
                 }
                 .pointerInput(Unit) {
                     detectTapGestures { offset ->
-                        if (showProDrawer) {
+                        if (showProDrawer || showStampDrawer) {
                             showProDrawer = false
+                            showStampDrawer = false
                             return@detectTapGestures
                         }
                         val cam = currentBoundCamera
@@ -737,6 +749,9 @@ fun CameraCaptureView(
 
             // Composition Grid Overlay
             CameraGridOverlay(gridMode = gridMode, aspectRatio = aspectRatio)
+
+            // Live WYSIWYG Shot-On Stamp Overlay
+            CameraShotOnStampOverlay(stamp = cameraStamp, aspectRatio = aspectRatio)
 
             // Animated Tap-to-Focus Reticle
             FocusReticleOverlay(focusPoint = focusPoint)
@@ -884,7 +899,11 @@ fun CameraCaptureView(
                         gridMode != CameraGridMode.OFF ||
                         exposureIndex != 0
                     IconButton(
-                        onClick = { showProDrawer = !showProDrawer },
+                        onClick = {
+                            val next = !showProDrawer
+                            showProDrawer = next
+                            if (next) showStampDrawer = false
+                        },
                         modifier = Modifier
                             .size(48.dp)
                             .background(
@@ -983,6 +1002,98 @@ fun CameraCaptureView(
                     onMirrorFrontCameraChanged?.invoke(updated)
                 },
                 onToggleQuickReview = { quickReviewEnabled = !quickReviewEnabled }
+            )
+
+            // Compact Sub-Row: Shot-On Camera Stamp Pill
+            if (!showProDrawer) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 2.dp),
+                    horizontalArrangement = Arrangement.Start,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val stampActive = cameraStamp.hasVisibleEffect
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(
+                                when {
+                                    showStampDrawer -> AccentCyan.copy(alpha = 0.90f)
+                                    stampActive -> Color(0xCC121722)
+                                    else -> Color.Black.copy(alpha = 0.52f)
+                                }
+                            )
+                            .border(
+                                width = 1.dp,
+                                color = when {
+                                    showStampDrawer -> AccentCyan
+                                    stampActive -> AccentCyan.copy(alpha = 0.72f)
+                                    else -> Color.White.copy(alpha = 0.20f)
+                                },
+                                shape = RoundedCornerShape(18.dp)
+                            )
+                            .clickable {
+                                if (!cameraStamp.hasVisibleEffect) {
+                                    val enabledStamp = cameraStamp.copy(
+                                        style = StudioStampStyle.EXIF_BADGE,
+                                        label = StudioStampState.deviceShotOnLabel()
+                                    )
+                                    cameraStamp = enabledStamp
+                                    onCameraStampChanged?.invoke(enabledStamp)
+                                    showStampDrawer = true
+                                    showProDrawer = false
+                                } else {
+                                    val next = !showStampDrawer
+                                    showStampDrawer = next
+                                    if (next) showProDrawer = false
+                                }
+                            }
+                            .padding(horizontal = 11.dp, vertical = 6.dp)
+                            .semantics(mergeDescendants = true) {}
+                            .testTag("toggle_camera_stamp_button"),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Verified,
+                            contentDescription = AppStrings.cameraShotOnTitle(lang),
+                            tint = when {
+                                showStampDrawer -> Color.Black
+                                stampActive -> AccentCyan
+                                else -> Color.White.copy(alpha = 0.85f)
+                            },
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = if (stampActive) {
+                                cameraStamp.resolvedStampLabel()
+                            } else {
+                                AppStrings.cameraShotOnBadge(lang)
+                            },
+                            color = when {
+                                showStampDrawer -> Color.Black
+                                stampActive -> AccentCyan
+                                else -> Color.White
+                            },
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+
+            // Expandable Shot-On Camera Stamp Drawer
+            CameraShotOnStampDrawer(
+                visible = showStampDrawer,
+                stamp = cameraStamp,
+                lang = lang,
+                onStampChange = { updated ->
+                    cameraStamp = updated
+                    onCameraStampChanged?.invoke(updated)
+                }
             )
         }
 
@@ -1248,6 +1359,7 @@ fun CameraCaptureView(
                 bitmap = reviewShot.bitmap,
                 colorFilter = reviewFilter,
                 aspectRatio = aspectRatio,
+                stamp = reviewShot.stamp,
                 lang = lang,
                 onRetake = {
                     val bmp = reviewShot.bitmap
@@ -1256,7 +1368,12 @@ fun CameraCaptureView(
                 },
                 onUsePhoto = {
                     pendingReviewShot = null
-                    onPhotoCaptured(reviewShot.bitmap, reviewShot.preset, reviewShot.intensity)
+                    onPhotoCaptured(
+                        reviewShot.bitmap,
+                        reviewShot.preset,
+                        reviewShot.intensity,
+                        reviewShot.stamp
+                    )
                 }
             )
         }

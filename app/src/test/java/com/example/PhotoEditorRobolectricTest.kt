@@ -1240,4 +1240,89 @@ class PhotoEditorRobolectricTest {
         assertEquals(chosenPreset.id, vmReloaded.uiState.value.activePreset.id)
         assertEquals(0.65f, vmReloaded.uiState.value.filterIntensity, 0.001f)
     }
+
+    @Test
+    fun testCameraShotOnStamp_persistenceOverlayAndEditorHandoff() {
+        val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
+        val vm = com.example.viewmodel.PhotoEditorViewModel(app)
+
+        // 1. Default cameraStamp is disabled, preconfigured with device name + date enabled
+        assertFalse(vm.uiState.value.settings.cameraStamp.hasVisibleEffect)
+        assertTrue(vm.uiState.value.settings.cameraStamp.includeDate)
+        assertEquals(
+            com.example.model.StudioStampState.deviceShotOnLabel(),
+            vm.uiState.value.settings.cameraStamp.label
+        )
+
+        // 2. Transparent overlay bitmap bypasses NONE and renders visible alpha pixels when enabled
+        assertEquals(
+            null,
+            com.example.processing.StampRenderer.createStampOverlayBitmap(
+                width = 320,
+                height = 240,
+                stamp = com.example.model.StudioStampState()
+            )
+        )
+
+        val customStamp = com.example.model.StudioStampState(
+            style = com.example.model.StudioStampStyle.EXIF_BADGE,
+            label = "SHOT ON PIXEL",
+            position = com.example.model.StampPosition.BOTTOM_RIGHT,
+            color = com.example.model.StampInkColor.GOLD,
+            includeDate = true
+        )
+        val overlay = com.example.processing.StampRenderer.createStampOverlayBitmap(
+            width = 360,
+            height = 270,
+            stamp = customStamp,
+            dateOverride = "2025.06.01"
+        )
+        assertTrue(overlay != null)
+        assertEquals(360, overlay!!.width)
+        assertEquals(270, overlay.height)
+        assertEquals(Bitmap.Config.ARGB_8888, overlay.config)
+        assertTrue(overlay.hasAlpha())
+        assertEquals("SHOT ON PIXEL · 2025.06.01", customStamp.resolvedStampLabel("2025.06.01"))
+        assertEquals(
+            null,
+            com.example.processing.StampRenderer.createStampOverlayBitmap(
+                width = 0,
+                height = 270,
+                stamp = customStamp
+            )
+        )
+
+        // 3. Persist cameraStamp settings across ViewModel instances and reset cleanly
+        vm.updateSettings { it.copy(cameraStamp = customStamp) }
+        val vmReloaded = com.example.viewmodel.PhotoEditorViewModel(app)
+        assertEquals(customStamp, vmReloaded.uiState.value.settings.cameraStamp)
+
+        // 4. Captured bitmap handoff passes active Shot-On stamp non-destructively into Photo Editor
+        val shot = Bitmap.createBitmap(120, 120, Bitmap.Config.ARGB_8888)
+        shot.eraseColor(Color.rgb(24, 32, 48))
+        vmReloaded.loadCapturedBitmap(
+            bitmap = shot,
+            initialPreset = com.example.model.FilterPresets.NONE,
+            initialFilterIntensity = 1.0f,
+            initialStamp = customStamp
+        )
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        val deadline = System.currentTimeMillis() + 15_000L
+        while (
+            (vmReloaded.uiState.value.workingBitmap == null ||
+                vmReloaded.uiState.value.isProcessing ||
+                vmReloaded.uiState.value.stamp.style != com.example.model.StudioStampStyle.EXIF_BADGE) &&
+            System.currentTimeMillis() < deadline
+        ) {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            Thread.sleep(20)
+        }
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+
+        assertEquals(customStamp, vmReloaded.uiState.value.stamp)
+        assertTrue(vmReloaded.uiState.value.displayBitmap != null)
+
+        vmReloaded.resetAllSettingsToDefaults()
+        assertFalse(vmReloaded.uiState.value.settings.cameraStamp.hasVisibleEffect)
+    }
 }

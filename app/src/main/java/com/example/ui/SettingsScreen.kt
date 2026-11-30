@@ -53,6 +53,7 @@ import androidx.compose.material.icons.filled.SaveAlt
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.filled.Vibration
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -84,6 +85,7 @@ import com.example.BuildConfig
 import com.example.model.AppLanguage
 import com.example.model.CropGridStyle
 import com.example.model.ExportFormat
+import com.example.model.StudioStampStyle
 import com.example.model.UpdateStatus
 import com.example.model.UserSettings
 import com.example.ui.components.EditorTabOrderList
@@ -753,6 +755,30 @@ fun SettingsScreen(
                                     viewModel.updateSettings { it.copy(mirrorFrontCamera = checked) }
                                 },
                                 testTag = "settings_mirror_front_camera_switch"
+                            )
+
+                            SettingsHairlineDivider()
+
+                            SettingsSwitchRow(
+                                icon = Icons.Default.Verified,
+                                iconTint = AccentAmber,
+                                title = AppStrings.cameraShotOnSetting(lang),
+                                subtitle = AppStrings.cameraShotOnSettingSub(settings.cameraStamp, lang),
+                                checked = settings.cameraStamp.hasVisibleEffect,
+                                onCheckedChange = { checked ->
+                                    viewModel.updateSettings { s ->
+                                        val nextStyle = if (checked) StudioStampStyle.EXIF_BADGE else StudioStampStyle.NONE
+                                        val nextLabel = s.cameraStamp.label.takeIf { it.isNotBlank() }
+                                            ?: com.example.model.StudioStampState.deviceShotOnLabel()
+                                        s.copy(
+                                            cameraStamp = s.cameraStamp.copy(
+                                                style = nextStyle,
+                                                label = nextLabel
+                                            )
+                                        )
+                                    }
+                                },
+                                testTag = "settings_camera_stamp_switch"
                             )
 
                             SettingsHairlineDivider()

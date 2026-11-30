@@ -190,6 +190,12 @@ object AppStrings {
     fun cameraReviewUsePhoto(lang: AppLanguage) = if (isKhmer(lang)) "កែរូបថតនេះ" else "Edit Photo"
     fun cameraGalleryShortcut(lang: AppLanguage) = if (isKhmer(lang)) "វិចិត្រសាល" else "Gallery"
     fun cameraFocusHint(lang: AppLanguage) = if (isKhmer(lang)) "ចុចផ្ដោត • ពង្រីកដោយម្រាមពីរ" else "Tap to focus • Pinch to zoom"
+    fun cameraShotOnTitle(lang: AppLanguage) = if (isKhmer(lang)) "ត្រា Shot On កាមេរ៉ា" else "Shot On Stamp"
+    fun cameraShotOnBadge(lang: AppLanguage) = if (isKhmer(lang)) "ត្រា Shot On" else "Shot On"
+    fun cameraShotOnHint(lang: AppLanguage) = if (isKhmer(lang)) "វាយអក្សរ Shot On (ឧ. SHOT ON LUMINA)" else "Custom Shot On text (e.g. SHOT ON LUMINA)"
+    fun cameraShotOnPositionTitle(lang: AppLanguage) = if (isKhmer(lang)) "ទីតាំង & ពណ៌ទឹកថ្នាំ" else "Position & Ink"
+    fun cameraShotOnStateLabel(enabled: Boolean, lang: AppLanguage) =
+        if (enabled) (if (isKhmer(lang)) "បើក" else "On") else (if (isKhmer(lang)) "បិទ" else "Off")
 
     // --- Save Modal ---
     fun saveToDeviceGallery(lang: AppLanguage) = if (isKhmer(lang)) "រក្សាទុកក្នុងវិចិត្រសាលទូរសព្ទ" else "Save to Device Gallery"
@@ -223,6 +229,15 @@ object AppStrings {
     fun defaultFrontCamSub(lang: AppLanguage) = if (isKhmer(lang)) "បើកកាមេរ៉ាក្នុងទម្រង់សែលហ្វី" else "Open camera in selfie mode"
     fun mirrorFrontCam(lang: AppLanguage) = if (isKhmer(lang)) "ឆ្លុះរូបកាមេរ៉ាមុខ" else "Mirror Front Camera"
     fun mirrorFrontCamSub(lang: AppLanguage) = if (isKhmer(lang)) "រក្សារូបភាពសែលហ្វីដូចកញ្ចក់" else "Save selfies as mirrored preview"
+    fun cameraShotOnSetting(lang: AppLanguage) = if (isKhmer(lang)) "ត្រា Shot On ពេលថតរូប" else "Camera Shot-On Stamp"
+    fun cameraShotOnSettingSub(stamp: com.example.model.StudioStampState, lang: AppLanguage): String =
+        if (stamp.hasVisibleEffect) {
+            if (isKhmer(lang)) "កំពុងបើក៖ ${stamp.resolvedStampLabel()}"
+            else "Active: ${stamp.resolvedStampLabel()}"
+        } else {
+            if (isKhmer(lang)) "បោះត្រា Shot On ឈ្មោះឧបករណ៍ និងកាលបរិច្ឆេទពេលថត"
+            else "Add Shot On device name & date stamp during capture"
+        }
     fun gridLines(lang: AppLanguage) = if (isKhmer(lang)) "បន្ទាត់ក្រឡាច្បាប់ 1/3" else "Composition Grid Lines"
     fun gridLinesSub(lang: AppLanguage) = if (isKhmer(lang)) "បន្ទាត់ណែនាំលើផ្ទាំងរូបភាព" else "Rule-of-thirds guide on photo canvas"
     fun hapticFeedback(lang: AppLanguage) = if (isKhmer(lang)) "រំញ័រពេលអូសរបារ" else "Slider Haptic Feedback"

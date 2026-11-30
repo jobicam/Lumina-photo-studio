@@ -849,10 +849,42 @@ class PhotoEditorUnitTest {
             com.example.util.AppStrings.cameraReviewUsePhoto(en) to com.example.util.AppStrings.cameraReviewUsePhoto(km),
             com.example.util.AppStrings.cameraGalleryShortcut(en) to com.example.util.AppStrings.cameraGalleryShortcut(km),
             com.example.util.AppStrings.mirrorFrontCam(en) to com.example.util.AppStrings.mirrorFrontCam(km),
-            com.example.util.AppStrings.mirrorFrontCamSub(en) to com.example.util.AppStrings.mirrorFrontCamSub(km)
+            com.example.util.AppStrings.mirrorFrontCamSub(en) to com.example.util.AppStrings.mirrorFrontCamSub(km),
+            com.example.util.AppStrings.cameraShotOnTitle(en) to com.example.util.AppStrings.cameraShotOnTitle(km),
+            com.example.util.AppStrings.cameraShotOnBadge(en) to com.example.util.AppStrings.cameraShotOnBadge(km),
+            com.example.util.AppStrings.cameraShotOnHint(en) to com.example.util.AppStrings.cameraShotOnHint(km),
+            com.example.util.AppStrings.cameraShotOnPositionTitle(en) to com.example.util.AppStrings.cameraShotOnPositionTitle(km),
+            com.example.util.AppStrings.cameraShotOnStateLabel(true, en) to com.example.util.AppStrings.cameraShotOnStateLabel(true, km),
+            com.example.util.AppStrings.cameraShotOnStateLabel(false, en) to com.example.util.AppStrings.cameraShotOnStateLabel(false, km),
+            com.example.util.AppStrings.cameraShotOnSetting(en) to com.example.util.AppStrings.cameraShotOnSetting(km),
+            com.example.util.AppStrings.cameraShotOnSettingSub(com.example.model.StudioStampState(), en) to
+                com.example.util.AppStrings.cameraShotOnSettingSub(com.example.model.StudioStampState(), km),
+            com.example.util.AppStrings.cameraShotOnSettingSub(
+                com.example.model.StudioStampState(style = com.example.model.StudioStampStyle.EXIF_BADGE),
+                en
+            ) to com.example.util.AppStrings.cameraShotOnSettingSub(
+                com.example.model.StudioStampState(style = com.example.model.StudioStampStyle.EXIF_BADGE),
+                km
+            )
         ).forEach { (enStr, kmStr) ->
             assertTrue(enStr.isNotBlank())
             assertTrue(kmStr.isNotBlank())
         }
+
+        val deviceTag = com.example.model.StudioStampState.deviceShotOnLabel()
+        assertTrue(deviceTag.startsWith("SHOT ON "))
+        assertTrue(deviceTag.length <= 28)
+        assertEquals(deviceTag.uppercase(java.util.Locale.US), deviceTag)
+
+        val defaultOff = com.example.model.StudioStampState.defaultCameraShotOnStamp(enabled = false)
+        assertFalse(defaultOff.hasVisibleEffect)
+        assertTrue(defaultOff.includeDate)
+        assertEquals(deviceTag, defaultOff.label)
+
+        val defaultOn = com.example.model.StudioStampState.defaultCameraShotOnStamp(enabled = true)
+        assertTrue(defaultOn.hasVisibleEffect)
+        assertEquals(com.example.model.StudioStampStyle.EXIF_BADGE, defaultOn.style)
+        assertTrue(defaultOn.resolvedStampLabel("2026.11.29").contains("2026.11.29"))
+        assertTrue(defaultOn.resolvedStampLabel("2026.11.29").startsWith(deviceTag))
     }
 }
