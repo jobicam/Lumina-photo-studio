@@ -409,6 +409,7 @@ private fun FilterItemCard(
 fun AdjustPanel(
     adjustments: AdjustmentState,
     activeCategory: AdjustCategory = AdjustCategory.LIGHT,
+    isMagicEnhanced: Boolean = false,
     onSelectCategory: (AdjustCategory) -> Unit = {},
     onAdjustmentsChanged: ((AdjustmentState) -> AdjustmentState) -> Unit,
     onReset: () -> Unit,
@@ -482,11 +483,16 @@ fun AdjustPanel(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
+                val magicChipBg by animateColorAsState(
+                    targetValue = if (isMagicEnhanced) AccentCyan else AccentCyan.copy(alpha = 0.16f),
+                    animationSpec = tween(160),
+                    label = "adjust_magic_bg"
+                )
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(14.dp))
-                        .background(AccentCyan.copy(alpha = 0.16f))
-                        .border(1.dp, AccentCyan.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
+                        .background(magicChipBg)
+                        .border(1.dp, AccentCyan.copy(alpha = if (isMagicEnhanced) 1f else 0.55f), RoundedCornerShape(14.dp))
                         .bounceClickable(pressedScale = 0.93f, onClick = onAutoEnhance)
                         .padding(horizontal = 10.dp, vertical = 6.dp)
                         .testTag("auto_enhance_button")
@@ -494,14 +500,14 @@ fun AdjustPanel(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             imageVector = Icons.Default.AutoAwesome,
-                            contentDescription = AppStrings.autoEnhance(lang),
-                            tint = AccentCyan,
+                            contentDescription = AppStrings.magicEnhance(lang),
+                            tint = if (isMagicEnhanced) Color.Black else AccentCyan,
                             modifier = Modifier.size(13.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = AppStrings.autoEnhance(lang),
-                            color = AccentCyan,
+                            text = AppStrings.magicEnhanceShort(lang),
+                            color = if (isMagicEnhanced) Color.Black else AccentCyan,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,

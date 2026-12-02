@@ -22,8 +22,47 @@ object AppStrings {
     fun preferences(lang: AppLanguage) = if (isKhmer(lang)) "ចំណូលចិត្ត ការរក្សាទុក & ស្ទូឌីយោ" else "Preferences, Export & Studio"
 
     // --- Home Screen ---
-    fun activeSession(lang: AppLanguage) = if (isKhmer(lang)) "វគ្គកំពុងដំណើរការ" else "ACTIVE SESSION"
+    fun activeSession(lang: AppLanguage) = if (isKhmer(lang)) "បន្តការកែសម្រួល" else "RESUME SESSION"
+    fun studioWorkspace(lang: AppLanguage) = if (isKhmer(lang)) "កន្លែងការងារស្ទូឌីយោ" else "STUDIO WORKSPACE"
     fun continueEditing(lang: AppLanguage) = if (isKhmer(lang)) "បន្តការកែសម្រួល" else "Continue Editing"
+    fun startEditing(lang: AppLanguage) = if (isKhmer(lang)) "ចាប់ផ្ដើមកែសម្រួល" else "Start Editing"
+    fun continueCta(lang: AppLanguage) = if (isKhmer(lang)) "បន្តកែ" else "Continue"
+    fun openStudioCta(lang: AppLanguage) = if (isKhmer(lang)) "បើកស្ទូឌីយោ" else "Open Studio"
+    fun sessionReadySubtitle(lang: AppLanguage) = if (isKhmer(lang)) "ចុចដើម្បីកែតម្រង មុខ និងត្រា" else "Ready for filters, retouch & stamps"
+    fun resetEditsShort(lang: AppLanguage) = if (isKhmer(lang)) "សម្អាតការកែ" else "Reset"
+    fun originalPreviewBadge(lang: AppLanguage) = if (isKhmer(lang)) "រូបដើម" else "ORIGINAL"
+    fun editedPreviewBadge(lang: AppLanguage) = if (isKhmer(lang)) "បានកែ" else "EDITED"
+    fun sessionSourceLabel(source: com.example.viewmodel.PhotoSessionSource, lang: AppLanguage): String = when (source) {
+        com.example.viewmodel.PhotoSessionSource.CAMERA -> if (isKhmer(lang)) "កាមេរ៉ា" else "Camera"
+        com.example.viewmodel.PhotoSessionSource.GALLERY -> if (isKhmer(lang)) "វិចិត្រសាល" else "Gallery"
+        com.example.viewmodel.PhotoSessionSource.SAMPLE_PORTRAIT -> if (isKhmer(lang)) "រូបបញ្ឈរ" else "Portrait"
+        com.example.viewmodel.PhotoSessionSource.SAMPLE_LANDSCAPE -> if (isKhmer(lang)) "ថ្ងៃលិច" else "Sunset"
+    }
+    fun lastEditedInTab(tab: com.example.viewmodel.EditorTab, lang: AppLanguage): String {
+        val tabName = when (tab) {
+            com.example.viewmodel.EditorTab.FILTERS -> tabFiltersLabel(lang)
+            com.example.viewmodel.EditorTab.RETOUCH -> tabRetouchLabel(lang)
+            com.example.viewmodel.EditorTab.ADJUST -> tabAdjustLabel(lang)
+            com.example.viewmodel.EditorTab.COLOR_GRADE -> if (isKhmer(lang)) "ពណ៌ Grade" else "Grade"
+            com.example.viewmodel.EditorTab.CURVES -> tabCurvesLabel(lang)
+            com.example.viewmodel.EditorTab.HSL -> tabHslLabel(lang)
+            com.example.viewmodel.EditorTab.CROP -> tabCropLabel(lang)
+            com.example.viewmodel.EditorTab.STAMPS -> tabStampsLabel(lang)
+        }
+        return if (isKhmer(lang)) "ចុងក្រោយ៖ $tabName" else "Last in $tabName"
+    }
+    fun formatRelativeSessionTime(editedAtMillis: Long, nowMillis: Long, lang: AppLanguage): String {
+        if (editedAtMillis <= 0L) return ""
+        val diffMs = (nowMillis - editedAtMillis).coerceAtLeast(0L)
+        val mins = (diffMs / 60_000L).toInt()
+        val hours = mins / 60
+        return when {
+            mins < 1 -> if (isKhmer(lang)) "ឥឡូវនេះ" else "Just now"
+            hours < 1 -> if (isKhmer(lang)) "$mins នាទីមុន" else "${mins}m ago"
+            hours < 24 -> if (isKhmer(lang)) "$hours ម៉ោងមុន" else "${hours}h ago"
+            else -> if (isKhmer(lang)) "ថ្ងៃនេះ" else "Earlier"
+        }
+    }
     fun createAndEdit(lang: AppLanguage) = if (isKhmer(lang)) "បង្កើត & កែសម្រួល" else "CREATE & EDIT"
     fun cameraCapture(lang: AppLanguage) = if (isKhmer(lang)) "ថតរូបថ្មី" else "Camera Capture"
     fun cameraSubtitle(lang: AppLanguage) = if (isKhmer(lang)) "ថតរូប & កែភ្លាមៗ" else "Snap & Edit"
@@ -122,6 +161,8 @@ object AppStrings {
     fun catEffects(lang: AppLanguage) = if (isKhmer(lang)) "បែបផែន" else "Effects"
     fun curvesHint(lang: AppLanguage) = if (isKhmer(lang)) "អូសចំណុច • ចុចបន្ទាត់ដើម្បីបន្ថែម • ចុចចំណុចដើម្បីលុប" else "Drag points to bend curve • Tap line to add • Tap point to delete"
     fun autoEnhance(lang: AppLanguage) = if (isKhmer(lang)) "ស្វ័យប្រវត្តិ" else "Auto"
+    fun magicEnhance(lang: AppLanguage) = if (isKhmer(lang)) "Magic Enhance" else "Magic Enhance"
+    fun magicEnhanceShort(lang: AppLanguage) = if (isKhmer(lang)) "កែវេទមន្ត" else "Magic"
     fun rotateLeft90(lang: AppLanguage) = if (isKhmer(lang)) "បង្វិល -90°" else "-90°"
     fun rotateRight90(lang: AppLanguage) = if (isKhmer(lang)) "បង្វិល +90°" else "+90°"
     fun rotate90(lang: AppLanguage) = if (isKhmer(lang)) "បង្វិល 90°" else "Rotate 90°"
@@ -365,6 +406,8 @@ object AppStrings {
     fun cameraCaptureFailed(lang: AppLanguage, reason: String?) = if (isKhmer(lang)) "ថតរូបបរាជ័យ៖ ${reason.orEmpty()}" else "Capture failed: ${reason.orEmpty()}"
     fun storagePermDeniedToast(lang: AppLanguage) = if (isKhmer(lang)) "ត្រូវការសិទ្ធិរក្សាទុកឯកសារ ដើម្បីរក្សាទុកក្នុងវិចិត្រសាល" else "Storage permission is required to save to gallery"
     fun statusAutoEnhanceApplied(lang: AppLanguage) = if (isKhmer(lang)) "បានកែលម្អពន្លឺ និងពណ៌ស្វ័យប្រវត្តិ" else "Smart Auto Enhance applied"
+    fun statusMagicEnhanceApplied(lang: AppLanguage) = if (isKhmer(lang)) "Magic Enhance៖ បានលៃតម្រូវពន្លឺ កម្រិតពណ៌ និងភាពច្បាស់" else "Magic Enhance applied (brightness, contrast & saturation)"
+    fun statusMagicEnhanceRemoved(lang: AppLanguage) = if (isKhmer(lang)) "បានដក Magic Enhance" else "Magic Enhance removed"
     fun statusFrameApplied(frame: com.example.model.FrameStyle, lang: AppLanguage): String =
         if (isKhmer(lang)) "បានជ្រើសរើសស៊ុម៖ ${frameLabel(frame, lang)}" else "Frame: ${frameLabel(frame, lang)}"
 

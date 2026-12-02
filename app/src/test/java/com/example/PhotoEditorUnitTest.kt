@@ -887,4 +887,49 @@ class PhotoEditorUnitTest {
         assertTrue(defaultOn.resolvedStampLabel("2026.11.29").contains("2026.11.29"))
         assertTrue(defaultOn.resolvedStampLabel("2026.11.29").startsWith(deviceTag))
     }
+
+    @Test
+    fun testContinueEditingSessionStrings_bilingualAndRelativeTime() {
+        val en = com.example.model.AppLanguage.ENGLISH
+        val km = com.example.model.AppLanguage.KHMER
+
+        com.example.viewmodel.PhotoSessionSource.values().forEach { src ->
+            assertTrue(com.example.util.AppStrings.sessionSourceLabel(src, en).isNotBlank())
+            assertTrue(com.example.util.AppStrings.sessionSourceLabel(src, km).isNotBlank())
+        }
+        com.example.viewmodel.EditorTab.values().forEach { tab ->
+            assertTrue(com.example.util.AppStrings.lastEditedInTab(tab, en).isNotBlank())
+            assertTrue(com.example.util.AppStrings.lastEditedInTab(tab, km).isNotBlank())
+        }
+
+        listOf(
+            com.example.util.AppStrings.studioWorkspace(en) to com.example.util.AppStrings.studioWorkspace(km),
+            com.example.util.AppStrings.startEditing(en) to com.example.util.AppStrings.startEditing(km),
+            com.example.util.AppStrings.continueCta(en) to com.example.util.AppStrings.continueCta(km),
+            com.example.util.AppStrings.openStudioCta(en) to com.example.util.AppStrings.openStudioCta(km),
+            com.example.util.AppStrings.sessionReadySubtitle(en) to com.example.util.AppStrings.sessionReadySubtitle(km),
+            com.example.util.AppStrings.resetEditsShort(en) to com.example.util.AppStrings.resetEditsShort(km),
+            com.example.util.AppStrings.originalPreviewBadge(en) to com.example.util.AppStrings.originalPreviewBadge(km),
+            com.example.util.AppStrings.editedPreviewBadge(en) to com.example.util.AppStrings.editedPreviewBadge(km)
+        ).forEach { (enStr, kmStr) ->
+            assertTrue(enStr.isNotBlank())
+            assertTrue(kmStr.isNotBlank())
+        }
+
+        val now = 1_700_000_000_000L
+        assertEquals("", com.example.util.AppStrings.formatRelativeSessionTime(0L, now, en))
+        assertEquals("Just now", com.example.util.AppStrings.formatRelativeSessionTime(now - 10_000L, now, en))
+        assertEquals("5m ago", com.example.util.AppStrings.formatRelativeSessionTime(now - 5 * 60_000L, now, en))
+        assertEquals("2h ago", com.example.util.AppStrings.formatRelativeSessionTime(now - 2 * 3_600_000L, now, en))
+
+        listOf(
+            com.example.util.AppStrings.magicEnhance(en) to com.example.util.AppStrings.magicEnhance(km),
+            com.example.util.AppStrings.magicEnhanceShort(en) to com.example.util.AppStrings.magicEnhanceShort(km),
+            com.example.util.AppStrings.statusMagicEnhanceApplied(en) to com.example.util.AppStrings.statusMagicEnhanceApplied(km),
+            com.example.util.AppStrings.statusMagicEnhanceRemoved(en) to com.example.util.AppStrings.statusMagicEnhanceRemoved(km)
+        ).forEach { (enStr, kmStr) ->
+            assertTrue(enStr.isNotBlank())
+            assertTrue(kmStr.isNotBlank())
+        }
+    }
 }

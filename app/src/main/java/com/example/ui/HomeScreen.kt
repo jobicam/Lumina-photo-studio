@@ -11,6 +11,7 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -19,6 +20,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -30,6 +32,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -54,6 +57,7 @@ import androidx.compose.material.icons.filled.Filter
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Landscape
 import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Tune
@@ -80,11 +84,13 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -111,6 +117,8 @@ import com.example.ui.theme.TextSecondary
 import com.example.viewmodel.AppScreen
 import com.example.viewmodel.EditorTab
 import com.example.viewmodel.PhotoEditorViewModel
+import com.example.viewmodel.PhotoSessionSource
+import kotlinx.coroutines.withTimeoutOrNull
 
 @Composable
 fun HomeScreen(
@@ -162,7 +170,7 @@ fun HomeScreen(
         }
     }
 
-    val activeEditsCount = remember(
+    val activeEditBadges = remember(
         uiState.activePreset,
         uiState.activeLut,
         uiState.hasRetouchEdits,
@@ -170,19 +178,37 @@ fun HomeScreen(
         uiState.colorGrade,
         uiState.curves,
         uiState.hsl,
+        uiState.hasGeometryEdits,
+        uiState.pendingCropRect,
+        uiState.pendingStraightenDegrees,
         uiState.activeFrame,
-        uiState.stamp
+        uiState.stamp,
+        lang
     ) {
-        var c = 0
-        if (uiState.activePreset != com.example.model.FilterPresets.NONE || uiState.activeLut != null) c++
-        if (uiState.hasRetouchEdits) c++
-        if (!uiState.adjustments.isDefault) c++
-        if (!uiState.colorGrade.isDefault) c++
-        if (!uiState.curves.isDefault) c++
-        if (!uiState.hsl.isDefault) c++
-        if (uiState.activeFrame != com.example.model.FrameStyle.NONE) c++
-        if (uiState.stamp.hasVisibleEffect) c++
-        c
+        buildList {
+            if (uiState.activeLut != null) {
+                add(uiState.activeLut!!.name to AccentCyan)
+            } else if (uiState.activePreset != com.example.model.FilterPresets.NONE) {
+                add(uiState.activePreset.name to AccentCyan)
+            }
+            if (uiState.hasRetouchEdits) add(com.example.util.AppStrings.tabRetouchLabel(lang) to AccentPink)
+            if (!uiState.adjustments.isDefault) add(com.example.util.AppStrings.tabAdjustLabel(lang) to AccentCyan)
+            if (!uiState.colorGrade.isDefault) add(
+                (if (com.example.util.AppStrings.isKhmer(lang)) "ពណ៌ Grade" else "Grade") to AccentPurple
+            )
+            if (!uiState.curves.isDefault) add(com.example.util.AppStrings.tabCurvesLabel(lang) to Color(0xFF69F0AE))
+            if (!uiState.hsl.isDefault) add(com.example.util.AppStrings.tabHslLabel(lang) to AccentAmber)
+            if (uiState.hasGeometryEdits ||
+                !uiState.pendingCropRect.isFull ||
+                kotlin.math.abs(uiState.pendingStraightenDegrees) >= 0.1f
+            ) {
+                add(com.example.util.AppStrings.tabCropLabel(lang) to AccentCyan)
+            }
+            if (uiState.activeFrame != com.example.model.FrameStyle.NONE) {
+                add(com.example.util.AppStrings.frameLabel(uiState.activeFrame, lang) to AccentAmber)
+            }
+            if (uiState.stamp.hasVisibleEffect) add(com.example.util.AppStrings.tabStampsLabel(lang) to AccentPurple)
+        }
     }
 
     Box(
@@ -369,21 +395,27 @@ fun HomeScreen(
             Spacer(modifier = Modifier.height(16.dp))
 
             // ----------------------------------------------------
-            // 2. ACTIVE SESSION / RESUME CARD (if photo loaded)
+            // 2. CONTINUE EDITING / STUDIO WORKSPACE CARD
             // ----------------------------------------------------
             AnimatedVisibility(
                 visible = uiState.workingBitmap != null,
                 enter = fadeIn(tween(220)) + expandVertically(tween(240)),
                 exit = fadeOut(tween(160)) + shrinkVertically(tween(200))
             ) {
-                uiState.workingBitmap?.let { bmp ->
+                (uiState.displayBitmap ?: uiState.workingBitmap)?.let { previewBmp ->
                     Column {
                         ActiveSessionCard(
-                            workingBitmap = bmp,
-                            activeEditsCount = activeEditsCount,
+                            previewBitmap = previewBmp,
+                            originalBitmap = uiState.originalBitmap,
+                            sessionSource = uiState.sessionSource,
+                            activeTab = uiState.activeTab,
+                            hasEnteredEditor = uiState.hasEnteredEditor,
+                            lastEditedAtMillis = uiState.lastEditedAtMillis,
+                            editBadges = activeEditBadges,
                             lang = lang,
                             onResume = { viewModel.navigateTo(AppScreen.EDITOR) },
-                            onSave = requestSaveAction
+                            onSave = requestSaveAction,
+                            onResetEdits = { viewModel.resetAllEdits() }
                         )
                         Spacer(modifier = Modifier.height(20.dp))
                     }
@@ -797,133 +829,403 @@ fun HomeScreen(
 
 @Composable
 private fun ActiveSessionCard(
-    workingBitmap: Bitmap,
-    activeEditsCount: Int,
+    previewBitmap: Bitmap,
+    originalBitmap: Bitmap?,
+    sessionSource: PhotoSessionSource,
+    activeTab: EditorTab,
+    hasEnteredEditor: Boolean,
+    lastEditedAtMillis: Long,
+    editBadges: List<Pair<String, Color>>,
     lang: com.example.model.AppLanguage,
     onResume: () -> Unit,
-    onSave: () -> Unit
+    onSave: () -> Unit,
+    onResetEdits: () -> Unit
 ) {
-    Row(
+    val activeEditsCount = editBadges.size
+    val isResumeSession = activeEditsCount > 0 ||
+        hasEnteredEditor ||
+        sessionSource == PhotoSessionSource.CAMERA ||
+        sessionSource == PhotoSessionSource.GALLERY
+    val canCompare = originalBitmap != null && activeEditsCount > 0
+    var isPeekingOriginal by remember { mutableStateOf(false) }
+
+    val sourceLabel = com.example.util.AppStrings.sessionSourceLabel(sessionSource, lang)
+    val relTime = remember(lastEditedAtMillis, lang) {
+        com.example.util.AppStrings.formatRelativeSessionTime(
+            editedAtMillis = lastEditedAtMillis,
+            nowMillis = System.currentTimeMillis(),
+            lang = lang
+        )
+    }
+    val metaLine = buildString {
+        append(sourceLabel)
+        if (relTime.isNotEmpty()) {
+            append(" • ")
+            append(relTime)
+        } else {
+            append(" • ")
+            append("${previewBitmap.width}×${previewBitmap.height}")
+        }
+    }
+
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(20.dp))
             .background(
                 Brush.linearGradient(
                     listOf(StudioCard, StudioSurfaceVariant)
                 )
             )
-            .border(1.dp, AccentCyan.copy(alpha = 0.42f), RoundedCornerShape(18.dp))
-            .bounceClickable(pressedScale = 0.97f, onClick = onResume)
-            .padding(14.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            modifier = Modifier
-                .size(56.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .border(1.dp, AccentCyan.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
-        ) {
-            Image(
-                bitmap = workingBitmap.asImageBitmap(),
-                contentDescription = "Active session",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
+            .drawBehind {
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            AccentCyan.copy(alpha = if (isResumeSession) 0.14f else 0.08f),
+                            Color.Transparent
+                        ),
+                        center = Offset(size.width * 0.14f, size.height * 0.25f),
+                        radius = size.width * 0.60f
+                    ),
+                    center = Offset(size.width * 0.14f, size.height * 0.25f),
+                    radius = size.width * 0.60f
+                )
+            }
+            .border(
+                width = 1.dp,
+                color = if (isResumeSession) AccentCyan.copy(alpha = 0.48f) else StudioBorder,
+                shape = RoundedCornerShape(20.dp)
             )
-        }
-
-        Spacer(modifier = Modifier.width(14.dp))
-
-        Column(modifier = Modifier.weight(1f)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            .bounceClickable(pressedScale = 0.985f, onClick = onResume)
+            .padding(14.dp)
+            .testTag("home_active_session_card")
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // Live Edited Thumbnail with Press-and-Hold Original Peek
+            Box(
+                modifier = Modifier
+                    .width(86.dp)
+                    .height(108.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(StudioBackground)
+                    .border(
+                        width = 1.dp,
+                        color = if (isPeekingOriginal) AccentAmber else AccentCyan.copy(alpha = 0.35f),
+                        shape = RoundedCornerShape(14.dp)
+                    )
+                    .pointerInput(canCompare, onResume) {
+                        var didPeek = false
+                        detectTapGestures(
+                            onTap = {
+                                if (!didPeek) onResume()
+                            },
+                            onLongPress = { /* keep user on Home after comparing */ },
+                            onPress = {
+                                didPeek = false
+                                if (canCompare) {
+                                    try {
+                                        val releasedQuickly = withTimeoutOrNull(140L) {
+                                            tryAwaitRelease()
+                                        } != null
+                                        if (!releasedQuickly) {
+                                            didPeek = true
+                                            isPeekingOriginal = true
+                                            tryAwaitRelease()
+                                        }
+                                    } finally {
+                                        isPeekingOriginal = false
+                                    }
+                                }
+                            }
+                        )
+                    }
+                    .testTag("home_session_thumbnail")
             ) {
+                Crossfade(
+                    targetState = isPeekingOriginal && originalBitmap != null,
+                    animationSpec = tween(140),
+                    label = "home_thumbnail_compare"
+                ) { showOriginal ->
+                    Image(
+                        bitmap = (if (showOriginal && originalBitmap != null) originalBitmap else previewBitmap).asImageBitmap(),
+                        contentDescription = com.example.util.AppStrings.continueEditing(lang),
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+
+                // Bottom gradient scrim for crisp status pill readability
                 Box(
                     modifier = Modifier
-                        .size(7.dp)
-                        .background(AccentCyan, CircleShape)
+                        .fillMaxWidth()
+                        .height(34.dp)
+                        .align(Alignment.BottomCenter)
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color.Transparent, Color.Black.copy(alpha = 0.65f))
+                            )
+                        )
                 )
-                Text(
-                    text = com.example.util.AppStrings.activeSession(lang),
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = AccentCyan,
-                    letterSpacing = 0.7.sp
-                )
-                if (activeEditsCount > 0) {
+
+                if (canCompare) {
                     Box(
                         modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = 5.dp)
                             .clip(RoundedCornerShape(6.dp))
-                            .background(AccentCyan.copy(alpha = 0.16f))
-                            .padding(horizontal = 6.dp, vertical = 1.dp)
+                            .background(
+                                if (isPeekingOriginal) AccentAmber.copy(alpha = 0.92f)
+                                else Color.Black.copy(alpha = 0.70f)
+                            )
+                            .border(
+                                width = 0.75.dp,
+                                color = if (isPeekingOriginal) AccentAmber else Color.White.copy(alpha = 0.18f),
+                                shape = RoundedCornerShape(6.dp)
+                            )
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
                     ) {
                         Text(
-                            text = com.example.util.AppStrings.activeEditsCount(activeEditsCount, lang),
-                            fontSize = 9.sp,
+                            text = if (isPeekingOriginal) {
+                                com.example.util.AppStrings.originalPreviewBadge(lang)
+                            } else {
+                                com.example.util.AppStrings.editedPreviewBadge(lang)
+                            },
+                            fontSize = 8.sp,
                             fontWeight = FontWeight.Bold,
-                            color = AccentCyan
+                            letterSpacing = 0.5.sp,
+                            color = if (isPeekingOriginal) Color.Black else AccentCyan
                         )
                     }
                 }
             }
-            Spacer(modifier = Modifier.height(3.dp))
-            Text(
-                text = com.example.util.AppStrings.continueEditing(lang),
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
-                color = TextPrimary
-            )
-            Text(
-                text = "${workingBitmap.width} × ${workingBitmap.height} px",
-                fontSize = 11.sp,
-                color = TextSecondary
-            )
-        }
 
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            // Direct Save to Gallery button
-            val saveInteraction = remember { MutableInteractionSource() }
-            IconButton(
-                onClick = onSave,
-                interactionSource = saveInteraction,
-                modifier = Modifier
-                    .pressBounce(saveInteraction, pressedScale = 0.90f)
-                    .testTag("home_active_session_save")
+            Spacer(modifier = Modifier.width(14.dp))
+
+            // Editorial Metadata, Edit Badges & Primary Actions
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .background(StudioSurfaceVariant)
-                        .border(1.dp, StudioBorder, CircleShape),
-                    contentAlignment = Alignment.Center
+                // Eyebrow + Source / Timestamp
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Download,
-                        contentDescription = "Save to Gallery",
-                        tint = AccentCyan,
-                        modifier = Modifier.size(18.dp)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(7.dp)
+                                .background(
+                                    color = if (isResumeSession) AccentCyan else AccentPurple,
+                                    shape = CircleShape
+                                )
+                        )
+                        Text(
+                            text = if (isResumeSession) {
+                                com.example.util.AppStrings.activeSession(lang)
+                            } else {
+                                com.example.util.AppStrings.studioWorkspace(lang)
+                            },
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isResumeSession) AccentCyan else AccentPurple,
+                            letterSpacing = 0.7.sp,
+                            maxLines = 1
+                        )
+                    }
+
+                    Text(
+                        text = metaLine,
+                        fontSize = 10.sp,
+                        color = TextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
-            }
 
-            // Resume Edit button
-            Box(
-                modifier = Modifier
-                    .size(38.dp)
-                    .clip(CircleShape)
-                    .background(AccentCyan),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                    contentDescription = "Resume",
-                    tint = Color.Black,
-                    modifier = Modifier.size(18.dp)
-                )
+                // Main Title + Last Tab Context
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = if (isResumeSession) {
+                            com.example.util.AppStrings.continueEditing(lang)
+                        } else {
+                            com.example.util.AppStrings.startEditing(lang)
+                        },
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = TextPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (activeEditsCount > 0) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(AccentCyan.copy(alpha = 0.16f))
+                                .padding(horizontal = 6.dp, vertical = 1.dp)
+                        ) {
+                            Text(
+                                text = com.example.util.AppStrings.activeEditsCount(activeEditsCount, lang),
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = AccentCyan,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+
+                // Applied Edit Badges Strip or Clean Hint
+                if (editBadges.isNotEmpty()) {
+                    val visibleBadges = editBadges.take(3)
+                    val overflowCount = editBadges.size - visibleBadges.size
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        visibleBadges.forEach { (label, accent) ->
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(7.dp))
+                                    .background(accent.copy(alpha = 0.14f))
+                                    .border(0.75.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(7.dp))
+                                    .padding(horizontal = 7.dp, vertical = 2.dp)
+                            ) {
+                                Text(
+                                    text = label,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = accent,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        }
+                        if (overflowCount > 0) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(7.dp))
+                                    .background(StudioBackground.copy(alpha = 0.7f))
+                                    .border(0.75.dp, StudioBorder, RoundedCornerShape(7.dp))
+                                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                            ) {
+                                Text(
+                                    text = "+$overflowCount",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = TextSecondary
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    Text(
+                        text = if (isResumeSession) {
+                            "${com.example.util.AppStrings.lastEditedInTab(activeTab, lang)} • ${previewBitmap.width}×${previewBitmap.height}"
+                        } else {
+                            com.example.util.AppStrings.sessionReadySubtitle(lang)
+                        },
+                        fontSize = 11.sp,
+                        color = TextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(2.dp))
+
+                // Action Row: Primary Continue Pill + Save + Conditional Reset
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 40.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(AccentCyan)
+                            .bounceClickable(pressedScale = 0.94f, onClick = onResume)
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                            .testTag("home_continue_editing_button")
+                    ) {
+                        Text(
+                            text = if (isResumeSession) {
+                                com.example.util.AppStrings.continueCta(lang)
+                            } else {
+                                com.example.util.AppStrings.openStudioCta(lang)
+                            },
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.Black,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                            contentDescription = null,
+                            tint = Color.Black,
+                            modifier = Modifier.size(15.dp)
+                        )
+                    }
+
+                    // Quick Export / Save
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(StudioBackground.copy(alpha = 0.72f))
+                            .border(1.dp, StudioBorder, RoundedCornerShape(12.dp))
+                            .bounceClickable(pressedScale = 0.90f, onClick = onSave)
+                            .testTag("home_active_session_save"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Download,
+                            contentDescription = com.example.util.AppStrings.save(lang),
+                            tint = AccentCyan,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+
+                    // Reset All Edits (only shown when edits are active)
+                    AnimatedVisibility(visible = activeEditsCount > 0) {
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(StudioBackground.copy(alpha = 0.72f))
+                                .border(1.dp, StudioBorder, RoundedCornerShape(12.dp))
+                                .bounceClickable(pressedScale = 0.90f, onClick = onResetEdits)
+                                .testTag("home_active_session_reset"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Refresh,
+                                contentDescription = com.example.util.AppStrings.resetEditsShort(lang),
+                                tint = TextSecondary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
             }
         }
     }

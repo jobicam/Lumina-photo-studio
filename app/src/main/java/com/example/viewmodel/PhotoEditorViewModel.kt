@@ -85,6 +85,13 @@ enum class EditorTab(val label: String) {
     STAMPS("Stamps")
 }
 
+enum class PhotoSessionSource {
+    SAMPLE_PORTRAIT,
+    SAMPLE_LANDSCAPE,
+    GALLERY,
+    CAMERA
+}
+
 data class EditorHistorySnapshot(
     val originalBitmap: Bitmap,
     val workingBitmap: Bitmap,
@@ -99,7 +106,9 @@ data class EditorHistorySnapshot(
     val transform: TransformState,
     val activeFrame: FrameStyle = FrameStyle.NONE,
     val stamp: StudioStampState = StudioStampState(),
-    val hasRetouchEdits: Boolean = false
+    val hasRetouchEdits: Boolean = false,
+    val hasGeometryEdits: Boolean = false,
+    val isMagicEnhanced: Boolean = false
 )
 
 data class EditorUiState(
@@ -139,6 +148,11 @@ data class EditorUiState(
     val sculptMode: SculptMode = SculptMode.PUSH,
     val isEraser: Boolean = false,
     val hasRetouchEdits: Boolean = false,
+    val hasGeometryEdits: Boolean = false,
+    val isMagicEnhanced: Boolean = false,
+    val sessionSource: PhotoSessionSource = PhotoSessionSource.SAMPLE_PORTRAIT,
+    val hasEnteredEditor: Boolean = false,
+    val lastEditedAtMillis: Long = 0L,
     val recentRetouchPoint: StrokePoint? = null,
     // Compare state
     val isComparing: Boolean = false,
@@ -321,7 +335,18 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     fun navigateTo(screen: AppScreen) {
-        _uiState.update { it.copy(currentScreen = screen) }
+        _uiState.update { state ->
+            val enteringEditor = screen == AppScreen.EDITOR
+            state.copy(
+                currentScreen = screen,
+                hasEnteredEditor = state.hasEnteredEditor || enteringEditor,
+                lastEditedAtMillis = if (enteringEditor && state.lastEditedAtMillis == 0L) {
+                    System.currentTimeMillis()
+                } else {
+                    state.lastEditedAtMillis
+                }
+            )
+        }
         if (screen == AppScreen.SETTINGS) {
             calculateCacheSize()
         }
@@ -575,7 +600,8 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
                 setNewInitialBitmap(
                     bitmap = result,
                     autoNavigate = autoNavigate,
-                    initialTab = initialTab
+                    initialTab = initialTab,
+                    sessionSource = if (isPortrait) PhotoSessionSource.SAMPLE_PORTRAIT else PhotoSessionSource.SAMPLE_LANDSCAPE
                 )
             }
             _uiState.update { it.copy(isProcessing = false) }
@@ -614,7 +640,11 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
                     }
                 }
                 if (loaded != null) {
-                    setNewInitialBitmap(loaded, autoNavigate = true)
+                    setNewInitialBitmap(
+                        bitmap = loaded,
+                        autoNavigate = true,
+                        sessionSource = PhotoSessionSource.GALLERY
+                    )
                 } else {
                     val lang = _uiState.value.settings.appLanguage
                     _uiState.update { it.copy(statusMessage = AppStrings.statusLoadFailed(lang)) }
@@ -677,7 +707,8 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
                 autoNavigate = true,
                 initialPreset = initialPreset,
                 initialFilterIntensity = initialFilterIntensity,
-                initialStamp = initialStamp
+                initialStamp = initialStamp,
+                sessionSource = PhotoSessionSource.CAMERA
             )
             if (initialPreset != FilterPresets.NONE || initialStamp.hasVisibleEffect) {
                 triggerRender()
@@ -692,7 +723,8 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
         initialPreset: FilterPreset = FilterPresets.NONE,
         initialFilterIntensity: Float = 1.0f,
         initialTab: EditorTab = EditorTab.FILTERS,
-        initialStamp: StudioStampState = StudioStampState()
+        initialStamp: StudioStampState = StudioStampState(),
+        sessionSource: PhotoSessionSource = PhotoSessionSource.SAMPLE_PORTRAIT
     ) {
         renderJob?.cancel()
         undoStack.clear()
@@ -700,6 +732,7 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
         continuousEditSnapshotted = false
         val copyBmp = bitmap.copy(Bitmap.Config.ARGB_8888, true)
         val lang = _uiState.value.settings.appLanguage
+        val now = System.currentTimeMillis()
         _uiState.update {
             it.copy(
                 originalBitmap = bitmap,
@@ -732,6 +765,11 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
                     )
                 },
                 hasRetouchEdits = false,
+                hasGeometryEdits = false,
+                isMagicEnhanced = false,
+                sessionSource = sessionSource,
+                hasEnteredEditor = autoNavigate,
+                lastEditedAtMillis = if (autoNavigate) now else 0L,
                 isEraser = false,
                 isSplitView = false,
                 isComparing = false,
@@ -772,14 +810,22 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
             transform = state.transform,
             activeFrame = state.activeFrame,
             stamp = state.stamp,
-            hasRetouchEdits = state.hasRetouchEdits
+            hasRetouchEdits = state.hasRetouchEdits,
+            hasGeometryEdits = state.hasGeometryEdits,
+            isMagicEnhanced = state.isMagicEnhanced
         )
         undoStack.add(snapshot)
         if (undoStack.size > 10) {
             undoStack.removeAt(0)
         }
         redoStack.clear()
-        _uiState.update { it.copy(canUndo = true, canRedo = false) }
+        _uiState.update {
+            it.copy(
+                canUndo = true,
+                canRedo = false,
+                lastEditedAtMillis = System.currentTimeMillis()
+            )
+        }
     }
 
     fun undo() {
@@ -803,7 +849,9 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
             transform = currentState.transform,
             activeFrame = currentState.activeFrame,
             stamp = currentState.stamp,
-            hasRetouchEdits = currentState.hasRetouchEdits
+            hasRetouchEdits = currentState.hasRetouchEdits,
+            hasGeometryEdits = currentState.hasGeometryEdits,
+            isMagicEnhanced = currentState.isMagicEnhanced
         )
         redoStack.add(redoSnapshot)
         if (redoStack.size > 10) {
@@ -831,6 +879,9 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
                 activeFrame = previous.activeFrame,
                 stamp = previous.stamp,
                 hasRetouchEdits = previous.hasRetouchEdits,
+                hasGeometryEdits = previous.hasGeometryEdits,
+                isMagicEnhanced = previous.isMagicEnhanced,
+                lastEditedAtMillis = System.currentTimeMillis(),
                 canUndo = undoStack.isNotEmpty(),
                 canRedo = true
             )
@@ -859,7 +910,9 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
             transform = currentState.transform,
             activeFrame = currentState.activeFrame,
             stamp = currentState.stamp,
-            hasRetouchEdits = currentState.hasRetouchEdits
+            hasRetouchEdits = currentState.hasRetouchEdits,
+            hasGeometryEdits = currentState.hasGeometryEdits,
+            isMagicEnhanced = currentState.isMagicEnhanced
         )
         undoStack.add(undoSnapshot)
         if (undoStack.size > 10) {
@@ -887,6 +940,9 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
                 activeFrame = next.activeFrame,
                 stamp = next.stamp,
                 hasRetouchEdits = next.hasRetouchEdits,
+                hasGeometryEdits = next.hasGeometryEdits,
+                isMagicEnhanced = next.isMagicEnhanced,
+                lastEditedAtMillis = System.currentTimeMillis(),
                 canUndo = true,
                 canRedo = redoStack.isNotEmpty()
             )
@@ -1119,7 +1175,12 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
 
     fun updateAdjustments(update: (AdjustmentState) -> AdjustmentState) {
         beginContinuousEdit()
-        _uiState.update { it.copy(adjustments = update(it.adjustments)) }
+        _uiState.update {
+            it.copy(
+                adjustments = update(it.adjustments),
+                isMagicEnhanced = false
+            )
+        }
         triggerRender()
     }
 
@@ -1164,35 +1225,81 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
 
     fun resetAdjustments() {
         continuousEditSnapshotted = false
-        if (_uiState.value.adjustments.isDefault) return
+        if (_uiState.value.adjustments.isDefault && !_uiState.value.isMagicEnhanced) return
         pushHistory()
-        _uiState.update { it.copy(adjustments = AdjustmentState()) }
+        _uiState.update {
+            it.copy(
+                adjustments = AdjustmentState(),
+                isMagicEnhanced = false
+            )
+        }
         triggerRender()
     }
 
     /**
-     * Analyzes the working bitmap luminance histogram and applies balanced tone & color adjustments.
+     * One-tap Magic Enhance: analyzes image luminance & color saturation and automatically
+     * balances brightness (exposure), contrast, and saturation. Tapping again toggles it off.
      */
-    fun autoEnhance() {
-        val working = _uiState.value.workingBitmap ?: return
-        val lang = _uiState.value.settings.appLanguage
+    fun magicEnhance() {
+        val state = _uiState.value
+        val working = state.workingBitmap ?: return
+        val lang = state.settings.appLanguage
         continuousEditSnapshotted = false
         pushHistory()
+
+        if (state.isMagicEnhanced) {
+            _uiState.update {
+                it.copy(
+                    adjustments = AdjustmentState(
+                        backgroundBlur = it.adjustments.backgroundBlur,
+                        lensBokehBloom = it.adjustments.lensBokehBloom,
+                        blurFocusRadius = it.adjustments.blurFocusRadius,
+                        blurFocusX = it.adjustments.blurFocusX,
+                        blurFocusY = it.adjustments.blurFocusY,
+                        blurProtectSubject = it.adjustments.blurProtectSubject,
+                        motionBlurTarget = it.adjustments.motionBlurTarget,
+                        motionBlurIntensity = it.adjustments.motionBlurIntensity,
+                        motionBlurAngle = it.adjustments.motionBlurAngle,
+                        softGlow = it.adjustments.softGlow,
+                        vignette = it.adjustments.vignette,
+                        grain = it.adjustments.grain,
+                        fade = it.adjustments.fade
+                    ),
+                    isMagicEnhanced = false,
+                    statusMessage = AppStrings.statusMagicEnhanceRemoved(lang)
+                )
+            }
+            triggerRender()
+            return
+        }
+
         viewModelScope.launch {
             _uiState.update { it.copy(isProcessing = true) }
             val enhanced = withContext(Dispatchers.Default) {
-                BitmapProcessor.computeAutoEnhance(working)
+                BitmapProcessor.computeMagicEnhance(working)
             }
-            _uiState.update {
-                it.copy(
-                    adjustments = enhanced,
+            _uiState.update { current ->
+                current.copy(
+                    adjustments = current.adjustments.copy(
+                        exposure = enhanced.exposure,
+                        contrast = enhanced.contrast,
+                        highlights = enhanced.highlights,
+                        shadows = enhanced.shadows,
+                        saturation = enhanced.saturation,
+                        vibrance = enhanced.vibrance,
+                        clarity = enhanced.clarity,
+                        sharpness = enhanced.sharpness
+                    ),
+                    isMagicEnhanced = true,
                     isProcessing = false,
-                    statusMessage = AppStrings.statusAutoEnhanceApplied(lang)
+                    statusMessage = AppStrings.statusMagicEnhanceApplied(lang)
                 )
             }
             triggerRender()
         }
     }
+
+    fun autoEnhance() = magicEnhance()
 
     // --- CURVES ---
     fun selectCurveChannel(channel: CurveChannel) {
@@ -1587,6 +1694,8 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
                         isCropRatioInverted = false,
                         pendingCropRect = CropRect(),
                         pendingStraightenDegrees = 0f,
+                        hasGeometryEdits = true,
+                        lastEditedAtMillis = System.currentTimeMillis(),
                         isProcessing = false,
                         statusMessage = AppStrings.statusCropApplied(lang)
                     )
@@ -1796,6 +1905,9 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
                 activeFrame = FrameStyle.NONE,
                 stamp = StudioStampState(style = StudioStampStyle.NONE, label = savedLabel),
                 hasRetouchEdits = false,
+                hasGeometryEdits = false,
+                isMagicEnhanced = false,
+                lastEditedAtMillis = System.currentTimeMillis(),
                 statusMessage = AppStrings.statusAllEditsReset(lang)
             )
         }
@@ -1840,6 +1952,8 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
                         isCropRatioInverted = false,
                         pendingCropRect = CropRect(),
                         pendingStraightenDegrees = 0f,
+                        hasGeometryEdits = true,
+                        lastEditedAtMillis = System.currentTimeMillis(),
                         isProcessing = false,
                         statusMessage = AppStrings.statusTransformApplied(lang)
                     )

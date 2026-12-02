@@ -1321,8 +1321,97 @@ class PhotoEditorRobolectricTest {
 
         assertEquals(customStamp, vmReloaded.uiState.value.stamp)
         assertTrue(vmReloaded.uiState.value.displayBitmap != null)
+        assertEquals(com.example.viewmodel.PhotoSessionSource.CAMERA, vmReloaded.uiState.value.sessionSource)
+        assertTrue(vmReloaded.uiState.value.hasEnteredEditor)
+        assertTrue(vmReloaded.uiState.value.lastEditedAtMillis > 0L)
 
         vmReloaded.resetAllSettingsToDefaults()
         assertFalse(vmReloaded.uiState.value.settings.cameraStamp.hasVisibleEffect)
+    }
+
+    @Test
+    fun testContinueEditingSessionTracking_sourceEnteredAndReset() {
+        val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
+        val vm = com.example.viewmodel.PhotoEditorViewModel(app)
+
+        // Wait for initial preload
+        val deadline = System.currentTimeMillis() + 15_000L
+        while (vm.uiState.value.workingBitmap == null && System.currentTimeMillis() < deadline) {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            Thread.sleep(20)
+        }
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+
+        // Cold preload should stay as STUDIO WORKSPACE (not yet actively entered)
+        assertFalse(vm.uiState.value.hasEnteredEditor)
+        assertEquals(0L, vm.uiState.value.lastEditedAtMillis)
+
+        // Navigating to Editor marks session as entered and timestamps it
+        vm.navigateTo(com.example.viewmodel.AppScreen.EDITOR)
+        assertTrue(vm.uiState.value.hasEnteredEditor)
+        assertTrue(vm.uiState.value.lastEditedAtMillis > 0L)
+
+        // Applying rotate transform marks hasGeometryEdits = true, resetAllEdits clears it
+        vm.rotateClockwise()
+        val rotDeadline = System.currentTimeMillis() + 10_000L
+        while ((!vm.uiState.value.hasGeometryEdits || vm.uiState.value.isProcessing) &&
+            System.currentTimeMillis() < rotDeadline
+        ) {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            Thread.sleep(20)
+        }
+        assertTrue(vm.uiState.value.hasGeometryEdits)
+
+        vm.resetAllEdits()
+        assertFalse(vm.uiState.value.hasGeometryEdits)
+        vm.undo()
+        assertTrue(vm.uiState.value.hasGeometryEdits)
+    }
+
+    @Test
+    fun testMagicEnhance_adjustsBrightnessContrastSaturationAndTogglesCleanly() {
+        val dullDarkBmp = Bitmap.createBitmap(48, 48, Bitmap.Config.ARGB_8888)
+        dullDarkBmp.eraseColor(Color.rgb(42, 40, 38))
+
+        val computed = BitmapProcessor.computeMagicEnhance(dullDarkBmp)
+        assertTrue("Dark dull image should get brightness boost, was ${computed.exposure}", computed.exposure > 15f)
+        assertTrue("Low-spread image should get contrast boost, was ${computed.contrast}", computed.contrast > 10f)
+        assertTrue("Desaturated image should get saturation boost, was ${computed.saturation}", computed.saturation >= 20f)
+
+        val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
+        val vm = com.example.viewmodel.PhotoEditorViewModel(app)
+        val initDeadline = System.currentTimeMillis() + 15_000L
+        while (vm.uiState.value.workingBitmap == null && System.currentTimeMillis() < initDeadline) {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            Thread.sleep(20)
+        }
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+
+        assertFalse(vm.uiState.value.isMagicEnhanced)
+        vm.magicEnhance()
+
+        val enhanceDeadline = System.currentTimeMillis() + 10_000L
+        while ((!vm.uiState.value.isMagicEnhanced || vm.uiState.value.isProcessing) &&
+            System.currentTimeMillis() < enhanceDeadline
+        ) {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            Thread.sleep(20)
+        }
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+
+        assertTrue(vm.uiState.value.isMagicEnhanced)
+        assertTrue(vm.uiState.value.adjustments.contrast > 0f)
+        assertTrue(vm.uiState.value.adjustments.saturation > 0f)
+
+        // Tapping Magic Enhance again toggles it off cleanly
+        vm.magicEnhance()
+        assertFalse(vm.uiState.value.isMagicEnhanced)
+        assertEquals(0f, vm.uiState.value.adjustments.contrast, 0.01f)
+        assertEquals(0f, vm.uiState.value.adjustments.saturation, 0.01f)
+
+        // Undo restores Magic Enhance state
+        vm.undo()
+        assertTrue(vm.uiState.value.isMagicEnhanced)
+        assertTrue(vm.uiState.value.adjustments.saturation > 0f)
     }
 }

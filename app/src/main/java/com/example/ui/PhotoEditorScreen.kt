@@ -576,10 +576,11 @@ fun PhotoEditorScreen(
                             EditorTab.ADJUST -> AdjustPanel(
                                 adjustments = uiState.adjustments,
                                 activeCategory = uiState.activeAdjustCategory,
+                                isMagicEnhanced = uiState.isMagicEnhanced,
                                 onSelectCategory = { viewModel.selectAdjustCategory(it) },
                                 onAdjustmentsChanged = { viewModel.updateAdjustments(it) },
                                 onReset = { viewModel.resetAdjustments() },
-                                onAutoEnhance = { viewModel.autoEnhance() },
+                                onAutoEnhance = { viewModel.magicEnhance() },
                                 lang = lang,
                                 hapticFeedback = hapticsEnabled,
                                 onEditFinished = { viewModel.finishContinuousEdit() }
@@ -660,95 +661,155 @@ fun PhotoEditorScreen(
                             .background(StudioBorder.copy(alpha = 0.6f))
                     )
 
-                    // Main Category Tab Row (Uses customizable user tab order + active-edit indicators)
+                    // Main Category Tab Row + Pinned One-Tap Magic Enhance Action
                     val selectedTabIndex = orderedTabs.indexOf(uiState.activeTab).coerceAtLeast(0)
-                    ScrollableTabRow(
-                        selectedTabIndex = selectedTabIndex,
-                        containerColor = StudioSurfaceVariant,
-                        contentColor = AccentCyan,
-                        edgePadding = 8.dp,
-                        indicator = { tabPositions ->
-                            if (selectedTabIndex in tabPositions.indices) {
-                                TabRowDefaults.SecondaryIndicator(
-                                    Modifier.tabIndicatorOffset(tabPositions[selectedTabIndex]),
-                                    color = AccentCyan,
-                                    height = 3.dp
+                    val magicBg by animateColorAsState(
+                        targetValue = if (uiState.isMagicEnhanced) AccentCyan else AccentCyan.copy(alpha = 0.14f),
+                        animationSpec = tween(160),
+                        label = "magic_enhance_bg"
+                    )
+                    val magicBorder by animateColorAsState(
+                        targetValue = if (uiState.isMagicEnhanced) AccentCyan else AccentCyan.copy(alpha = 0.48f),
+                        animationSpec = tween(160),
+                        label = "magic_enhance_border"
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(StudioSurfaceVariant),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        // Pinned 1-tap Magic Enhance button (always accessible off the photo preview)
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                            modifier = Modifier
+                                .padding(start = 10.dp, end = 6.dp, top = 6.dp, bottom = 6.dp)
+                                .width(62.dp)
+                                .height(50.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(magicBg)
+                                .border(1.dp, magicBorder, RoundedCornerShape(14.dp))
+                                .bounceClickable(
+                                    enabled = !uiState.isProcessing && uiState.workingBitmap != null,
+                                    pressedScale = 0.92f,
+                                    onClick = { viewModel.magicEnhance() }
+                                )
+                                .testTag("magic_enhance_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.AutoFixHigh,
+                                contentDescription = AppStrings.magicEnhance(lang),
+                                tint = if (uiState.isMagicEnhanced) Color.Black else AccentCyan,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = AppStrings.magicEnhanceShort(lang),
+                                color = if (uiState.isMagicEnhanced) Color.Black else AccentCyan,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .width(1.dp)
+                                .height(34.dp)
+                                .background(StudioBorder.copy(alpha = 0.7f))
+                        )
+
+                        ScrollableTabRow(
+                            selectedTabIndex = selectedTabIndex,
+                            containerColor = StudioSurfaceVariant,
+                            contentColor = AccentCyan,
+                            edgePadding = 4.dp,
+                            modifier = Modifier.weight(1f),
+                            indicator = { tabPositions ->
+                                if (selectedTabIndex in tabPositions.indices) {
+                                    TabRowDefaults.SecondaryIndicator(
+                                        Modifier.tabIndicatorOffset(tabPositions[selectedTabIndex]),
+                                        color = AccentCyan,
+                                        height = 3.dp
+                                    )
+                                }
+                            },
+                            divider = {}
+                        ) {
+                            orderedTabs.forEach { tab ->
+                                val isSelected = uiState.activeTab == tab
+                                val hasTabEdits = when (tab) {
+                                    EditorTab.FILTERS -> uiState.activePreset != com.example.model.FilterPresets.NONE || uiState.activeLut != null
+                                    EditorTab.RETOUCH -> uiState.hasRetouchEdits
+                                    EditorTab.ADJUST -> !uiState.adjustments.isDefault
+                                    EditorTab.COLOR_GRADE -> !uiState.colorGrade.isDefault
+                                    EditorTab.CURVES -> !uiState.curves.isDefault
+                                    EditorTab.HSL -> !uiState.hsl.isDefault
+                                    EditorTab.CROP -> !uiState.pendingCropRect.isFull ||
+                                        kotlin.math.abs(uiState.pendingStraightenDegrees) >= 0.1f
+                                    EditorTab.STAMPS -> uiState.stamp.hasVisibleEffect ||
+                                        uiState.activeFrame != com.example.model.FrameStyle.NONE
+                                }
+                                val tabInteraction = remember { MutableInteractionSource() }
+                                val iconScale by animateFloatAsState(
+                                    targetValue = if (isSelected) 1.14f else 1f,
+                                    animationSpec = StudioMotion.PressSpring,
+                                    label = "tab_icon_scale_${tab.name}"
+                                )
+                                val tabTint by animateColorAsState(
+                                    targetValue = if (isSelected) AccentCyan else if (hasTabEdits) TextPrimary else TextSecondary,
+                                    animationSpec = tween(180),
+                                    label = "tab_tint_${tab.name}"
+                                )
+                                val icon = editorTabIcon(tab)
+                                val tabLabel = editorTabLabel(tab, lang)
+
+                                Tab(
+                                    selected = isSelected,
+                                    onClick = { viewModel.selectTab(tab) },
+                                    interactionSource = tabInteraction,
+                                    text = {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Text(
+                                                text = tabLabel,
+                                                fontSize = 11.sp,
+                                                fontWeight = if (isSelected || hasTabEdits) FontWeight.Bold else FontWeight.Normal,
+                                                color = tabTint,
+                                                maxLines = 1,
+                                                softWrap = false
+                                            )
+                                            if (hasTabEdits) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(5.dp)
+                                                        .background(AccentCyan, CircleShape)
+                                                )
+                                            }
+                                        }
+                                    },
+                                    icon = {
+                                        Icon(
+                                            imageVector = icon,
+                                            contentDescription = tabLabel,
+                                            tint = tabTint,
+                                            modifier = Modifier
+                                                .size(18.dp)
+                                                .graphicsLayer {
+                                                    scaleX = iconScale
+                                                    scaleY = iconScale
+                                                }
+                                        )
+                                    },
+                                    modifier = Modifier
+                                        .pressBounce(tabInteraction, pressedScale = 0.92f)
+                                        .testTag("tab_${tab.name.lowercase()}")
                                 )
                             }
-                        },
-                        divider = {}
-                    ) {
-                        orderedTabs.forEach { tab ->
-                            val isSelected = uiState.activeTab == tab
-                            val hasTabEdits = when (tab) {
-                                EditorTab.FILTERS -> uiState.activePreset != com.example.model.FilterPresets.NONE || uiState.activeLut != null
-                                EditorTab.RETOUCH -> uiState.hasRetouchEdits
-                                EditorTab.ADJUST -> !uiState.adjustments.isDefault
-                                EditorTab.COLOR_GRADE -> !uiState.colorGrade.isDefault
-                                EditorTab.CURVES -> !uiState.curves.isDefault
-                                EditorTab.HSL -> !uiState.hsl.isDefault
-                                EditorTab.CROP -> !uiState.pendingCropRect.isFull ||
-                                    kotlin.math.abs(uiState.pendingStraightenDegrees) >= 0.1f
-                                EditorTab.STAMPS -> uiState.stamp.hasVisibleEffect ||
-                                    uiState.activeFrame != com.example.model.FrameStyle.NONE
-                            }
-                            val tabInteraction = remember { MutableInteractionSource() }
-                            val iconScale by animateFloatAsState(
-                                targetValue = if (isSelected) 1.14f else 1f,
-                                animationSpec = StudioMotion.PressSpring,
-                                label = "tab_icon_scale_${tab.name}"
-                            )
-                            val tabTint by animateColorAsState(
-                                targetValue = if (isSelected) AccentCyan else if (hasTabEdits) TextPrimary else TextSecondary,
-                                animationSpec = tween(180),
-                                label = "tab_tint_${tab.name}"
-                            )
-                            val icon = editorTabIcon(tab)
-                            val tabLabel = editorTabLabel(tab, lang)
-
-                            Tab(
-                                selected = isSelected,
-                                onClick = { viewModel.selectTab(tab) },
-                                interactionSource = tabInteraction,
-                                text = {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        Text(
-                                            text = tabLabel,
-                                            fontSize = 11.sp,
-                                            fontWeight = if (isSelected || hasTabEdits) FontWeight.Bold else FontWeight.Normal,
-                                            color = tabTint,
-                                            maxLines = 1,
-                                            softWrap = false
-                                        )
-                                        if (hasTabEdits) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(5.dp)
-                                                    .background(AccentCyan, CircleShape)
-                                            )
-                                        }
-                                    }
-                                },
-                                icon = {
-                                    Icon(
-                                        imageVector = icon,
-                                        contentDescription = tabLabel,
-                                        tint = tabTint,
-                                        modifier = Modifier
-                                            .size(18.dp)
-                                            .graphicsLayer {
-                                                scaleX = iconScale
-                                                scaleY = iconScale
-                                            }
-                                    )
-                                },
-                                modifier = Modifier
-                                    .pressBounce(tabInteraction, pressedScale = 0.92f)
-                                    .testTag("tab_${tab.name.lowercase()}")
-                            )
                         }
                     }
                 }

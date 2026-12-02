@@ -286,8 +286,14 @@ object BitmapProcessor {
     }
 
     /**
-     * Analyzes the image luminance histogram percentiles (2nd, 50th, 98th) to compute
-     * balanced exposure, contrast, highlight/shadow recovery, clarity, and vibrance.
+     * One-tap Magic Enhance: analyzes luminance percentiles (brightness & dynamic range)
+     * plus average pixel saturation to automatically balance brightness, contrast, and saturation.
+     */
+    fun computeMagicEnhance(bitmap: Bitmap): AdjustmentState = computeAutoEnhance(bitmap)
+
+    /**
+     * Analyzes the image luminance histogram percentiles (2nd, 50th, 98th) and average chroma
+     * saturation to compute balanced brightness (exposure), contrast, saturation, and tone recovery.
      */
     fun computeAutoEnhance(bitmap: Bitmap): AdjustmentState {
         val hist = calculateHistogram(bitmap)
@@ -318,12 +324,43 @@ object BitmapProcessor {
             }
         }
 
-        val exposureDelta = ((122f - median) * 0.45f).coerceIn(-38f, 42f).roundToInt().toFloat()
+        // Measure average HSV saturation across sampled pixels to tune color richness
+        val w = bitmap.width
+        val h = bitmap.height
+        val totalPixels = (w * h).coerceAtLeast(1)
+        val step = (totalPixels / 16384).coerceAtLeast(1)
+        val pixels = IntArray(totalPixels)
+        bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
+        var satSum = 0.0
+        var satCount = 0
+        var idx = 0
+        while (idx < totalPixels) {
+            val c = pixels[idx]
+            val r = (c ushr 16) and 0xFF
+            val g = (c ushr 8) and 0xFF
+            val b = c and 0xFF
+            val maxC = maxOf(r, g, b)
+            if (maxC > 12) {
+                val minC = minOf(r, g, b)
+                satSum += (maxC - minC).toDouble() / maxC.toDouble()
+                satCount++
+            }
+            idx += step
+        }
+        val avgSat = if (satCount > 0) (satSum / satCount).toFloat() else 0.35f
+
+        val exposureDelta = ((124f - median) * 0.45f).coerceIn(-38f, 42f).roundToInt().toFloat()
         val spread = (p98 - p2).coerceAtLeast(1)
         val contrastBoost = if (spread < 210) {
-            (((210f - spread) / 210f) * 34f).coerceIn(4f, 32f).roundToInt().toFloat()
+            (((210f - spread) / 210f) * 34f).coerceIn(6f, 34f).roundToInt().toFloat()
         } else {
             6f
+        }
+        val saturationBoost = when {
+            avgSat < 0.25f -> 26f
+            avgSat < 0.45f -> (((0.45f - avgSat) / 0.20f) * 12f + 12f).roundToInt().toFloat()
+            avgSat < 0.65f -> 10f
+            else -> 4f
         }
         val shadowRecovery = if (p2 < 24) {
             (((24f - p2) / 24f) * 26f + 8f).coerceIn(8f, 34f).roundToInt().toFloat()
@@ -341,9 +378,10 @@ object BitmapProcessor {
             contrast = contrastBoost,
             highlights = highlightProtection,
             shadows = shadowRecovery,
-            vibrance = 18f,
-            clarity = 12f,
-            sharpness = 12f
+            saturation = saturationBoost,
+            vibrance = 14f,
+            clarity = 10f,
+            sharpness = 10f
         )
     }
 
