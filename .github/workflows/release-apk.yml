@@ -4,12 +4,15 @@ on:
   push:
     tags:
       - 'v*'
+    branches:
+      - main
+      - master
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag (e.g. v2.9.0)'
+        description: 'Release tag (e.g. v2.12.0)'
         required: true
-        default: 'v2.9.0'
+        default: 'v2.12.0'
       apk_name:
         description: 'APK file name (e.g. LuminaPhoto.apk)'
         required: false
@@ -23,7 +26,40 @@ permissions:
   contents: write
 
 jobs:
+  check-trigger:
+    runs-on: ubuntu-latest
+    outputs:
+      should_release: ${{ steps.check.outputs.should_release }}
+    steps:
+      - name: Checkout commit history
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Determine whether to publish release
+        id: check
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ "${{ github.ref_type }}" = "tag" ]; then
+            echo "should_release=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          BEFORE="${{ github.event.before }}"
+          if [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            CHANGED=$(git diff --name-only "$BEFORE" "${{ github.sha }}")
+          else
+            CHANGED=$(git diff-tree --no-commit-id --name-only -r "${{ github.sha }}")
+          fi
+
+          if echo "$CHANGED" | grep -qx 'version.json'; then
+            echo "should_release=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "should_release=false" >> "$GITHUB_OUTPUT"
+          fi
+
   build-and-release:
+    needs: check-trigger
+    if: needs.check-trigger.outputs.should_release == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -136,9 +172,17 @@ jobs:
 
       - name: Stage release artifacts
         run: |
-          RAW_TAG="${{ github.event.inputs.tag }}"
-          if [ -z "$RAW_TAG" ]; then
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            RAW_TAG="${{ github.event.inputs.tag }}"
+          elif [ "${{ github.ref_type }}" = "tag" ]; then
             RAW_TAG="${GITHUB_REF_NAME}"
+          else
+            VER_NAME=$(jq -r '.versionName // empty' version.json)
+            if [ -n "$VER_NAME" ]; then
+              RAW_TAG="v${VER_NAME#v}"
+            else
+              RAW_TAG=""
+            fi
           fi
           TAG_NAME=$(echo "$RAW_TAG" | tr -d '[:space:]')
           if [ -z "$TAG_NAME" ]; then
@@ -189,7 +233,7 @@ jobs:
             gh release upload "$TAG_NAME" "$APK_NAME" version.json --clobber
             gh release edit "$TAG_NAME" --title "$RELEASE_TITLE" --notes "$NOTES"
           else
-            if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            if [ "${{ github.ref_type }}" != "tag" ]; then
               gh release create "$TAG_NAME" "$APK_NAME" version.json \
                 --target "${{ github.sha }}" \
                 --title "$RELEASE_TITLE" \
