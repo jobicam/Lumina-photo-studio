@@ -224,7 +224,7 @@ fun WhatsNewModal(
                 }
             }
 
-            // Section 1: CURRENT VERSION HIGHLIGHT (v2.12.0)
+            // Section 1: CURRENT VERSION HIGHLIGHT (v2.12.1)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -235,14 +235,14 @@ fun WhatsNewModal(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
-                    imageVector = Icons.Default.PhotoCamera,
+                    imageVector = Icons.Default.Speed,
                     contentDescription = null,
                     tint = AccentCyan,
                     modifier = Modifier.size(14.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = if (isKhmer) "កំណែថ្មី v$versionName (Build $versionCode) — ស្ទូឌីយោកាមេរ៉ា Pro & Live Filters" else "What's New in v$versionName — Pro Camera Studio",
+                    text = if (isKhmer) "កំណែថ្មី v$versionName (Build $versionCode) — កែបញ្ហា & បង្កើនភាពរលូន" else "What's New in v$versionName — Fixes & Smooth Experience",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     color = AccentCyan
@@ -253,43 +253,33 @@ fun WhatsNewModal(
 
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 WhatsNewItem(
-                    icon = Icons.Default.TouchApp,
+                    icon = Icons.Default.Speed,
                     iconTint = AccentCyan,
-                    title = if (isKhmer) "ចុចផ្ដោត AF/AE, ពង្រីករូប & ពន្លឺ EV" else "Tap-to-Focus Reticle, Zoom & Exposure EV",
+                    title = if (isKhmer) "ការអូសកែពន្លឺ ខ្សែកោង & ផ្ទាំងរូប 60fps រលូនជាងមុន" else "60fps Frame-Paced Sliders & Canvas Fast-Path",
                     description = if (isKhmer)
-                        "ចុចលើអេក្រង់ដើម្បីផ្ដោត AF/AE អូសម្រាមពីរដើម្បីពង្រីក ឬជ្រើសកម្រិតពង្រីក (0.6x–3x) និងកែពន្លឺ EV ផ្ទាល់។"
+                        "កាត់បន្ថយការគណនាស្ទួនពេលអូស Slider ខ្សែកោង និងពណ៌ រួមទាំងរក្សាទុក ImageBitmap ដើម្បីឱ្យផ្ទាំងរូបភាព និងកាមេរ៉ារលូនឥតទាក់។"
                     else
-                        "Animated focus & metering reticle on tap, smooth pinch-to-zoom with hardware preset pills, and live EV exposure slider."
+                        "Frame-paced render coalescing during slider drags, zero-overhead neutral render fast-path, and memoized ImageBitmaps across Canvas, Home compare, and Camera filters."
                 )
 
                 WhatsNewItem(
-                    icon = Icons.Default.Timer,
+                    icon = Icons.Default.AutoFixHigh,
                     iconTint = AccentAmber,
-                    title = if (isKhmer) "សមាមាត្ររូប កំណត់ម៉ោង ក្រឡា & ភ្លើង Torch" else "Aspect Framing, Timer, Grids & Torch / Screen Flash",
+                    title = if (isKhmer) "កែបញ្ហា Magic Enhance & ការរាប់ចំនួនកែសម្រួល" else "Magic Enhance Stability & Edit State Sync Fixes",
                     description = if (isKhmer)
-                        "ស៊ុមកាត់រូបផ្ទាល់ (Full, 4:3, 16:9, 1:1) កម្មវិធីកំណត់ម៉ោង 3s/10s ក្រឡា 3×3 / Golden / Level ភ្លើង Torch និងពន្លឺអេក្រង់សម្រាប់សែលហ្វី។"
+                        "ការពារការចុច Magic Enhance ផ្ទួនៗ កាត់បន្ថយការប្រើ RAM ពាក់កណ្តាល និងធ្វើឱ្យ Reset All Edits ស្គាល់ការកាត់ និងបង្វិលរូបភាពត្រឹមត្រូវ។"
                     else
-                        "Live Full / 4:3 / 16:9 / 1:1 framing masks with matching capture crop, 3s/10s countdown, composition grids, Torch, and selfie fill-flash."
+                        "Guards rapid Magic Enhance double-taps, clears state properly when applying custom presets, cuts enhance memory in half, and syncs Crop/Rotate with Reset All Edits."
                 )
 
                 WhatsNewItem(
-                    icon = Icons.Default.AutoAwesome,
+                    icon = Icons.Default.PhotoCamera,
                     iconTint = AccentPurple,
-                    title = if (isKhmer) "ប្រភេទតម្រងផ្ទាល់ & កម្រិតកម្លាំងតម្រង" else "Filter Categories, Live Strength & Quick Review",
+                    title = if (isKhmer) "កាមេរ៉ាផ្ដោត AF/AE & គូស Retouch កាន់តែរលូន" else "Camera Focus Lock Fix & Smoother Retouch Strokes",
                     description = if (isKhmer)
-                        "រុករកតម្រងតាមប្រភេទ កែសម្រួលកម្លាំងតម្រងផ្ទាល់មុនពេលថត បើកពិនិត្យរូបមុនកែ និងបើកវិចិត្រសាលផ្ទាល់ពីកាមេរ៉ា។"
+                        "ដោះស្រាយបញ្ហារង្វង់ចុចផ្ដោតពេលចុចលឿន ការពារប៊ូតុងថតពីការជាប់គាំង និងបន្សុទ្ធចំណុចអូសម្រាមដៃក្នុង Retouch។"
                     else
-                        "Browse live viewfinder filters by category, dial in exact filter strength before shooting, preview in Quick Review, or jump straight to Gallery."
-                )
-
-                WhatsNewItem(
-                    icon = Icons.Default.Verified,
-                    iconTint = AccentPink,
-                    title = if (isKhmer) "ត្រា Shot On ឈ្មោះឧបករណ៍ + កាលបរិច្ឆេទ" else "Shot-On Device + Date Camera Stamp",
-                    description = if (isKhmer)
-                        "បង្ហាញត្រា Shot On ឈ្មោះឧបករណ៍ និងកាលបរិច្ឆេទផ្ទាល់លើអេក្រង់ថត ហើយផ្ទេរចូលកម្មវិធីកែរូបភាពដោយអាចប្ដូរឬលុបវិញបាន។"
-                    else
-                        "Preview a clean Shot On device name + date stamp live on the camera viewfinder with non-destructive handoff into the editor."
+                        "Prevents stale focus callbacks on rapid taps, hardens shutter recovery, and filters redundant sub-pixel retouch drag samples for cleaner strokes."
                 )
             }
 
@@ -345,6 +335,13 @@ fun WhatsNewModal(
                 Column {
                     Spacer(modifier = Modifier.height(10.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        WhatsNewItem(
+                            icon = Icons.Default.PhotoCamera,
+                            iconTint = AccentCyan,
+                            title = "v2.12.0: Pro Camera Studio & Live Filters",
+                            description = "Tap-to-focus AF/AE reticle, pinch & preset zoom pills, live EV exposure slider, aspect framing (Full/4:3/16:9/1:1), 3s/10s timer, 3x3/Golden/Level grids, rear Torch & selfie screen flash, live filter categories & Shot-On stamp."
+                        )
+
                         WhatsNewItem(
                             icon = Icons.Default.Verified,
                             iconTint = AccentPurple,

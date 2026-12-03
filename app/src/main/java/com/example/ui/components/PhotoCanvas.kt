@@ -189,7 +189,7 @@ fun PhotoCanvas(
         val containerWidth = constraints.maxWidth.toFloat()
         val containerHeight = constraints.maxHeight.toFloat()
 
-        if (displayBitmap != null && containerWidth > 0f && containerHeight > 0f) {
+        if (displayBitmap != null && !displayBitmap.isRecycled && containerWidth > 0f && containerHeight > 0f) {
             val bmpWidth = displayBitmap.width.toFloat()
             val bmpHeight = displayBitmap.height.toFloat()
 
@@ -199,6 +199,11 @@ fun PhotoCanvas(
             val renderH = bmpHeight * fitScale
             val imgLeft = (containerWidth - renderW) / 2f
             val imgTop = (containerHeight - renderH) / 2f
+
+            val displayImageBitmap = remember(displayBitmap) { displayBitmap.asImageBitmap() }
+            val originalImageBitmap = remember(originalBitmap) {
+                originalBitmap?.takeIf { !it.isRecycled }?.asImageBitmap()
+            }
 
             val latestBlurFocusMode by rememberUpdatedState(isBlurFocusMode)
             val latestOnBlurFocusChanged by rememberUpdatedState(onBlurFocusChanged)
@@ -332,12 +337,12 @@ fun PhotoCanvas(
                                         change.consume()
                                         val contentPos = mapScreenToImagePoint(change.position)
                                         activeTouchPos = contentPos
-                                        currentPoints.add(
-                                            StrokePoint(
-                                                normX = ((contentPos.x - imgLeft) / renderW.coerceAtLeast(1f)).coerceIn(0f, 1f),
-                                                normY = ((contentPos.y - imgTop) / renderH.coerceAtLeast(1f)).coerceIn(0f, 1f)
-                                            )
-                                        )
+                                        val normX = ((contentPos.x - imgLeft) / renderW.coerceAtLeast(1f)).coerceIn(0f, 1f)
+                                        val normY = ((contentPos.y - imgTop) / renderH.coerceAtLeast(1f)).coerceIn(0f, 1f)
+                                        val lastPt = currentPoints.lastOrNull()
+                                        if (lastPt == null || abs(normX - lastPt.normX) + abs(normY - lastPt.normY) >= 0.002f) {
+                                            currentPoints.add(StrokePoint(normX = normX, normY = normY))
+                                        }
                                     } else {
                                         activeChanges.forEach { it.consume() }
                                     }
@@ -358,9 +363,10 @@ fun PhotoCanvas(
                         translationY = displayOffset.y
                     }
             ) {
-                val showBmp = if (isComparing && originalBitmap != null) originalBitmap else displayBitmap
+                val showBmp = if (isComparing && originalBitmap != null && !originalBitmap.isRecycled) originalBitmap else displayBitmap
+                val showImageBitmap = if (isComparing && originalImageBitmap != null) originalImageBitmap else displayImageBitmap
 
-                if (!isSplitView || originalBitmap == null) {
+                if (!isSplitView || originalBitmap == null || originalImageBitmap == null) {
                     // Standard Single View (with corner-safe straighten preview when Crop Mode is active)
                     val applyStraightenPreview = isCropMode && !isComparing && abs(straightenDegrees) >= 0.05f
                     if (applyStraightenPreview) {
@@ -379,7 +385,7 @@ fun PhotoCanvas(
                                 .clipToBounds()
                         ) {
                             Image(
-                                bitmap = showBmp.asImageBitmap(),
+                                bitmap = showImageBitmap,
                                 contentDescription = "Edited photo",
                                 modifier = Modifier
                                     .fillMaxSize()
@@ -394,7 +400,7 @@ fun PhotoCanvas(
                         }
                     } else {
                         Image(
-                            bitmap = showBmp.asImageBitmap(),
+                            bitmap = showImageBitmap,
                             contentDescription = "Edited photo",
                             modifier = Modifier
                                 .fillMaxSize()
@@ -416,7 +422,7 @@ fun PhotoCanvas(
                         }
                         clipPath(leftPath) {
                             drawImage(
-                                image = originalBitmap.asImageBitmap(),
+                                image = originalImageBitmap,
                                 srcOffset = IntOffset.Zero,
                                 srcSize = IntSize(originalBitmap.width, originalBitmap.height),
                                 dstOffset = IntOffset(imgLeft.roundToInt(), imgTop.roundToInt()),
@@ -430,7 +436,7 @@ fun PhotoCanvas(
                         }
                         clipPath(rightPath) {
                             drawImage(
-                                image = displayBitmap.asImageBitmap(),
+                                image = displayImageBitmap,
                                 srcOffset = IntOffset.Zero,
                                 srcSize = IntSize(displayBitmap.width, displayBitmap.height),
                                 dstOffset = IntOffset(imgLeft.roundToInt(), imgTop.roundToInt()),

@@ -71,16 +71,33 @@ object BitmapProcessor {
         lutIntensity: Float = 1.0f,
         stamp: StudioStampState = StudioStampState()
     ): Bitmap {
+        if (source.isRecycled) return source
+        val isFilterNoOp = preset == FilterPresets.NONE || filterIntensity <= 0.005f
+        val isLutNoOp = lut == null || lutIntensity <= 0.005f
+        if (adjustments.isDefault &&
+            isFilterNoOp &&
+            curves.isDefault &&
+            hsl.isDefault &&
+            !colorGrade.hasVisibleEffect &&
+            isLutNoOp &&
+            frameStyle == FrameStyle.NONE &&
+            !stamp.hasVisibleEffect
+        ) {
+            return source.copy(Bitmap.Config.ARGB_8888, false)
+        }
+
         val width = source.width
         val height = source.height
         val output = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(output)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
 
-        // 1. Compose Color Matrix combining Preset and Sliders
-        val combinedMatrix = buildCombinedColorMatrix(adjustments, preset, filterIntensity)
-
-        paint.colorFilter = ColorMatrixColorFilter(combinedMatrix)
+        // 1. Compose Color Matrix combining Preset and Sliders (skip ColorMatrix overhead if identity)
+        val isMatrixIdentity = isColorMatrixIdentity(adjustments, preset, filterIntensity)
+        if (!isMatrixIdentity) {
+            val combinedMatrix = buildCombinedColorMatrix(adjustments, preset, filterIntensity)
+            paint.colorFilter = ColorMatrixColorFilter(combinedMatrix)
+        }
         canvas.drawBitmap(source, 0f, 0f, paint)
 
         // 2. Tonal Adjustments (Highlights, Shadows, Whites, Blacks, Clarity), Curves & HSL
@@ -185,6 +202,32 @@ object BitmapProcessor {
      */
     fun buildPresetColorMatrix(preset: FilterPreset, intensity: Float = 1.0f): ColorMatrix {
         return buildCombinedColorMatrix(AdjustmentState(), preset, intensity)
+    }
+
+    private fun isColorMatrixIdentity(
+        adjustments: AdjustmentState,
+        preset: FilterPreset,
+        filterIntensity: Float
+    ): Boolean {
+        val effExp = adjustments.exposure + (preset.exposure * filterIntensity)
+        val effContrast = adjustments.contrast + (preset.contrast * filterIntensity)
+        val effTemp = adjustments.temperature + (preset.temperature * filterIntensity)
+        val effTint = adjustments.tint + (preset.tint * filterIntensity)
+        val effSat = adjustments.saturation + (preset.saturation * filterIntensity)
+        val effFade = adjustments.fade + (preset.fade * filterIntensity)
+        val hasGray = preset.isGrayscale && filterIntensity > 0.05f
+        val hasSepia = preset.isSepia && filterIntensity > 0.05f
+        val hasTintBoost = (preset.redTint != 1.0f || preset.greenTint != 1.0f || preset.blueTint != 1.0f) && filterIntensity > 0f
+        return effExp == 0f &&
+            effContrast == 0f &&
+            effTemp == 0f &&
+            effTint == 0f &&
+            effSat == 0f &&
+            adjustments.vibrance == 0f &&
+            effFade <= 0f &&
+            !hasGray &&
+            !hasSepia &&
+            !hasTintBoost
     }
 
     private fun buildCombinedColorMatrix(
@@ -296,9 +339,30 @@ object BitmapProcessor {
      * saturation to compute balanced brightness (exposure), contrast, saturation, and tone recovery.
      */
     fun computeAutoEnhance(bitmap: Bitmap): AdjustmentState {
-        val hist = calculateHistogram(bitmap)
-        val lum = hist.luminance
-        val total = lum.sum().coerceAtLeast(1)
+        if (bitmap.isRecycled || bitmap.width <= 0 || bitmap.height <= 0) return AdjustmentState()
+
+        val w = bitmap.width
+        val h = bitmap.height
+        val totalPixels = (w * h).coerceAtLeast(1)
+        val pixels = IntArray(totalPixels)
+        bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
+
+        // Pass 1: Luminance histogram from the single pixel buffer
+        val lumStride = (totalPixels / 60000).coerceAtLeast(1)
+        val lum = IntArray(256)
+        var lumCount = 0
+        var lumIdx = 0
+        while (lumIdx < totalPixels) {
+            val c = pixels[lumIdx]
+            val r = (c ushr 16) and 0xFF
+            val g = (c ushr 8) and 0xFF
+            val b = c and 0xFF
+            val luma = ((r * 299) + (g * 587) + (b * 114)) / 1000
+            lum[luma]++
+            lumCount++
+            lumIdx += lumStride
+        }
+        val total = lumCount.coerceAtLeast(1)
 
         var cumulative = 0
         var p2 = 0
@@ -324,13 +388,8 @@ object BitmapProcessor {
             }
         }
 
-        // Measure average HSV saturation across sampled pixels to tune color richness
-        val w = bitmap.width
-        val h = bitmap.height
-        val totalPixels = (w * h).coerceAtLeast(1)
+        // Pass 2: Average HSV saturation across sampled pixels in the same pixel buffer
         val step = (totalPixels / 16384).coerceAtLeast(1)
-        val pixels = IntArray(totalPixels)
-        bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
         var satSum = 0.0
         var satCount = 0
         var idx = 0

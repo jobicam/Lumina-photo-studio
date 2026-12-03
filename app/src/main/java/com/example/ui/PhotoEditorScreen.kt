@@ -192,6 +192,9 @@ fun PhotoEditorScreen(
         uiState.activePreset,
         uiState.activeLut,
         uiState.hasRetouchEdits,
+        uiState.hasGeometryEdits,
+        uiState.pendingCropRect,
+        uiState.pendingStraightenDegrees,
         uiState.adjustments,
         uiState.colorGrade,
         uiState.curves,
@@ -202,6 +205,7 @@ fun PhotoEditorScreen(
         var c = 0
         if (uiState.activePreset != com.example.model.FilterPresets.NONE || uiState.activeLut != null) c++
         if (uiState.hasRetouchEdits) c++
+        if (uiState.hasGeometryEdits || !uiState.pendingCropRect.isFull || kotlin.math.abs(uiState.pendingStraightenDegrees) >= 0.1f) c++
         if (!uiState.adjustments.isDefault) c++
         if (!uiState.colorGrade.isDefault) c++
         if (!uiState.curves.isDefault) c++

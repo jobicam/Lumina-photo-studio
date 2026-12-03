@@ -323,8 +323,8 @@ class PhotoEditorRobolectricTest {
         assertEquals("https://example.com/version.json", state.settings.updateFeedUrl)
         assertEquals("2.4.0", state.upgradedFromVersion)
         assertEquals(BuildConfig.VERSION_CODE, settingsPrefs.getInt("last_migrated_version_code", 0))
-        assertEquals("2.12.0", BuildConfig.VERSION_NAME)
-        assertEquals(19, BuildConfig.VERSION_CODE)
+        assertEquals("2.12.1", BuildConfig.VERSION_NAME)
+        assertEquals(20, BuildConfig.VERSION_CODE)
     }
 
     @Test
@@ -1413,5 +1413,74 @@ class PhotoEditorRobolectricTest {
         vm.undo()
         assertTrue(vm.uiState.value.isMagicEnhanced)
         assertTrue(vm.uiState.value.adjustments.saturation > 0f)
+    }
+
+    @Test
+    fun testV2121_customPresetClearsMagicEnhanceAndContinuousFinishRendersFinal() {
+        val src = Bitmap.createBitmap(32, 32, Bitmap.Config.ARGB_8888)
+        src.eraseColor(Color.rgb(90, 120, 150))
+
+        // 1. Neutral renderAdjustments fast-path preserves exact pixel output & avoids mutating source
+        val neutralCopy = BitmapProcessor.renderAdjustments(
+            source = src,
+            adjustments = AdjustmentState()
+        )
+        assertEquals(Color.rgb(90, 120, 150), neutralCopy.getPixel(16, 16))
+        assertTrue(neutralCopy !== src)
+
+        val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
+        val vm = com.example.viewmodel.PhotoEditorViewModel(app)
+        val initDeadline = System.currentTimeMillis() + 15_000L
+        while (vm.uiState.value.workingBitmap == null && System.currentTimeMillis() < initDeadline) {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            Thread.sleep(20)
+        }
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+
+        // 2. Activate Magic Enhance, then apply CustomPreset -> isMagicEnhanced should clear
+        vm.magicEnhance()
+        val enhanceDeadline = System.currentTimeMillis() + 10_000L
+        while ((!vm.uiState.value.isMagicEnhanced || vm.uiState.value.isProcessing) &&
+            System.currentTimeMillis() < enhanceDeadline
+        ) {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            Thread.sleep(20)
+        }
+        assertTrue(vm.uiState.value.isMagicEnhanced)
+
+        val customPreset = com.example.model.CustomPreset(
+            id = "test_preset_v2121",
+            name = "Clean Crisp",
+            createdAtMillis = System.currentTimeMillis(),
+            adjustments = AdjustmentState(contrast = 18f, vibrance = 12f),
+            filterId = com.example.model.FilterPresets.NONE.id,
+            filterIntensity = 1.0f
+        )
+        vm.applyCustomPreset(customPreset)
+        assertFalse(vm.uiState.value.isMagicEnhanced)
+        assertEquals(18f, vm.uiState.value.adjustments.contrast, 0.01f)
+
+        // Undo brings back Magic Enhance flag
+        vm.undo()
+        assertTrue(vm.uiState.value.isMagicEnhanced)
+
+        // 3. Rapid continuous slider scrubbing coalesces cleanly & finishContinuousEdit triggers immediate final render
+        val beforeDisplay = vm.uiState.value.displayBitmap
+        vm.updateAdjustments { it.copy(exposure = 10f) }
+        vm.updateAdjustments { it.copy(exposure = 22f) }
+        vm.updateAdjustments { it.copy(exposure = 35f) }
+        vm.finishContinuousEdit()
+
+        val renderDeadline = System.currentTimeMillis() + 10_000L
+        while (vm.uiState.value.displayBitmap === beforeDisplay &&
+            System.currentTimeMillis() < renderDeadline
+        ) {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            Thread.sleep(20)
+        }
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+
+        assertEquals(35f, vm.uiState.value.adjustments.exposure, 0.01f)
+        assertTrue(vm.uiState.value.displayBitmap !== beforeDisplay)
     }
 }

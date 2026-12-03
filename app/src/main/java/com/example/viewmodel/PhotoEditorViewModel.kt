@@ -55,8 +55,10 @@ import com.example.processing.ImageExporter
 import com.example.processing.PresetLutImportResult
 import com.example.processing.PresetLutRepository
 import com.example.util.AppStrings
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -197,6 +199,7 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
     private val redoStack = mutableListOf<EditorHistorySnapshot>()
 
     private var renderJob: Job? = null
+    private var enhanceJob: Job? = null
     private var updateCheckJob: Job? = null
     private var apkDownloadJob: Job? = null
     private val bitmapMutex = Mutex()
@@ -727,6 +730,7 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
         sessionSource: PhotoSessionSource = PhotoSessionSource.SAMPLE_PORTRAIT
     ) {
         renderJob?.cancel()
+        enhanceJob?.cancel()
         undoStack.clear()
         redoStack.clear()
         continuousEditSnapshotted = false
@@ -790,6 +794,7 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
 
     fun finishContinuousEdit() {
         continuousEditSnapshotted = false
+        triggerRender(coalesce = false)
     }
 
     private fun pushHistory(isBitmapMutated: Boolean = false) {
@@ -976,7 +981,7 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
     fun setFilterIntensity(intensity: Float) {
         beginContinuousEdit()
         _uiState.update { it.copy(filterIntensity = intensity) }
-        triggerRender()
+        triggerRender(coalesce = true)
     }
 
     fun selectLut(lut: Lut3D?) {
@@ -995,7 +1000,7 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
     fun setLutIntensity(intensity: Float) {
         beginContinuousEdit()
         _uiState.update { it.copy(lutIntensity = intensity.coerceIn(0f, 1f)) }
-        triggerRender()
+        triggerRender(coalesce = true)
     }
 
     fun saveCurrentAsCustomPreset(name: String) {
@@ -1028,6 +1033,7 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
 
     fun applyCustomPreset(preset: CustomPreset) {
         continuousEditSnapshotted = false
+        enhanceJob?.cancel()
         pushHistory()
         val lang = _uiState.value.settings.appLanguage
         val matchedFilter = FilterPresets.ALL_PRESETS.firstOrNull { it.id == preset.filterId } ?: FilterPresets.NONE
@@ -1044,6 +1050,7 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
                 hsl = preset.hsl,
                 activeLut = matchedLut,
                 lutIntensity = preset.lutIntensity,
+                isMagicEnhanced = false,
                 statusMessage = AppStrings.statusPresetApplied(preset.name, lang)
             )
         }
@@ -1181,7 +1188,7 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
                 isMagicEnhanced = false
             )
         }
-        triggerRender()
+        triggerRender(coalesce = true)
     }
 
     fun setBlurFocusPoint(normX: Float, normY: Float) {
@@ -1245,9 +1252,10 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
         val working = state.workingBitmap ?: return
         val lang = state.settings.appLanguage
         continuousEditSnapshotted = false
-        pushHistory()
+        enhanceJob?.cancel()
 
         if (state.isMagicEnhanced) {
+            pushHistory()
             _uiState.update {
                 it.copy(
                     adjustments = AdjustmentState(
@@ -1266,6 +1274,7 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
                         fade = it.adjustments.fade
                     ),
                     isMagicEnhanced = false,
+                    isProcessing = false,
                     statusMessage = AppStrings.statusMagicEnhanceRemoved(lang)
                 )
             }
@@ -1273,29 +1282,36 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
             return
         }
 
-        viewModelScope.launch {
+        enhanceJob = viewModelScope.launch {
             _uiState.update { it.copy(isProcessing = true) }
-            val enhanced = withContext(Dispatchers.Default) {
-                BitmapProcessor.computeMagicEnhance(working)
+            try {
+                val enhanced = withContext(Dispatchers.Default) {
+                    BitmapProcessor.computeMagicEnhance(working)
+                }
+                ensureActive()
+                pushHistory()
+                _uiState.update { current ->
+                    current.copy(
+                        adjustments = current.adjustments.copy(
+                            exposure = enhanced.exposure,
+                            contrast = enhanced.contrast,
+                            highlights = enhanced.highlights,
+                            shadows = enhanced.shadows,
+                            saturation = enhanced.saturation,
+                            vibrance = enhanced.vibrance,
+                            clarity = enhanced.clarity,
+                            sharpness = enhanced.sharpness
+                        ),
+                        isMagicEnhanced = true,
+                        isProcessing = false,
+                        statusMessage = AppStrings.statusMagicEnhanceApplied(lang)
+                    )
+                }
+                triggerRender()
+            } catch (t: Throwable) {
+                _uiState.update { it.copy(isProcessing = false) }
+                if (t is CancellationException) throw t
             }
-            _uiState.update { current ->
-                current.copy(
-                    adjustments = current.adjustments.copy(
-                        exposure = enhanced.exposure,
-                        contrast = enhanced.contrast,
-                        highlights = enhanced.highlights,
-                        shadows = enhanced.shadows,
-                        saturation = enhanced.saturation,
-                        vibrance = enhanced.vibrance,
-                        clarity = enhanced.clarity,
-                        sharpness = enhanced.sharpness
-                    ),
-                    isMagicEnhanced = true,
-                    isProcessing = false,
-                    statusMessage = AppStrings.statusMagicEnhanceApplied(lang)
-                )
-            }
-            triggerRender()
         }
     }
 
@@ -1310,7 +1326,7 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
     fun updateActiveCurve(newCurve: SingleCurve) {
         beginContinuousEdit()
         _uiState.update { it.copy(curves = it.curves.updateActiveCurve(newCurve)) }
-        triggerRender()
+        triggerRender(coalesce = true)
     }
 
     fun resetActiveCurve() {
@@ -1330,13 +1346,13 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
     fun updateActiveColorWheel(wheelValue: ColorWheelValue) {
         beginContinuousEdit()
         _uiState.update { it.copy(colorGrade = it.colorGrade.updateActiveWheel(wheelValue)) }
-        triggerRender()
+        triggerRender(coalesce = true)
     }
 
     fun updateColorGradeBalance(balance: Float) {
         beginContinuousEdit()
         _uiState.update { it.copy(colorGrade = it.colorGrade.copy(balance = balance.coerceIn(-100f, 100f))) }
-        triggerRender()
+        triggerRender(coalesce = true)
     }
 
     fun resetActiveColorWheel() {
@@ -1364,7 +1380,7 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
     fun updateHslAdjustment(adjustment: HslChannelAdjustment) {
         beginContinuousEdit()
         _uiState.update { it.copy(hsl = it.hsl.updateActiveAdjustment(adjustment)) }
-        triggerRender()
+        triggerRender(coalesce = true)
     }
 
     fun resetActiveHslChannel() {
@@ -1762,7 +1778,7 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
             }
             it.copy(stamp = it.stamp.copy(label = clipped, style = nextStyle))
         }
-        triggerRender()
+        triggerRender(coalesce = true)
     }
 
     fun selectStampPosition(position: StampPosition) {
@@ -1791,7 +1807,7 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
             val nextStyle = if (it.stamp.style == StudioStampStyle.NONE) StudioStampStyle.CIRCULAR_SEAL else it.stamp.style
             it.copy(stamp = it.stamp.copy(opacity = opacity.coerceIn(0.15f, 1.0f), style = nextStyle))
         }
-        triggerRender()
+        triggerRender(coalesce = true)
     }
 
     fun setStampSize(sizeScale: Float) {
@@ -1800,7 +1816,7 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
             val nextStyle = if (it.stamp.style == StudioStampStyle.NONE) StudioStampStyle.CIRCULAR_SEAL else it.stamp.style
             it.copy(stamp = it.stamp.copy(sizeScale = sizeScale.coerceIn(0.6f, 1.8f), style = nextStyle))
         }
-        triggerRender()
+        triggerRender(coalesce = true)
     }
 
     fun setStampRotation(degrees: Float) {
@@ -1811,7 +1827,7 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
             val nextStyle = if (it.stamp.style == StudioStampStyle.NONE) StudioStampStyle.CIRCULAR_SEAL else it.stamp.style
             it.copy(stamp = it.stamp.copy(rotationDegrees = snapped, style = nextStyle))
         }
-        triggerRender()
+        triggerRender(coalesce = true)
     }
 
     fun toggleStampDate() {
@@ -1882,6 +1898,7 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
         val orig = state.originalBitmap ?: return
         val lang = state.settings.appLanguage
         continuousEditSnapshotted = false
+        enhanceJob?.cancel()
         pushHistory(isBitmapMutated = true)
         val cleanCopy = orig.copy(Bitmap.Config.ARGB_8888, true)
         val savedLabel = prefs.getString("stamp_saved_label", StudioStampState.DEFAULT_STAMP_LABEL)
@@ -1981,11 +1998,15 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     // --- RENDER PIPELINE ---
-    private fun triggerRender() {
+    private fun triggerRender(coalesce: Boolean = false) {
         renderJob?.cancel()
         renderJob = viewModelScope.launch {
+            if (coalesce) {
+                delay(16L)
+            }
             val state = _uiState.value
             val working = state.workingBitmap ?: return@launch
+            if (working.isRecycled) return@launch
 
             val rendered = withContext(Dispatchers.Default) {
                 val r = BitmapProcessor.renderAdjustments(

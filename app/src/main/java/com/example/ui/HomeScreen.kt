@@ -944,13 +944,17 @@ private fun ActiveSessionCard(
                     }
                     .testTag("home_session_thumbnail")
             ) {
+                val previewImageBmp = remember(previewBitmap) { previewBitmap.asImageBitmap() }
+                val originalImageBmp = remember(originalBitmap) {
+                    originalBitmap?.takeIf { !it.isRecycled }?.asImageBitmap()
+                }
                 Crossfade(
-                    targetState = isPeekingOriginal && originalBitmap != null,
+                    targetState = isPeekingOriginal && originalImageBmp != null,
                     animationSpec = tween(140),
                     label = "home_thumbnail_compare"
                 ) { showOriginal ->
                     Image(
-                        bitmap = (if (showOriginal && originalBitmap != null) originalBitmap else previewBitmap).asImageBitmap(),
+                        bitmap = if (showOriginal && originalImageBmp != null) originalImageBmp else previewImageBmp,
                         contentDescription = com.example.util.AppStrings.continueEditing(lang),
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()

@@ -1,7 +1,7 @@
 {
-  "versionCode": 19,
-  "versionName": "2.12.0",
-  "releaseNotes": "Pro Camera Studio (v2.12.0): Tap-to-focus AF/AE reticle, pinch & preset zoom pills, live EV exposure slider, Full/4:3/16:9/1:1 aspect framing & capture crop, 3s/10s countdown timer, 3x3/Golden/Level grids, rear Torch & selfie screen flash, live filter categories & intensity slider, Gallery shortcut, Quick Review, Shot-On device + date camera stamp, and Mirror Front Camera setting.",
+  "versionCode": 20,
+  "versionName": "2.12.1",
+  "releaseNotes": "Stability & Smoothness Release (v2.12.1): Frame-paced 60fps slider scrubbing & fast-path canvas rendering, memoized ImageBitmap display & camera viewfinder frames, Magic Enhance double-tap & custom preset sync fixes, Reset All Edits geometry tracking fix, and safer camera tap-to-focus & shutter handling.",
   "downloadUrl": "",
   "mandatory": false
 }
