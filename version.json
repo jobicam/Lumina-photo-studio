@@ -1,7 +1,7 @@
 {
-  "versionCode": 20,
-  "versionName": "2.12.1",
-  "releaseNotes": "Stability & Smoothness Release (v2.12.1): Frame-paced 60fps slider scrubbing & fast-path canvas rendering, memoized ImageBitmap display & camera viewfinder frames, Magic Enhance double-tap & custom preset sync fixes, Reset All Edits geometry tracking fix, and safer camera tap-to-focus & shutter handling.",
+  "versionCode": 22,
+  "versionName": "2.12.3",
+  "releaseNotes": "Color Grade Upgrade & Bug Fixes (v2.12.3): Fixed mid-drag color wheel gesture cancellation and touch radius scaling, partition-of-unity tonal weights with responsive Balance & toe/shoulder protection, new global Mix strength slider, 1-tap cinematic Grade looks (Teal & Amber, Golden Hour, Nordic Cool, Warm Film, Noir Split), ghost tone harmony dots, and live Hue/Sat readout.",
   "downloadUrl": "",
   "mandatory": false
 }

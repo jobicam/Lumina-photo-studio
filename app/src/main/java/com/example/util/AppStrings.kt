@@ -77,7 +77,7 @@ object AppStrings {
     fun portraitBadge(lang: AppLanguage) = if (isKhmer(lang)) "មុខ & ស្បែក" else "Face & Skin"
     fun mountainSunset(lang: AppLanguage) = if (isKhmer(lang)) "ថ្ងៃលិចលើភ្នំ" else "Mountain Sunset"
     fun sunsetBadge(lang: AppLanguage) = if (isKhmer(lang)) "ពណ៌ & តម្រង" else "Color & Filter"
-    fun studioCapabilities(lang: AppLanguage) = if (isKhmer(lang)) "សមត្ថភាពស្ទូឌីយោ v2.12.1" else "STUDIO CAPABILITIES v2.12.1"
+    fun studioCapabilities(lang: AppLanguage) = if (isKhmer(lang)) "សមត្ថភាពស្ទូឌីយោ v2.12.3" else "STUDIO CAPABILITIES v2.12.3"
 
     // Feature Banners
     fun skinSmoothBannerTitle(lang: AppLanguage) = if (isKhmer(lang)) "រលោងស្បែក Gaussian & រក្សាភាពលម្អិត" else "Gaussian Mask Skin Smoothing"
@@ -159,7 +159,21 @@ object AppStrings {
     fun catColor(lang: AppLanguage) = if (isKhmer(lang)) "ពណ៌" else "Color"
     fun catDetail(lang: AppLanguage) = if (isKhmer(lang)) "ភាពច្បាស់" else "Detail"
     fun catEffects(lang: AppLanguage) = if (isKhmer(lang)) "បែបផែន" else "Effects"
-    fun curvesHint(lang: AppLanguage) = if (isKhmer(lang)) "អូសចំណុច • ចុចបន្ទាត់ដើម្បីបន្ថែម • ចុចចំណុចដើម្បីលុប" else "Drag points to bend curve • Tap line to add • Tap point to delete"
+    fun curvesHint(lang: AppLanguage) = if (isKhmer(lang)) "អូសចំណុច • ចុចបន្ទាត់ដើម្បីបន្ថែម • ចុចចំណុចដើម្បីលុប" else "Drag node to bend • Tap line to add • Tap node to remove"
+    fun curvesResetAllLabel(lang: AppLanguage) = if (isKhmer(lang)) "សម្អាតទាំងអស់" else "Reset All"
+    fun curvePresetLabel(preset: com.example.model.CurvePreset, lang: AppLanguage): String = when (preset) {
+        com.example.model.CurvePreset.LINEAR -> if (isKhmer(lang)) "ដើម" else "Linear"
+        com.example.model.CurvePreset.SOFT_S -> if (isKhmer(lang)) "S ស្រទន់" else "Soft S"
+        com.example.model.CurvePreset.CRISP_S -> if (isKhmer(lang)) "S ច្បាស់" else "Crisp S"
+        com.example.model.CurvePreset.MATTE_FADE -> if (isKhmer(lang)) "ម៉ាត់" else "Fade"
+        com.example.model.CurvePreset.HIGH_KEY -> if (isKhmer(lang)) "ភ្លឺ" else "Bright"
+        com.example.model.CurvePreset.MOODY_DARK -> if (isKhmer(lang)) "ងងឹតស្ងប់" else "Moody"
+    }
+    fun statusCurvePresetApplied(preset: com.example.model.CurvePreset, lang: AppLanguage): String =
+        if (isKhmer(lang)) "បានអនុវត្តខ្សែកោង៖ ${curvePresetLabel(preset, lang)}"
+        else "Curve preset: ${curvePresetLabel(preset, lang)}"
+    fun statusAllCurvesReset(lang: AppLanguage) =
+        if (isKhmer(lang)) "បានសម្អាតខ្សែកោងគ្រប់បណ្តាញ" else "All curve channels reset"
     fun autoEnhance(lang: AppLanguage) = if (isKhmer(lang)) "ស្វ័យប្រវត្តិ" else "Auto"
     fun magicEnhance(lang: AppLanguage) = if (isKhmer(lang)) "Magic Enhance" else "Magic Enhance"
     fun magicEnhanceShort(lang: AppLanguage) = if (isKhmer(lang)) "កែវេទមន្ត" else "Magic"
@@ -485,9 +499,22 @@ object AppStrings {
         com.example.model.ColorGradeTone.HIGHLIGHTS -> if (isKhmer(lang)) "ពន្លឺខ្ពស់" else "Highlights"
     }
     fun colorGradeBalance(lang: AppLanguage) = if (isKhmer(lang)) "តុល្យភាព" else "Balance"
-    fun colorGradeWheelHint(lang: AppLanguage) = if (isKhmer(lang)) "អូសកង់ពណ៌ដើម្បីបន្ថែមពណ៌ភាពយន្ត" else "Drag wheel to tint tonal range • Tap Reset to center"
-    fun resetWheelLabel(lang: AppLanguage) = if (isKhmer(lang)) "សម្អាតកង់" else "Reset Wheel"
+    fun colorGradeIntensity(lang: AppLanguage) = if (isKhmer(lang)) "កម្រិតលាយ" else "Mix"
+    fun colorGradeWheelHint(lang: AppLanguage) = if (isKhmer(lang)) "អូសកង់ពណ៌ • ចុចពីរដងដើម្បីកំណត់កណ្ដាល" else "Drag wheel • Double-tap to center • Tap value to reset"
+    fun resetWheelLabel(lang: AppLanguage) = if (isKhmer(lang)) "សម្អាត" else "Reset"
     fun resetAllGradeLabel(lang: AppLanguage) = if (isKhmer(lang)) "សម្អាតទាំងអស់" else "Reset All"
+    fun colorGradePresetLabel(preset: com.example.model.ColorGradePreset, lang: AppLanguage): String = when (preset) {
+        com.example.model.ColorGradePreset.NEUTRAL -> if (isKhmer(lang)) "ដើម" else "Neutral"
+        com.example.model.ColorGradePreset.TEAL_ORANGE -> if (isKhmer(lang)) "Teal & ទឹកក្រូច" else "Teal & Amber"
+        com.example.model.ColorGradePreset.GOLDEN_HOUR -> if (isKhmer(lang)) "ពន្លឺថ្ងៃមាស" else "Golden Hour"
+        com.example.model.ColorGradePreset.NORDIC_COOL -> if (isKhmer(lang)) "ត្រជាក់ Nordic" else "Nordic Cool"
+        com.example.model.ColorGradePreset.FUJI_WARM -> if (isKhmer(lang)) "បុរាណកក់ក្តៅ" else "Warm Film"
+        com.example.model.ColorGradePreset.NOIR_SPLIT -> if (isKhmer(lang)) "ងងឹតភាពយន្ត" else "Noir Split"
+    }
+    fun statusColorGradePresetApplied(preset: com.example.model.ColorGradePreset, lang: AppLanguage): String =
+        if (isKhmer(lang)) "បានប្រើម៉ូដពណ៌៖ ${colorGradePresetLabel(preset, lang)}" else "Grade look: ${colorGradePresetLabel(preset, lang)}"
+    fun statusColorGradeResetAll(lang: AppLanguage): String =
+        if (isKhmer(lang)) "បានសម្អាតពណ៌ភាពយន្តទាំងអស់" else "All color grading reset"
 
     // --- Presets & 3D LUTs ---
     fun filterBrowserLabel(mode: com.example.model.FilterBrowserMode, lang: AppLanguage): String = when (mode) {

@@ -6,8 +6,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,11 +30,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,21 +53,26 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.model.AppLanguage
+import com.example.model.ColorGradePreset
 import com.example.model.ColorGradeState
 import com.example.model.ColorGradeTone
 import com.example.model.ColorWheelValue
+import com.example.ui.theme.AccentAmber
 import com.example.ui.theme.AccentCyan
 import com.example.ui.theme.StudioBorder
 import com.example.ui.theme.StudioCard
+import com.example.ui.theme.StudioSurface
 import com.example.ui.theme.StudioSurfaceVariant
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import com.example.util.AppStrings
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 @Composable
@@ -78,17 +86,20 @@ fun ColorGradePanel(
     modifier: Modifier = Modifier,
     lang: AppLanguage = AppLanguage.SYSTEM,
     hapticFeedback: Boolean = true,
+    onIntensityChanged: (Float) -> Unit = {},
+    onApplyPreset: ((ColorGradePreset) -> Unit)? = null,
     onEditFinished: () -> Unit = {}
 ) {
     val activeWheel = colorGrade.getActiveWheel()
     val haptics = LocalHapticFeedback.current
-    var lastLumStep by remember(colorGrade.activeTone) { mutableIntStateOf(activeWheel.luminance.toInt()) }
-    var lastBalStep by remember { mutableIntStateOf(colorGrade.balance.toInt()) }
+    var lastLumStep by remember(colorGrade.activeTone) { mutableIntStateOf(activeWheel.luminance.roundToInt()) }
+    var lastBalStep by remember { mutableIntStateOf(colorGrade.balance.roundToInt()) }
+    var lastMixStep by remember { mutableIntStateOf((colorGrade.intensity * 100f).roundToInt()) }
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 8.dp)
+            .padding(horizontal = 14.dp, vertical = 6.dp)
             .testTag("color_grade_panel")
     ) {
         // Tone selector chips + Reset controls
@@ -117,14 +128,15 @@ fun ColorGradePanel(
                         animationSpec = tween(160),
                         label = "grade_tone_text_${tone.name}"
                     )
-                    val swatchColor = if (wheel.saturation > 0.02f) {
-                        Color(
+                    // Show colored swatch when chroma is set, or neutral indicator when only luminance is adjusted
+                    val swatchColor = when {
+                        wheel.saturation > 0.02f -> Color(
                             AndroidColor.HSVToColor(
-                                floatArrayOf(wheel.hueDegrees, wheel.saturation.coerceIn(0.25f, 1f), 1f)
+                                floatArrayOf(wheel.hueDegrees, wheel.saturation.coerceIn(0.28f, 1f), 1f)
                             )
                         )
-                    } else {
-                        null
+                        !wheel.isDefault -> if (isSelected) Color.Black.copy(alpha = 0.75f) else AccentCyan
+                        else -> null
                     }
 
                     Box(
@@ -133,11 +145,11 @@ fun ColorGradePanel(
                             .background(chipBg)
                             .border(
                                 width = 1.dp,
-                                color = if (isSelected) AccentCyan else StudioBorder,
+                                color = if (isSelected) AccentCyan else if (!wheel.isDefault) AccentCyan.copy(alpha = 0.45f) else StudioBorder,
                                 shape = RoundedCornerShape(14.dp)
                             )
                             .bounceClickable(pressedScale = 0.94f) { onSelectTone(tone) }
-                            .padding(horizontal = 11.dp, vertical = 6.dp)
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
                             .testTag("grade_tone_${tone.name.lowercase()}")
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -147,7 +159,7 @@ fun ColorGradePanel(
                                         .size(8.dp)
                                         .clip(CircleShape)
                                         .background(swatchColor)
-                                        .border(1.dp, Color.White.copy(alpha = 0.7f), CircleShape)
+                                        .border(1.dp, Color.White.copy(alpha = 0.75f), CircleShape)
                                 )
                                 Spacer(modifier = Modifier.width(5.dp))
                             }
@@ -166,29 +178,222 @@ fun ColorGradePanel(
 
             Spacer(modifier = Modifier.width(6.dp))
 
-            Box(
-                modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(StudioSurfaceVariant)
-                    .border(1.dp, StudioBorder, RoundedCornerShape(12.dp))
-                    .bounceClickable(pressedScale = 0.92f, onClick = onResetWheel)
-                    .padding(horizontal = 9.dp, vertical = 6.dp)
-                    .testTag("reset_color_wheel_button")
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Default.Refresh,
-                        contentDescription = AppStrings.resetWheelLabel(lang),
-                        tint = AccentCyan,
-                        modifier = Modifier.size(13.dp)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
+                if (!colorGrade.isDefault) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(StudioCard)
+                            .border(1.dp, StudioBorder, RoundedCornerShape(10.dp))
+                            .bounceClickable(pressedScale = 0.92f) {
+                                if (hapticFeedback) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                                onResetAll()
+                            }
+                            .padding(horizontal = 8.dp, vertical = 6.dp)
+                            .testTag("reset_all_grade_button")
+                    ) {
+                        Text(
+                            text = AppStrings.resetAllGradeLabel(lang),
+                            color = AccentAmber,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(StudioSurfaceVariant)
+                        .border(
+                            width = 1.dp,
+                            color = if (!activeWheel.isDefault) AccentCyan.copy(alpha = 0.6f) else StudioBorder,
+                            shape = RoundedCornerShape(10.dp)
+                        )
+                        .bounceClickable(pressedScale = 0.92f) {
+                            if (hapticFeedback) {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                            onResetWheel()
+                        }
+                        .padding(horizontal = 8.dp, vertical = 6.dp)
+                        .testTag("reset_color_wheel_button")
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Default.Refresh,
+                            contentDescription = AppStrings.resetWheelLabel(lang),
+                            tint = if (!activeWheel.isDefault) AccentCyan else TextSecondary,
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Spacer(modifier = Modifier.width(3.dp))
+                        Text(
+                            text = AppStrings.resetWheelLabel(lang),
+                            color = if (!activeWheel.isDefault) TextPrimary else TextSecondary,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(6.dp))
+
+        // Interactive Color Wheel + Luma/Balance/Mix Sliders
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            TonalColorWheel(
+                colorGrade = colorGrade,
+                onWheelChanged = onWheelChanged,
+                onEditFinished = onEditFinished,
+                hapticFeedback = hapticFeedback,
+                modifier = Modifier
+                    .size(154.dp)
+                    .testTag("color_grade_wheel_canvas")
+            )
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                GradeSliderRow(
+                    label = AppStrings.sliderLuminance(lang),
+                    valueText = "${if (activeWheel.luminance >= 0.5f) "+" else ""}${activeWheel.luminance.roundToInt()}",
+                    value = activeWheel.luminance,
+                    range = -100f..100f,
+                    isModified = abs(activeWheel.luminance) >= 0.5f,
+                    onValueChange = { v ->
+                        val step = v.roundToInt()
+                        if (hapticFeedback && step != lastLumStep) {
+                            lastLumStep = step
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+                        onWheelChanged(activeWheel.copy(luminance = v))
+                    },
+                    onReset = {
+                        if (abs(activeWheel.luminance) >= 0.5f) {
+                            onWheelChanged(activeWheel.copy(luminance = 0f))
+                            onEditFinished()
+                        }
+                    },
+                    onEditFinished = onEditFinished,
+                    sliderTag = "slider_grade_luminance"
+                )
+
+                GradeSliderRow(
+                    label = AppStrings.colorGradeBalance(lang),
+                    valueText = "${if (colorGrade.balance >= 0.5f) "+" else ""}${colorGrade.balance.roundToInt()}",
+                    value = colorGrade.balance,
+                    range = -100f..100f,
+                    isModified = abs(colorGrade.balance) >= 0.5f,
+                    onValueChange = { v ->
+                        val step = v.roundToInt()
+                        if (hapticFeedback && step != lastBalStep) {
+                            lastBalStep = step
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+                        onBalanceChanged(v)
+                    },
+                    onReset = {
+                        if (abs(colorGrade.balance) >= 0.5f) {
+                            onBalanceChanged(0f)
+                            onEditFinished()
+                        }
+                    },
+                    onEditFinished = onEditFinished,
+                    sliderTag = "slider_grade_balance"
+                )
+
+                GradeSliderRow(
+                    label = AppStrings.colorGradeIntensity(lang),
+                    valueText = "${(colorGrade.intensity * 100f).roundToInt()}%",
+                    value = colorGrade.intensity * 100f,
+                    range = 0f..100f,
+                    isModified = abs(colorGrade.intensity - 1.0f) >= 0.005f,
+                    onValueChange = { v ->
+                        val step = v.roundToInt()
+                        if (hapticFeedback && step != lastMixStep) {
+                            lastMixStep = step
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+                        onIntensityChanged((v / 100f).coerceIn(0f, 1f))
+                    },
+                    onReset = {
+                        if (abs(colorGrade.intensity - 1.0f) >= 0.005f) {
+                            onIntensityChanged(1.0f)
+                            onEditFinished()
+                        }
+                    },
+                    onEditFinished = onEditFinished,
+                    sliderTag = "slider_grade_intensity"
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(6.dp))
+
+        // Quick 1-Tap Cinematic Grade Presets Strip
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            ColorGradePreset.values().forEach { preset ->
+                val isActivePreset = preset.matches(colorGrade)
+                val presetBg by animateColorAsState(
+                    targetValue = if (isActivePreset) AccentCyan.copy(alpha = 0.16f) else StudioCard,
+                    animationSpec = tween(150),
+                    label = "grade_preset_bg_${preset.name}"
+                )
+                val presetBorder by animateColorAsState(
+                    targetValue = if (isActivePreset) AccentCyan else StudioBorder,
+                    animationSpec = tween(150),
+                    label = "grade_preset_border_${preset.name}"
+                )
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(presetBg)
+                        .border(1.dp, presetBorder, RoundedCornerShape(10.dp))
+                        .bounceClickable(pressedScale = 0.94f) {
+                            if (hapticFeedback) {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                            if (onApplyPreset != null) {
+                                onApplyPreset(preset)
+                            } else {
+                                val next = preset.toColorGradeState(colorGrade.activeTone)
+                                onWheelChanged(next.getActiveWheel())
+                                onBalanceChanged(next.balance)
+                                onIntensityChanged(next.intensity)
+                                onEditFinished()
+                            }
+                        }
+                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                        .testTag("grade_preset_${preset.name.lowercase()}")
+                ) {
                     Text(
-                        text = AppStrings.resetWheelLabel(lang),
-                        color = TextPrimary,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        text = AppStrings.colorGradePresetLabel(preset, lang),
+                        fontSize = 11.sp,
+                        fontWeight = if (isActivePreset) FontWeight.Bold else FontWeight.Medium,
+                        color = if (isActivePreset) AccentCyan else TextPrimary,
                         maxLines = 1,
                         softWrap = false
                     )
@@ -196,141 +401,7 @@ fun ColorGradePanel(
             }
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
-
-        // Interactive Color Wheel + Tonal Sliders
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            TonalColorWheel(
-                wheelValue = activeWheel,
-                onWheelChanged = onWheelChanged,
-                onEditFinished = onEditFinished,
-                modifier = Modifier
-                    .size(156.dp)
-                    .testTag("color_grade_wheel_canvas")
-            )
-
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.Center
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = AppStrings.sliderLuminance(lang),
-                        fontSize = 11.sp,
-                        color = TextSecondary
-                    )
-                    Text(
-                        text = "${if (activeWheel.luminance > 0) "+" else ""}${activeWheel.luminance.toInt()}",
-                        fontSize = 11.sp,
-                        color = AccentCyan,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                Slider(
-                    value = activeWheel.luminance,
-                    onValueChange = { v ->
-                        val step = v.toInt()
-                        if (hapticFeedback && step != lastLumStep) {
-                            lastLumStep = step
-                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        }
-                        onWheelChanged(activeWheel.copy(luminance = v))
-                    },
-                    onValueChangeFinished = onEditFinished,
-                    valueRange = -100f..100f,
-                    colors = SliderDefaults.colors(
-                        thumbColor = AccentCyan,
-                        activeTrackColor = AccentCyan,
-                        inactiveTrackColor = StudioBorder
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(34.dp)
-                        .testTag("slider_grade_luminance")
-                )
-
-                Spacer(modifier = Modifier.height(6.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = AppStrings.colorGradeBalance(lang),
-                        fontSize = 11.sp,
-                        color = TextSecondary
-                    )
-                    Text(
-                        text = "${if (colorGrade.balance > 0) "+" else ""}${colorGrade.balance.toInt()}",
-                        fontSize = 11.sp,
-                        color = AccentCyan,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                Slider(
-                    value = colorGrade.balance,
-                    onValueChange = { v ->
-                        val step = v.toInt()
-                        if (hapticFeedback && step != lastBalStep) {
-                            lastBalStep = step
-                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        }
-                        onBalanceChanged(v)
-                    },
-                    onValueChangeFinished = onEditFinished,
-                    valueRange = -100f..100f,
-                    colors = SliderDefaults.colors(
-                        thumbColor = AccentCyan,
-                        activeTrackColor = AccentCyan,
-                        inactiveTrackColor = StudioBorder
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(34.dp)
-                        .testTag("slider_grade_balance")
-                )
-
-                Spacer(modifier = Modifier.height(4.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = AppStrings.colorGradeToneLabel(colorGrade.activeTone, lang),
-                        color = TextSecondary,
-                        fontSize = 10.sp
-                    )
-                    if (!colorGrade.isDefault) {
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(StudioCard)
-                                .bounceClickable(pressedScale = 0.94f, onClick = onResetAll)
-                                .padding(horizontal = 8.dp, vertical = 4.dp)
-                                .testTag("reset_all_grade_button")
-                        ) {
-                            Text(
-                                text = AppStrings.resetAllGradeLabel(lang),
-                                color = AccentCyan,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                    }
-                }
-            }
-        }
+        Spacer(modifier = Modifier.height(4.dp))
 
         Text(
             text = AppStrings.colorGradeWheelHint(lang),
@@ -342,12 +413,74 @@ fun ColorGradePanel(
 }
 
 @Composable
+private fun GradeSliderRow(
+    label: String,
+    valueText: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    isModified: Boolean,
+    onValueChange: (Float) -> Unit,
+    onReset: () -> Unit,
+    onEditFinished: () -> Unit,
+    sliderTag: String
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = label,
+                fontSize = 11.sp,
+                color = if (isModified) TextPrimary else TextSecondary,
+                fontWeight = if (isModified) FontWeight.Medium else FontWeight.Normal,
+                maxLines = 1
+            )
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(if (isModified) AccentCyan.copy(alpha = 0.14f) else Color.Transparent)
+                    .clickable(enabled = isModified, onClick = onReset)
+                    .padding(horizontal = 5.dp, vertical = 1.dp)
+            ) {
+                Text(
+                    text = valueText,
+                    fontSize = 11.sp,
+                    color = if (isModified) AccentCyan else TextSecondary,
+                    fontWeight = if (isModified) FontWeight.Bold else FontWeight.Normal,
+                    maxLines = 1
+                )
+            }
+        }
+        Slider(
+            value = value,
+            onValueChange = onValueChange,
+            onValueChangeFinished = onEditFinished,
+            valueRange = range,
+            colors = SliderDefaults.colors(
+                thumbColor = AccentCyan,
+                activeTrackColor = AccentCyan,
+                inactiveTrackColor = StudioBorder
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(30.dp)
+                .testTag(sliderTag)
+        )
+    }
+}
+
+@Composable
 private fun TonalColorWheel(
-    wheelValue: ColorWheelValue,
+    colorGrade: ColorGradeState,
     onWheelChanged: (ColorWheelValue) -> Unit,
     onEditFinished: () -> Unit,
+    hapticFeedback: Boolean,
     modifier: Modifier = Modifier
 ) {
+    val wheelValue = colorGrade.getActiveWheel()
+    val haptics = LocalHapticFeedback.current
     val hueColors = remember {
         listOf(
             Color(0xFFFF3B30), // 0° Red
@@ -360,54 +493,108 @@ private fun TonalColorWheel(
         )
     }
 
-    fun updateFromTouch(pos: Offset, width: Float, height: Float) {
-        val cx = width / 2f
-        val cy = height / 2f
-        val maxR = (min(width, height) / 2f) - 10f
-        if (maxR <= 1f) return
-        val dx = pos.x - cx
-        val dy = pos.y - cy
-        val dist = hypot(dx, dy)
-        val sat = (dist / maxR).coerceIn(0f, 1f)
-        var angleDeg = (atan2(dy, dx) * (180f / PI.toFloat()))
-        if (angleDeg < 0f) angleDeg += 360f
-        onWheelChanged(
-            wheelValue.copy(
-                hueDegrees = angleDeg,
-                saturation = if (sat < 0.04f) 0f else sat
-            )
-        )
-    }
+    val latestWheel by rememberUpdatedState(wheelValue)
+    val latestOnWheelChanged by rememberUpdatedState(onWheelChanged)
+    val latestOnEditFinished by rememberUpdatedState(onEditFinished)
+    val latestHapticEnabled by rememberUpdatedState(hapticFeedback)
+    var isDragging by remember { mutableStateOf(false) }
+    var lastTapTimeMs by remember { mutableLongStateOf(0L) }
+    var lastTapPos by remember { mutableStateOf(Offset.Zero) }
 
     Box(
         modifier = modifier
-            .pointerInput(wheelValue) {
-                detectTapGestures(
-                    onDoubleTap = {
-                        onWheelChanged(wheelValue.copy(hueDegrees = 0f, saturation = 0f))
-                        onEditFinished()
-                    },
-                    onTap = { pos ->
-                        updateFromTouch(pos, size.width.toFloat(), size.height.toFloat())
-                        onEditFinished()
+            .pointerInput(colorGrade.activeTone) {
+                val marginPx = 10.dp.toPx()
+                val touchSlop = viewConfiguration.touchSlop
+                val doubleTapWindowMs = 280L
+                val doubleTapSlopPx = 28.dp.toPx()
+
+                fun applyTouchPosition(pos: Offset, snapCenter: Boolean): Boolean {
+                    val w = size.width.toFloat()
+                    val h = size.height.toFloat()
+                    val cx = w / 2f
+                    val cy = h / 2f
+                    val maxR = (min(w, h) / 2f) - marginPx
+                    if (maxR <= 1f) return false
+                    val dx = pos.x - cx
+                    val dy = pos.y - cy
+                    val dist = hypot(dx, dy)
+                    val sat = (dist / maxR).coerceIn(0f, 1f)
+                    if (snapCenter && sat < 0.045f) {
+                        val wasColored = latestWheel.saturation > 0.005f
+                        latestOnWheelChanged(latestWheel.copy(hueDegrees = 0f, saturation = 0f))
+                        return wasColored
                     }
-                )
-            }
-            .pointerInput(wheelValue) {
-                detectDragGestures(
-                    onDragStart = { start ->
-                        updateFromTouch(start, size.width.toFloat(), size.height.toFloat())
-                    },
-                    onDragEnd = { onEditFinished() },
-                    onDragCancel = { onEditFinished() }
-                ) { change, _ ->
-                    change.consume()
-                    updateFromTouch(change.position, size.width.toFloat(), size.height.toFloat())
+                    var angleDeg = atan2(dy, dx) * (180f / PI.toFloat())
+                    if (angleDeg < 0f) angleDeg += 360f
+                    latestOnWheelChanged(
+                        latestWheel.copy(
+                            hueDegrees = angleDeg,
+                            saturation = sat
+                        )
+                    )
+                    return false
+                }
+
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    down.consume()
+                    val startPos = down.position
+                    val now = down.uptimeMillis
+                    val isDoubleTapCandidate = (now - lastTapTimeMs) <= doubleTapWindowMs &&
+                        hypot(startPos.x - lastTapPos.x, startPos.y - lastTapPos.y) <= doubleTapSlopPx
+
+                    var movedBeyondSlop = false
+                    var snappedToCenterOnce = false
+                    isDragging = true
+
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: event.changes.firstOrNull()
+                        if (change == null || !change.pressed) {
+                            change?.consume()
+                            break
+                        }
+                        val distMoved = hypot(change.position.x - startPos.x, change.position.y - startPos.y)
+                        if (distMoved > touchSlop) {
+                            movedBeyondSlop = true
+                        }
+                        if (movedBeyondSlop) {
+                            change.consume()
+                            val snapped = applyTouchPosition(change.position, snapCenter = true)
+                            if (snapped && !snappedToCenterOnce && latestHapticEnabled) {
+                                snappedToCenterOnce = true
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            } else if (!snapped) {
+                                snappedToCenterOnce = false
+                            }
+                        }
+                    }
+
+                    isDragging = false
+                    if (!movedBeyondSlop) {
+                        if (isDoubleTapCandidate) {
+                            lastTapTimeMs = 0L
+                            latestOnWheelChanged(latestWheel.copy(hueDegrees = 0f, saturation = 0f))
+                            if (latestHapticEnabled) {
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            }
+                        } else {
+                            lastTapTimeMs = now
+                            lastTapPos = startPos
+                            val snapped = applyTouchPosition(startPos, snapCenter = true)
+                            if (snapped && latestHapticEnabled) {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                        }
+                    }
+                    latestOnEditFinished()
                 }
             }
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val radius = (min(size.width, size.height) / 2f) - 8.dp.toPx()
+            val marginPx = 10.dp.toPx()
+            val radius = (min(size.width, size.height) / 2f) - marginPx
             val center = Offset(size.width / 2f, size.height / 2f)
 
             // Sweep rainbow hue wheel
@@ -416,28 +603,88 @@ private fun TonalColorWheel(
                 radius = radius,
                 center = center
             )
-            // White center saturation fade
+            // Crisp desaturated neutral silver-white center fade (avoids muddy dark wash)
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(Color(0xFF1F222A), Color.Transparent),
+                    colorStops = arrayOf(
+                        0.0f to Color(0xFFE6EAF2).copy(alpha = 0.85f),
+                        0.45f to Color(0xFF9EA6B8).copy(alpha = 0.35f),
+                        0.85f to Color.Transparent
+                    ),
                     center = center,
                     radius = radius
                 ),
                 radius = radius,
                 center = center
             )
-            // Subtle outer rim & center crosshair
+
+            // Subtle concentric saturation guide rings (33% & 66%) + crosshair axes
             drawCircle(
-                color = Color.White.copy(alpha = 0.28f),
+                color = Color.White.copy(alpha = 0.14f),
+                radius = radius * 0.33f,
+                center = center,
+                style = Stroke(width = 0.8.dp.toPx())
+            )
+            drawCircle(
+                color = Color.White.copy(alpha = 0.14f),
+                radius = radius * 0.66f,
+                center = center,
+                style = Stroke(width = 0.8.dp.toPx())
+            )
+            drawLine(
+                color = Color.White.copy(alpha = 0.14f),
+                start = Offset(center.x - radius, center.y),
+                end = Offset(center.x + radius, center.y),
+                strokeWidth = 0.8.dp.toPx()
+            )
+            drawLine(
+                color = Color.White.copy(alpha = 0.14f),
+                start = Offset(center.x, center.y - radius),
+                end = Offset(center.x, center.y + radius),
+                strokeWidth = 0.8.dp.toPx()
+            )
+
+            // Outer rim & center dot
+            drawCircle(
+                color = Color.White.copy(alpha = 0.35f),
                 radius = radius,
                 center = center,
                 style = Stroke(width = 1.5.dp.toPx())
             )
             drawCircle(
-                color = Color.White.copy(alpha = 0.45f),
-                radius = 3.dp.toPx(),
+                color = Color.White.copy(alpha = 0.65f),
+                radius = 2.5.dp.toPx(),
                 center = center
             )
+
+            // Ghost micro-dots for inactive tonal wheels so multi-tone harmony is visible at a glance
+            ColorGradeTone.values().forEach { tone ->
+                if (tone != colorGrade.activeTone) {
+                    val other = colorGrade.getWheel(tone)
+                    if (other.saturation > 0.02f) {
+                        val otherRad = other.hueDegrees * (PI.toFloat() / 180f)
+                        val otherR = other.saturation.coerceIn(0f, 1f) * radius
+                        val otherPos = Offset(
+                            x = center.x + cos(otherRad) * otherR,
+                            y = center.y + sin(otherRad) * otherR
+                        )
+                        val otherColor = Color(
+                            AndroidColor.HSVToColor(floatArrayOf(other.hueDegrees, other.saturation, 1f))
+                        )
+                        drawCircle(
+                            color = otherColor.copy(alpha = 0.72f),
+                            radius = 3.5.dp.toPx(),
+                            center = otherPos
+                        )
+                        drawCircle(
+                            color = Color.White.copy(alpha = 0.65f),
+                            radius = 3.5.dp.toPx(),
+                            center = otherPos,
+                            style = Stroke(width = 1.dp.toPx())
+                        )
+                    }
+                }
+            }
 
             // Active handle puck
             val rad = wheelValue.hueDegrees * (PI.toFloat() / 180f)
@@ -452,28 +699,60 @@ private fun TonalColorWheel(
                 Color.White
             }
 
-            drawLine(
-                color = Color.White.copy(alpha = 0.55f),
-                start = center,
-                end = puckCenter,
-                strokeWidth = 1.5.dp.toPx()
-            )
+            if (puckR > 2f) {
+                drawLine(
+                    color = Color.White.copy(alpha = 0.6f),
+                    start = center,
+                    end = puckCenter,
+                    strokeWidth = 1.5.dp.toPx()
+                )
+            }
+            if (isDragging) {
+                drawCircle(
+                    color = AccentCyan.copy(alpha = 0.25f),
+                    radius = 13.dp.toPx(),
+                    center = puckCenter
+                )
+            }
             drawCircle(
                 color = Color.Black.copy(alpha = 0.5f),
-                radius = 10.dp.toPx(),
+                radius = 9.5.dp.toPx(),
                 center = puckCenter
             )
             drawCircle(
                 color = puckColor,
-                radius = 8.dp.toPx(),
+                radius = 7.5.dp.toPx(),
                 center = puckCenter
             )
             drawCircle(
                 color = Color.White,
-                radius = 8.dp.toPx(),
+                radius = 7.5.dp.toPx(),
                 center = puckCenter,
                 style = Stroke(width = 2.dp.toPx())
             )
+        }
+
+        // Live Hue° • Sat% readout pill while dragging or tinted
+        if (isDragging || wheelValue.saturation > 0.02f) {
+            val deg = ((wheelValue.hueDegrees.roundToInt() % 360) + 360) % 360
+            val satPct = (wheelValue.saturation * 100f).roundToInt()
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(StudioSurface.copy(alpha = 0.88f))
+                    .border(1.dp, StudioBorder.copy(alpha = 0.7f), RoundedCornerShape(6.dp))
+                    .padding(horizontal = 6.dp, vertical = 1.5.dp)
+                    .testTag("grade_wheel_readout")
+            ) {
+                Text(
+                    text = "${deg}° • ${satPct}%",
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = AccentCyan,
+                    maxLines = 1
+                )
+            }
         }
     }
 }

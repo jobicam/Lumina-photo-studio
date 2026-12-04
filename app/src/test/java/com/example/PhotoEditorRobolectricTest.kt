@@ -323,8 +323,8 @@ class PhotoEditorRobolectricTest {
         assertEquals("https://example.com/version.json", state.settings.updateFeedUrl)
         assertEquals("2.4.0", state.upgradedFromVersion)
         assertEquals(BuildConfig.VERSION_CODE, settingsPrefs.getInt("last_migrated_version_code", 0))
-        assertEquals("2.12.1", BuildConfig.VERSION_NAME)
-        assertEquals(20, BuildConfig.VERSION_CODE)
+        assertEquals("2.12.3", BuildConfig.VERSION_NAME)
+        assertEquals(22, BuildConfig.VERSION_CODE)
     }
 
     @Test
@@ -1482,5 +1482,131 @@ class PhotoEditorRobolectricTest {
 
         assertEquals(35f, vm.uiState.value.adjustments.exposure, 0.01f)
         assertTrue(vm.uiState.value.displayBitmap !== beforeDisplay)
+    }
+
+    @Test
+    fun testV2122_curvesHistogramPresetsAndResetAll() {
+        val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
+        val vm = com.example.viewmodel.PhotoEditorViewModel(app)
+        val initDeadline = System.currentTimeMillis() + 15_000L
+        while (vm.uiState.value.workingBitmap == null && System.currentTimeMillis() < initDeadline) {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            Thread.sleep(20)
+        }
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+
+        // Selecting CURVES tab triggers background histogram calculation
+        vm.selectTab(com.example.viewmodel.EditorTab.CURVES)
+        val histDeadline = System.currentTimeMillis() + 10_000L
+        while (vm.uiState.value.curvesHistogram == null && System.currentTimeMillis() < histDeadline) {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            Thread.sleep(20)
+        }
+        assertTrue(vm.uiState.value.curvesHistogram != null)
+        assertTrue(vm.uiState.value.curvesHistogram!!.luminance.sum() > 0)
+
+        // Apply a CurvePreset to RGB and another to RED
+        vm.selectCurveChannel(com.example.model.CurveChannel.RGB)
+        vm.applyCurvePreset(com.example.model.CurvePreset.CRISP_S)
+        assertTrue(com.example.model.CurvePreset.CRISP_S.matches(vm.uiState.value.curves.rgb))
+
+        vm.selectCurveChannel(com.example.model.CurveChannel.RED)
+        vm.applyCurvePreset(com.example.model.CurvePreset.MATTE_FADE)
+        assertEquals(2, vm.uiState.value.curves.editedChannelCount())
+
+        // Reset all channels clears both RGB and RED, and undo restores both
+        vm.resetAllCurves()
+        assertTrue(vm.uiState.value.curves.isDefault)
+        assertEquals(0, vm.uiState.value.curves.editedChannelCount())
+
+        vm.undo()
+        assertEquals(2, vm.uiState.value.curves.editedChannelCount())
+        assertTrue(com.example.model.CurvePreset.CRISP_S.matches(vm.uiState.value.curves.rgb))
+    }
+
+    @Test
+    fun testV2123_colorGradePresetsMixBalanceAndUndoRedo() {
+        // 1. Verify Mix (intensity = 0f) produces exact neutral pixels and Mix = 1f tints shadows/highlights
+        val src = Bitmap.createBitmap(24, 24, Bitmap.Config.ARGB_8888)
+        for (y in 0 until 24) {
+            for (x in 0 until 24) {
+                val v = if (x < 12) 48 else 208
+                src.setPixel(x, y, Color.rgb(v, v, v))
+            }
+        }
+
+        val zeroMixGrade = com.example.model.ColorGradePreset.TEAL_ORANGE
+            .toColorGradeState()
+            .copy(intensity = 0f)
+        val zeroMixBmp = BitmapProcessor.renderAdjustments(
+            source = src,
+            adjustments = AdjustmentState(),
+            colorGrade = zeroMixGrade
+        )
+        assertEquals(Color.rgb(48, 48, 48), zeroMixBmp.getPixel(4, 12))
+        assertEquals(Color.rgb(208, 208, 208), zeroMixBmp.getPixel(18, 12))
+
+        // Mid-grey sample tests Balance crossover shift (negative balance shifts midtone toward shadow wheel; positive toward highlight wheel)
+        val midBmp = Bitmap.createBitmap(12, 12, Bitmap.Config.ARGB_8888)
+        midBmp.eraseColor(Color.rgb(128, 128, 128))
+        val negBal = BitmapProcessor.renderAdjustments(
+            source = midBmp,
+            adjustments = AdjustmentState(),
+            colorGrade = com.example.model.ColorGradeState(
+                shadows = com.example.model.ColorWheelValue(220f, 0.85f),
+                highlights = com.example.model.ColorWheelValue(30f, 0.85f),
+                balance = -80f
+            )
+        )
+        val posBal = BitmapProcessor.renderAdjustments(
+            source = midBmp,
+            adjustments = AdjustmentState(),
+            colorGrade = com.example.model.ColorGradeState(
+                shadows = com.example.model.ColorWheelValue(220f, 0.85f),
+                highlights = com.example.model.ColorWheelValue(30f, 0.85f),
+                balance = 80f
+            )
+        )
+        assertTrue(
+            "Positive balance should shift midtones warmer (more highlight red) than negative balance",
+            Color.red(posBal.getPixel(6, 6)) > Color.red(negBal.getPixel(6, 6))
+        )
+        assertTrue(
+            "Negative balance should shift midtones cooler (more shadow blue) than positive balance",
+            Color.blue(negBal.getPixel(6, 6)) > Color.blue(posBal.getPixel(6, 6))
+        )
+
+        // 2. ViewModel preset apply, Mix slider update, Reset All, and Undo/Redo
+        val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
+        val vm = com.example.viewmodel.PhotoEditorViewModel(app)
+        val initDeadline = System.currentTimeMillis() + 15_000L
+        while (vm.uiState.value.workingBitmap == null && System.currentTimeMillis() < initDeadline) {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            Thread.sleep(20)
+        }
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+
+        vm.selectTab(com.example.viewmodel.EditorTab.COLOR_GRADE)
+        vm.applyColorGradePreset(com.example.model.ColorGradePreset.TEAL_ORANGE)
+        assertTrue(com.example.model.ColorGradePreset.TEAL_ORANGE.matches(vm.uiState.value.colorGrade))
+        assertEquals(3, vm.uiState.value.colorGrade.editedToneCount())
+
+        vm.updateColorGradeIntensity(0.42f)
+        vm.finishContinuousEdit()
+        assertEquals(0.42f, vm.uiState.value.colorGrade.intensity, 0.005f)
+
+        vm.resetAllColorGrade()
+        assertTrue(vm.uiState.value.colorGrade.isDefault)
+        assertEquals(0, vm.uiState.value.colorGrade.editedToneCount())
+
+        vm.undo()
+        assertEquals(0.42f, vm.uiState.value.colorGrade.intensity, 0.005f)
+        assertEquals(3, vm.uiState.value.colorGrade.editedToneCount())
+
+        vm.undo()
+        assertTrue(com.example.model.ColorGradePreset.TEAL_ORANGE.matches(vm.uiState.value.colorGrade))
+
+        vm.redo()
+        assertEquals(0.42f, vm.uiState.value.colorGrade.intensity, 0.005f)
     }
 }

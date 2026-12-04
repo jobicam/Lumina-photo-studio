@@ -302,6 +302,8 @@ object EffectsProcessor {
 
     /**
      * Applies 3-Way Tonal Color Grading (Shadows, Midtones, Highlights color wheels + Balance + Intensity).
+     * Uses partition-of-unity tonal weights so crossover transitions stay smooth without brightness spikes,
+     * plus gentle toe/shoulder protection on pure black and pure white pixels.
      */
     fun applyColorGradingInPlace(bitmap: Bitmap, colorGrade: ColorGradeState) {
         if (!colorGrade.hasVisibleEffect) return
@@ -310,7 +312,7 @@ object EffectsProcessor {
         val (shR, shG, shB, shL) = wheelToRgbOffset(colorGrade.shadows)
         val (midR, midG, midB, midL) = wheelToRgbOffset(colorGrade.midtones)
         val (hiR, hiG, hiB, hiL) = wheelToRgbOffset(colorGrade.highlights)
-        val balShift = (colorGrade.balance / 100f) * 0.22f
+        val balShift = (colorGrade.balance.coerceIn(-100f, 100f) / 100f) * 0.42f
 
         val width = bitmap.width
         val height = bitmap.height
@@ -326,19 +328,32 @@ object EffectsProcessor {
             val b = (c and 0xFF) / 255f
 
             val rawLum = 0.299f * r + 0.587f * g + 0.114f * b
-            val lum = (rawLum + balShift * rawLum * (1f - rawLum) * 2.5f).coerceIn(0f, 1f)
+            val lum = (rawLum + balShift * rawLum * (1f - rawLum) * 2.2f).coerceIn(0f, 1f)
 
-            val wShadow = (1f - smoothstep(0.05f, 0.58f, lum))
-            val wHighlight = smoothstep(0.42f, 0.95f, lum)
-            val wMidtone = sin(lum * PI.toFloat()).let { it * it }
+            // Partition of unity: wShadow + wMidtone + wHighlight == 1.0f everywhere
+            val wShadow = 1f - smoothstep(0.0f, 0.55f, lum)
+            val wHighlight = smoothstep(0.45f, 1.0f, lum)
+            val wMidtone = (1f - wShadow - wHighlight).coerceAtLeast(0f)
 
-            val deltaR = (wShadow * (shR + shL) + wMidtone * (midR + midL) + wHighlight * (hiR + hiL)) * mix
-            val deltaG = (wShadow * (shG + shL) + wMidtone * (midG + midL) + wHighlight * (hiG + hiL)) * mix
-            val deltaB = (wShadow * (shB + shL) + wMidtone * (midB + midL) + wHighlight * (hiB + hiL)) * mix
+            // Soft protection near extreme black/white so speculars & deep blacks grade cleanly
+            val chromaToe = 0.25f + 0.75f * smoothstep(0.0f, 0.06f, rawLum)
+            val chromaShoulder = 0.25f + 0.75f * (1f - smoothstep(0.94f, 1.0f, rawLum))
+            val chromaEnv = min(chromaToe, chromaShoulder) * mix
 
-            val outR = ((r + deltaR) * 255f).roundToInt().coerceIn(0, 255)
-            val outG = ((g + deltaG) * 255f).roundToInt().coerceIn(0, 255)
-            val outB = ((b + deltaB) * 255f).roundToInt().coerceIn(0, 255)
+            val chromaR = (wShadow * shR + wMidtone * midR + wHighlight * hiR) * chromaEnv
+            val chromaG = (wShadow * shG + wMidtone * midG + wHighlight * hiG) * chromaEnv
+            val chromaB = (wShadow * shB + wMidtone * midB + wHighlight * hiB) * chromaEnv
+
+            val lumDelta = (wShadow * shL + wMidtone * midL + wHighlight * hiL) * mix
+            val softLumDelta = when {
+                lumDelta > 0f -> lumDelta * (0.35f + 0.65f * (1f - rawLum))
+                lumDelta < 0f -> lumDelta * (0.35f + 0.65f * rawLum)
+                else -> 0f
+            }
+
+            val outR = ((r + chromaR + softLumDelta) * 255f).roundToInt().coerceIn(0, 255)
+            val outG = ((g + chromaG + softLumDelta) * 255f).roundToInt().coerceIn(0, 255)
+            val outB = ((b + chromaB + softLumDelta) * 255f).roundToInt().coerceIn(0, 255)
             pixels[i] = (a shl 24) or (outR shl 16) or (outG shl 8) or outB
         }
 
@@ -349,8 +364,8 @@ object EffectsProcessor {
 
     private fun wheelToRgbOffset(wheel: ColorWheelValue): WheelDelta {
         val sat = wheel.saturation.coerceIn(0f, 1f)
-        val lumShift = (wheel.luminance / 100f) * 0.22f
-        if (sat <= 0.001f) {
+        val lumShift = (wheel.luminance.coerceIn(-100f, 100f) / 100f) * 0.24f
+        if (sat <= 0.005f) {
             return WheelDelta(0f, 0f, 0f, lumShift)
         }
         val argb = Color.HSVToColor(floatArrayOf(((wheel.hueDegrees % 360f) + 360f) % 360f, 1f, 1f))
@@ -359,7 +374,7 @@ object EffectsProcessor {
         val hb = Color.blue(argb) / 255f
         // Zero-mean chromatic push so hue wheels shift color cleanly without unwanted brightness clipping
         val mean = (hr + hg + hb) / 3f
-        val gain = sat * 0.36f
+        val gain = (0.24f * sat + 0.14f * sat * sat)
         return WheelDelta(
             r = (hr - mean) * gain,
             g = (hg - mean) * gain,

@@ -932,4 +932,120 @@ class PhotoEditorUnitTest {
             assertTrue(kmStr.isNotBlank())
         }
     }
+
+    @Test
+    fun testCurvesUpgrade_splinePresetsAndBilingualStrings() {
+        // 1. Default 2-point curve and 3-point collinear curve evaluate exact diagonal y == x
+        val twoPt = SingleCurve()
+        assertEquals(0.25f, twoPt.evaluate(0.25f), 0.001f)
+        assertEquals(0.75f, twoPt.evaluate(0.75f), 0.001f)
+
+        val threePtDiagonal = SingleCurve(
+            listOf(CurvePoint(0f, 0f), CurvePoint(0.5f, 0.5f), CurvePoint(1f, 1f))
+        )
+        assertTrue(threePtDiagonal.isLinear())
+        assertEquals(0.25f, threePtDiagonal.evaluate(0.25f), 0.005f)
+        assertEquals(0.75f, threePtDiagonal.evaluate(0.75f), 0.005f)
+
+        // 2. Crisp S-curve deepens shadows (< x) and boosts highlights (> x) monotonically without overshoot
+        val crispS = com.example.model.CurvePreset.CRISP_S.toSingleCurve()
+        assertFalse(crispS.isLinear())
+        assertTrue(com.example.model.CurvePreset.CRISP_S.matches(crispS))
+        assertTrue(crispS.evaluate(0.22f) < 0.22f)
+        assertEquals(0.50f, crispS.evaluate(0.50f), 0.01f)
+        assertTrue(crispS.evaluate(0.78f) > 0.78f)
+
+        val sampled = crispS.sampleNormalized(65)
+        assertEquals(65, sampled.size)
+        for (i in 1 until sampled.size) {
+            assertTrue(
+                "Monotonic S-curve should be non-decreasing at index $i",
+                sampled[i] >= sampled[i - 1] - 0.001f
+            )
+        }
+
+        // 3. Matte Fade lifts blacks (y(0) > 0) and softens whites (y(1) < 1)
+        val fade = com.example.model.CurvePreset.MATTE_FADE.toSingleCurve()
+        val fadeLut = fade.buildLut()
+        assertTrue(fadeLut[0] > 15)
+        assertTrue(fadeLut[255] < 248)
+
+        // 4. CurvesState per-channel tracking and resetAll preserving activeChannel
+        val multi = CurvesState()
+            .copy(activeChannel = com.example.model.CurveChannel.RED)
+            .updateActiveCurve(com.example.model.CurvePreset.SOFT_S.toSingleCurve())
+            .copy(activeChannel = com.example.model.CurveChannel.BLUE)
+            .updateActiveCurve(com.example.model.CurvePreset.HIGH_KEY.toSingleCurve())
+        assertEquals(2, multi.editedChannelCount())
+        val cleared = multi.resetAll()
+        assertTrue(cleared.isDefault)
+        assertEquals(0, cleared.editedChannelCount())
+        assertEquals(com.example.model.CurveChannel.BLUE, cleared.activeChannel)
+
+        // 5. Bilingual EN & KM strings for all CurvePresets and controls
+        val en = com.example.model.AppLanguage.ENGLISH
+        val km = com.example.model.AppLanguage.KHMER
+        com.example.model.CurvePreset.values().forEach { preset ->
+            assertTrue(com.example.util.AppStrings.curvePresetLabel(preset, en).isNotBlank())
+            assertTrue(com.example.util.AppStrings.curvePresetLabel(preset, km).isNotBlank())
+            assertTrue(com.example.util.AppStrings.statusCurvePresetApplied(preset, en).isNotBlank())
+            assertTrue(com.example.util.AppStrings.statusCurvePresetApplied(preset, km).isNotBlank())
+        }
+        assertTrue(com.example.util.AppStrings.curvesResetAllLabel(en).isNotBlank())
+        assertTrue(com.example.util.AppStrings.curvesResetAllLabel(km).isNotBlank())
+        assertTrue(com.example.util.AppStrings.statusAllCurvesReset(en).isNotBlank())
+        assertTrue(com.example.util.AppStrings.statusAllCurvesReset(km).isNotBlank())
+        assertTrue(com.example.util.AppStrings.studioCapabilities(en).contains("2.12.3"))
+    }
+
+    @Test
+    fun testColorGradeUpgrade_presetsAndBilingualStrings() {
+        // 1. All ColorGradePresets produce matching state and preserve activeTone
+        com.example.model.ColorGradePreset.values().forEach { preset ->
+            val state = preset.toColorGradeState(com.example.model.ColorGradeTone.MIDTONES)
+            assertEquals(com.example.model.ColorGradeTone.MIDTONES, state.activeTone)
+            assertTrue("Preset ${preset.name} should match its own output", preset.matches(state))
+            if (preset == com.example.model.ColorGradePreset.NEUTRAL) {
+                assertTrue(state.isDefault)
+                assertFalse(state.hasVisibleEffect)
+                assertEquals(0, state.editedToneCount())
+            } else {
+                assertFalse(state.isDefault)
+                assertTrue(state.hasVisibleEffect)
+                assertTrue(state.editedToneCount() >= 2)
+            }
+        }
+
+        // 2. Luminance-only edit counts as modified & visible effect
+        val lumOnly = com.example.model.ColorGradeState(
+            shadows = com.example.model.ColorWheelValue(hueDegrees = 0f, saturation = 0f, luminance = 25f)
+        )
+        assertFalse(lumOnly.isDefault)
+        assertTrue(lumOnly.hasVisibleEffect)
+        assertEquals(1, lumOnly.editedToneCount())
+
+        // 3. ResetAll preserves activeTone and resets wheels, balance, and intensity
+        val modified = com.example.model.ColorGradePreset.TEAL_ORANGE
+            .toColorGradeState(com.example.model.ColorGradeTone.HIGHLIGHTS)
+            .copy(balance = 42f, intensity = 0.55f)
+        val reset = modified.resetAll()
+        assertTrue(reset.isDefault)
+        assertEquals(0f, reset.balance, 0.001f)
+        assertEquals(1.0f, reset.intensity, 0.001f)
+        assertEquals(com.example.model.ColorGradeTone.HIGHLIGHTS, reset.activeTone)
+
+        // 4. Bilingual EN & KM strings for Grade presets, Mix, and status messages
+        val en = com.example.model.AppLanguage.ENGLISH
+        val km = com.example.model.AppLanguage.KHMER
+        com.example.model.ColorGradePreset.values().forEach { preset ->
+            assertTrue(com.example.util.AppStrings.colorGradePresetLabel(preset, en).isNotBlank())
+            assertTrue(com.example.util.AppStrings.colorGradePresetLabel(preset, km).isNotBlank())
+            assertTrue(com.example.util.AppStrings.statusColorGradePresetApplied(preset, en).isNotBlank())
+            assertTrue(com.example.util.AppStrings.statusColorGradePresetApplied(preset, km).isNotBlank())
+        }
+        assertTrue(com.example.util.AppStrings.colorGradeIntensity(en).isNotBlank())
+        assertTrue(com.example.util.AppStrings.colorGradeIntensity(km).isNotBlank())
+        assertTrue(com.example.util.AppStrings.statusColorGradeResetAll(en).isNotBlank())
+        assertTrue(com.example.util.AppStrings.statusColorGradeResetAll(km).isNotBlank())
+    }
 }

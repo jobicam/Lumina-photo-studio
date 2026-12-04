@@ -480,10 +480,9 @@ fun PhotoEditorScreen(
                     )
                     val drawerHeight by animateDpAsState(
                         targetValue = when (uiState.activeTab) {
-                            EditorTab.CURVES, EditorTab.COLOR_GRADE -> 296.dp
-                            EditorTab.CROP -> 324.dp
+                            EditorTab.COLOR_GRADE -> 336.dp
+                            EditorTab.CURVES, EditorTab.CROP, EditorTab.STAMPS -> 324.dp
                             EditorTab.RETOUCH -> 304.dp
-                            EditorTab.STAMPS -> 324.dp
                             EditorTab.ADJUST -> if (
                                 uiState.activeAdjustCategory == com.example.model.AdjustCategory.EFFECTS &&
                                 (uiState.adjustments.backgroundBlur > 0f || uiState.adjustments.motionBlurIntensity > 0f)
@@ -598,6 +597,8 @@ fun PhotoEditorScreen(
                                 onResetAll = { viewModel.resetAllColorGrade() },
                                 lang = lang,
                                 hapticFeedback = hapticsEnabled,
+                                onIntensityChanged = { viewModel.updateColorGradeIntensity(it) },
+                                onApplyPreset = { viewModel.applyColorGradePreset(it) },
                                 onEditFinished = { viewModel.finishContinuousEdit() }
                             )
                             EditorTab.CURVES -> CurvesPanel(
@@ -606,6 +607,10 @@ fun PhotoEditorScreen(
                                 onCurveChanged = { viewModel.updateActiveCurve(it) },
                                 onResetChannel = { viewModel.resetActiveCurve() },
                                 lang = lang,
+                                histogram = uiState.curvesHistogram,
+                                hapticFeedback = hapticsEnabled,
+                                onApplyPreset = { viewModel.applyCurvePreset(it) },
+                                onResetAll = { viewModel.resetAllCurves() },
                                 onEditFinished = { viewModel.finishContinuousEdit() }
                             )
                             EditorTab.HSL -> HslPanel(

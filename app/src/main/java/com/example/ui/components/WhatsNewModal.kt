@@ -224,7 +224,7 @@ fun WhatsNewModal(
                 }
             }
 
-            // Section 1: CURRENT VERSION HIGHLIGHT (v2.12.1)
+            // Section 1: CURRENT VERSION HIGHLIGHT (v2.12.3)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -235,14 +235,14 @@ fun WhatsNewModal(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
-                    imageVector = Icons.Default.Speed,
+                    imageVector = Icons.Default.Palette,
                     contentDescription = null,
                     tint = AccentCyan,
                     modifier = Modifier.size(14.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = if (isKhmer) "កំណែថ្មី v$versionName (Build $versionCode) — កែបញ្ហា & បង្កើនភាពរលូន" else "What's New in v$versionName — Fixes & Smooth Experience",
+                    text = if (isKhmer) "កំណែថ្មី v$versionName (Build $versionCode) — ពណ៌ភាពយន្ត Grade កម្រិត Pro" else "What's New in v$versionName — Pro Color Grade & Fixes",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     color = AccentCyan
@@ -253,33 +253,33 @@ fun WhatsNewModal(
 
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 WhatsNewItem(
-                    icon = Icons.Default.Speed,
+                    icon = Icons.Default.Palette,
                     iconTint = AccentCyan,
-                    title = if (isKhmer) "ការអូសកែពន្លឺ ខ្សែកោង & ផ្ទាំងរូប 60fps រលូនជាងមុន" else "60fps Frame-Paced Sliders & Canvas Fast-Path",
+                    title = if (isKhmer) "កង់ពណ៌រលូន & សញ្ញាបង្ហាញកម្រិត Hue/Sat ផ្ទាល់" else "Smooth Tonal Wheel, Ghost Harmony & Live Readout",
                     description = if (isKhmer)
-                        "កាត់បន្ថយការគណនាស្ទួនពេលអូស Slider ខ្សែកោង និងពណ៌ រួមទាំងរក្សាទុក ImageBitmap ដើម្បីឱ្យផ្ទាំងរូបភាព និងកាមេរ៉ារលូនឥតទាក់។"
+                        "ជួសជុលបញ្ហាដាច់ពេលអូសកង់ពណ៌ ចុចពីរដងដើម្បីកំណត់កណ្ដាល បង្ហាញចំណុចពណ៌ផ្សេងនៅលើកង់ និងលេខ Hue°/Sat% ពេលអូស។"
                     else
-                        "Frame-paced render coalescing during slider drags, zero-overhead neutral render fast-path, and memoized ImageBitmaps across Canvas, Home compare, and Camera filters."
+                        "Fixed mid-drag gesture drops & DPI offset, added double-tap-to-center, inactive tone harmony dots, neutral wheel calibration, and live Hue°/Sat% badges."
                 )
 
                 WhatsNewItem(
-                    icon = Icons.Default.AutoFixHigh,
+                    icon = Icons.Default.Tune,
                     iconTint = AccentAmber,
-                    title = if (isKhmer) "កែបញ្ហា Magic Enhance & ការរាប់ចំនួនកែសម្រួល" else "Magic Enhance Stability & Edit State Sync Fixes",
+                    title = if (isKhmer) "រូបមន្តតុល្យភាពពណ៌ថ្មី & គ្រាប់រំកិល Mix 0–100%" else "Normalized Grading Engine & Global Mix Slider",
                     description = if (isKhmer)
-                        "ការពារការចុច Magic Enhance ផ្ទួនៗ កាត់បន្ថយការប្រើ RAM ពាក់កណ្តាល និងធ្វើឱ្យ Reset All Edits ស្គាល់ការកាត់ និងបង្វិលរូបភាពត្រឹមត្រូវ។"
+                        "តុល្យភាពស្រមោល/ពន្លឺកាន់តែច្បាស់ រក្សាពន្លឺខ្មៅសុទ្ធ និងសសុទ្ធមិនឱ្យស្លេក រួមជាមួយគ្រាប់រំកិល Mix សម្រាប់លៃតម្រូវកម្រិតលាយទូទៅ។"
                     else
-                        "Guards rapid Magic Enhance double-taps, clears state properly when applying custom presets, cuts enhance memory in half, and syncs Crop/Rotate with Reset All Edits."
+                        "Partition-of-unity tonal weights eliminate midtone spikes, protect pure blacks & highlights, sharpen Balance response, and expose a global Mix strength slider."
                 )
 
                 WhatsNewItem(
-                    icon = Icons.Default.PhotoCamera,
+                    icon = Icons.Default.AutoAwesome,
                     iconTint = AccentPurple,
-                    title = if (isKhmer) "កាមេរ៉ាផ្ដោត AF/AE & គូស Retouch កាន់តែរលូន" else "Camera Focus Lock Fix & Smoother Retouch Strokes",
+                    title = if (isKhmer) "ម៉ូដពណ៌ភាពយន្ត ១-ចុច & សញ្ញាកែពន្លឺ" else "1-Tap Cinematic Grade Looks & Value Reset",
                     description = if (isKhmer)
-                        "ដោះស្រាយបញ្ហារង្វង់ចុចផ្ដោតពេលចុចលឿន ការពារប៊ូតុងថតពីការជាប់គាំង និងបន្សុទ្ធចំណុចអូសម្រាមដៃក្នុង Retouch។"
+                        "បន្ថែមម៉ូដពណ៌ភ្លាមៗ (Teal & Amber, Golden Hour, Nordic Cool, Warm Film, Noir Split) និងចុចលើលេខដើម្បីសម្អាត។"
                     else
-                        "Prevents stale focus callbacks on rapid taps, hardens shutter recovery, and filters redundant sub-pixel retouch drag samples for cleaner strokes."
+                        "Instant Grade presets (Teal & Amber, Golden Hour, Nordic Cool, Warm Film, Noir Split), luminance-edit dot indicators, and tap-to-reset slider values."
                 )
             }
 
@@ -335,6 +335,20 @@ fun WhatsNewModal(
                 Column {
                     Spacer(modifier = Modifier.height(10.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        WhatsNewItem(
+                            icon = Icons.AutoMirrored.Filled.ShowChart,
+                            iconTint = AccentCyan,
+                            title = "v2.12.2: Pro Tone Curves & Live Histogram",
+                            description = "Fritsch-Carlson monotonic cubic spline engine, 64-bin per-channel histogram backdrop, ghost channel overlays, 1-tap Curve Presets, live In → Out coordinates, and Reset All Channels."
+                        )
+
+                        WhatsNewItem(
+                            icon = Icons.Default.Speed,
+                            iconTint = AccentCyan,
+                            title = "v2.12.1: Stability & 60fps Smoothness",
+                            description = "Frame-paced 60fps slider coalescing, neutral fast-path rendering, memoized ImageBitmaps across Canvas/Home/Camera, Magic Enhance race fix, and Reset All Edits geometry tracking."
+                        )
+
                         WhatsNewItem(
                             icon = Icons.Default.PhotoCamera,
                             iconTint = AccentCyan,

@@ -14,6 +14,7 @@ import com.example.model.AdjustCategory
 import com.example.model.AdjustmentState
 import com.example.model.ApkDownloadState
 import com.example.model.AppLanguage
+import com.example.model.ColorGradePreset
 import com.example.model.ColorGradeState
 import com.example.model.ColorGradeTone
 import com.example.model.ColorWheelValue
@@ -21,6 +22,7 @@ import com.example.model.CropAspectRatio
 import com.example.model.CropGridStyle
 import com.example.model.CropRect
 import com.example.model.CurveChannel
+import com.example.model.CurvePreset
 import com.example.model.CurvesState
 import com.example.model.CustomPreset
 import com.example.model.ExportFormat
@@ -28,6 +30,7 @@ import com.example.model.FilterBrowserMode
 import com.example.model.FilterPreset
 import com.example.model.FilterPresets
 import com.example.model.FrameStyle
+import com.example.model.HistogramData
 import com.example.model.HslChannelAdjustment
 import com.example.model.HslColorChannel
 import com.example.model.HslState
@@ -128,6 +131,7 @@ data class EditorUiState(
     val adjustments: AdjustmentState = AdjustmentState(),
     val colorGrade: ColorGradeState = ColorGradeState(),
     val curves: CurvesState = CurvesState(),
+    val curvesHistogram: HistogramData? = null,
     val hsl: HslState = HslState(),
     val customPresets: List<CustomPreset> = emptyList(),
     val availableLuts: List<Lut3D> = emptyList(),
@@ -200,6 +204,9 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
 
     private var renderJob: Job? = null
     private var enhanceJob: Job? = null
+    private var histogramJob: Job? = null
+    private var photoLoadJob: Job? = null
+    private var lastHistogramBitmap: Bitmap? = null
     private var updateCheckJob: Job? = null
     private var apkDownloadJob: Job? = null
     private val bitmapMutex = Mutex()
@@ -352,6 +359,8 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
         }
         if (screen == AppScreen.SETTINGS) {
             calculateCacheSize()
+        } else if (screen == AppScreen.EDITOR && _uiState.value.activeTab == EditorTab.CURVES) {
+            refreshCurvesHistogramIfNeeded()
         }
     }
 
@@ -583,36 +592,42 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
         autoNavigate: Boolean = true,
         initialTab: EditorTab = EditorTab.FILTERS
     ) {
-        viewModelScope.launch {
+        photoLoadJob?.cancel()
+        photoLoadJob = viewModelScope.launch {
             _uiState.update { it.copy(isProcessing = true) }
-            val result = withContext(Dispatchers.IO) {
-                val resId = if (isPortrait) R.drawable.sample_portrait else R.drawable.sample_landscape
-                val rawBmp = BitmapFactory.decodeResource(getApplication<Application>().resources, resId)
-                if (rawBmp != null) {
-                    val maxDim = _uiState.value.settings.maxResolution
-                    val scaled = BitmapProcessor.downscaleIfNeeded(rawBmp, maxDim)
-                    if (scaled !== rawBmp && !rawBmp.isRecycled) {
-                        rawBmp.recycle()
+            try {
+                val result = withContext(Dispatchers.IO) {
+                    val resId = if (isPortrait) R.drawable.sample_portrait else R.drawable.sample_landscape
+                    val rawBmp = BitmapFactory.decodeResource(getApplication<Application>().resources, resId)
+                    if (rawBmp != null) {
+                        val maxDim = _uiState.value.settings.maxResolution
+                        val scaled = BitmapProcessor.downscaleIfNeeded(rawBmp, maxDim)
+                        if (scaled !== rawBmp && !rawBmp.isRecycled) {
+                            rawBmp.recycle()
+                        }
+                        scaled
+                    } else {
+                        null
                     }
-                    scaled
-                } else {
-                    null
                 }
+                ensureActive()
+                if (result != null) {
+                    setNewInitialBitmap(
+                        bitmap = result,
+                        autoNavigate = autoNavigate,
+                        initialTab = initialTab,
+                        sessionSource = if (isPortrait) PhotoSessionSource.SAMPLE_PORTRAIT else PhotoSessionSource.SAMPLE_LANDSCAPE
+                    )
+                }
+            } finally {
+                _uiState.update { it.copy(isProcessing = false) }
             }
-            if (result != null) {
-                setNewInitialBitmap(
-                    bitmap = result,
-                    autoNavigate = autoNavigate,
-                    initialTab = initialTab,
-                    sessionSource = if (isPortrait) PhotoSessionSource.SAMPLE_PORTRAIT else PhotoSessionSource.SAMPLE_LANDSCAPE
-                )
-            }
-            _uiState.update { it.copy(isProcessing = false) }
         }
     }
 
     fun loadFromUri(uri: Uri) {
-        viewModelScope.launch {
+        photoLoadJob?.cancel()
+        photoLoadJob = viewModelScope.launch {
             _uiState.update { it.copy(isProcessing = true) }
             try {
                 val loaded = withContext(Dispatchers.IO) {
@@ -696,27 +711,32 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
         initialFilterIntensity: Float = 1.0f,
         initialStamp: StudioStampState = StudioStampState()
     ) {
-        viewModelScope.launch {
+        photoLoadJob?.cancel()
+        photoLoadJob = viewModelScope.launch {
             _uiState.update { it.copy(isProcessing = true) }
-            val loaded = withContext(Dispatchers.Default) {
-                val maxDim = _uiState.value.settings.maxResolution
-                BitmapProcessor.downscaleIfNeeded(bitmap, maxDim)
+            try {
+                val loaded = withContext(Dispatchers.Default) {
+                    val maxDim = _uiState.value.settings.maxResolution
+                    BitmapProcessor.downscaleIfNeeded(bitmap, maxDim)
+                }
+                ensureActive()
+                if (initialStamp.hasVisibleEffect && initialStamp.label.isNotBlank()) {
+                    prefs.edit().putString("stamp_saved_label", initialStamp.label.trim().take(28)).apply()
+                }
+                setNewInitialBitmap(
+                    bitmap = loaded,
+                    autoNavigate = true,
+                    initialPreset = initialPreset,
+                    initialFilterIntensity = initialFilterIntensity,
+                    initialStamp = initialStamp,
+                    sessionSource = PhotoSessionSource.CAMERA
+                )
+                if (initialPreset != FilterPresets.NONE || initialStamp.hasVisibleEffect) {
+                    triggerRender()
+                }
+            } finally {
+                _uiState.update { it.copy(isProcessing = false) }
             }
-            if (initialStamp.hasVisibleEffect && initialStamp.label.isNotBlank()) {
-                prefs.edit().putString("stamp_saved_label", initialStamp.label.trim().take(28)).apply()
-            }
-            setNewInitialBitmap(
-                bitmap = loaded,
-                autoNavigate = true,
-                initialPreset = initialPreset,
-                initialFilterIntensity = initialFilterIntensity,
-                initialStamp = initialStamp,
-                sessionSource = PhotoSessionSource.CAMERA
-            )
-            if (initialPreset != FilterPresets.NONE || initialStamp.hasVisibleEffect) {
-                triggerRender()
-            }
-            _uiState.update { it.copy(isProcessing = false) }
         }
     }
 
@@ -731,6 +751,8 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
     ) {
         renderJob?.cancel()
         enhanceJob?.cancel()
+        histogramJob?.cancel()
+        lastHistogramBitmap = null
         undoStack.clear()
         redoStack.clear()
         continuousEditSnapshotted = false
@@ -751,6 +773,7 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
                 activeLut = null,
                 lutIntensity = 1.0f,
                 curves = CurvesState(),
+                curvesHistogram = null,
                 hsl = HslState(),
                 transform = TransformState(),
                 selectedCropRatio = CropAspectRatio.FREE,
@@ -782,6 +805,9 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
                 currentScreen = if (autoNavigate) AppScreen.EDITOR else it.currentScreen,
                 statusMessage = if (autoNavigate) AppStrings.statusPhotoReady(lang) else null
             )
+        }
+        if (initialTab == EditorTab.CURVES) {
+            refreshCurvesHistogramIfNeeded()
         }
     }
 
@@ -962,6 +988,9 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
                 activeTab = tab,
                 isSplitView = if (tab == EditorTab.RETOUCH || tab == EditorTab.CROP) false else it.isSplitView
             )
+        }
+        if (tab == EditorTab.CURVES) {
+            refreshCurvesHistogramIfNeeded()
         }
     }
 
@@ -1329,12 +1358,57 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
         triggerRender(coalesce = true)
     }
 
+    fun applyCurvePreset(preset: CurvePreset) {
+        continuousEditSnapshotted = false
+        val current = _uiState.value.curves.getActiveCurve()
+        if (preset.matches(current)) return
+        val lang = _uiState.value.settings.appLanguage
+        pushHistory()
+        _uiState.update {
+            it.copy(
+                curves = it.curves.updateActiveCurve(preset.toSingleCurve()),
+                statusMessage = AppStrings.statusCurvePresetApplied(preset, lang)
+            )
+        }
+        triggerRender()
+    }
+
     fun resetActiveCurve() {
         continuousEditSnapshotted = false
         if (_uiState.value.curves.getActiveCurve().isLinear()) return
         pushHistory()
         _uiState.update { it.copy(curves = it.curves.resetActiveCurve()) }
         triggerRender()
+    }
+
+    fun resetAllCurves() {
+        continuousEditSnapshotted = false
+        if (_uiState.value.curves.isDefault) return
+        val lang = _uiState.value.settings.appLanguage
+        pushHistory()
+        _uiState.update {
+            it.copy(
+                curves = it.curves.resetAll(),
+                statusMessage = AppStrings.statusAllCurvesReset(lang)
+            )
+        }
+        triggerRender()
+    }
+
+    private fun refreshCurvesHistogramIfNeeded() {
+        val working = _uiState.value.workingBitmap ?: return
+        if (working.isRecycled) return
+        if (working === lastHistogramBitmap && _uiState.value.curvesHistogram != null) return
+
+        histogramJob?.cancel()
+        histogramJob = viewModelScope.launch {
+            val hist = withContext(Dispatchers.Default) {
+                if (working.isRecycled) null else BitmapProcessor.calculateHistogram(working)
+            } ?: return@launch
+            ensureActive()
+            lastHistogramBitmap = working
+            _uiState.update { it.copy(curvesHistogram = hist) }
+        }
     }
 
     // --- COLOUR GRADE (3-Way Tonal Wheels) ---
@@ -1355,6 +1429,27 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
         triggerRender(coalesce = true)
     }
 
+    fun updateColorGradeIntensity(intensity: Float) {
+        beginContinuousEdit()
+        _uiState.update { it.copy(colorGrade = it.colorGrade.copy(intensity = intensity.coerceIn(0f, 1f))) }
+        triggerRender(coalesce = true)
+    }
+
+    fun applyColorGradePreset(preset: ColorGradePreset) {
+        continuousEditSnapshotted = false
+        val current = _uiState.value.colorGrade
+        if (preset.matches(current)) return
+        val lang = _uiState.value.settings.appLanguage
+        pushHistory()
+        _uiState.update {
+            it.copy(
+                colorGrade = preset.toColorGradeState(current.activeTone),
+                statusMessage = AppStrings.statusColorGradePresetApplied(preset, lang)
+            )
+        }
+        triggerRender()
+    }
+
     fun resetActiveColorWheel() {
         continuousEditSnapshotted = false
         if (_uiState.value.colorGrade.getActiveWheel().isDefault) return
@@ -1366,8 +1461,14 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
     fun resetAllColorGrade() {
         continuousEditSnapshotted = false
         if (_uiState.value.colorGrade.isDefault) return
+        val lang = _uiState.value.settings.appLanguage
         pushHistory()
-        _uiState.update { it.copy(colorGrade = ColorGradeState(activeTone = it.colorGrade.activeTone)) }
+        _uiState.update {
+            it.copy(
+                colorGrade = it.colorGrade.resetAll(),
+                statusMessage = AppStrings.statusColorGradeResetAll(lang)
+            )
+        }
         triggerRender()
     }
 
@@ -2028,6 +2129,9 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
 
             _uiState.update {
                 it.copy(displayBitmap = rendered)
+            }
+            if (state.activeTab == EditorTab.CURVES && working !== lastHistogramBitmap) {
+                refreshCurvesHistogramIfNeeded()
             }
         }
     }
