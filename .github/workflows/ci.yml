@@ -37,6 +37,22 @@ jobs:
             mkdir -p "$SDK_ROOT"
           fi
 
+          install_cmdline_tools() {
+            mkdir -p "$SDK_ROOT/cmdline-tools"
+            curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o /tmp/cmdline-tools.zip
+            rm -rf /tmp/cmdline-tools-unpack
+            unzip -q /tmp/cmdline-tools.zip -d /tmp/cmdline-tools-unpack
+            rm -rf "$SDK_ROOT/cmdline-tools/latest"
+            mv /tmp/cmdline-tools-unpack/cmdline-tools "$SDK_ROOT/cmdline-tools/latest"
+            rm -rf /tmp/cmdline-tools.zip /tmp/cmdline-tools-unpack
+            SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          }
+
+          if [ -n "$(find "$SDK_ROOT" -maxdepth 2 ! -writable -print -quit 2>/dev/null)" ]; then
+            sudo chown -R "$(id -un):$(id -gn)" "$SDK_ROOT" || true
+          fi
+          mkdir -p "$SDK_ROOT/licenses"
+
           SDKMANAGER=""
           for candidate in \
             "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" \
@@ -49,32 +65,22 @@ jobs:
           done
 
           if [ -z "$SDKMANAGER" ]; then
-            mkdir -p "$SDK_ROOT/cmdline-tools"
-            curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o /tmp/cmdline-tools.zip
-            unzip -q /tmp/cmdline-tools.zip -d /tmp/cmdline-tools-unpack
-            rm -rf "$SDK_ROOT/cmdline-tools/latest"
-            mv /tmp/cmdline-tools-unpack/cmdline-tools "$SDK_ROOT/cmdline-tools/latest"
-            rm -rf /tmp/cmdline-tools.zip /tmp/cmdline-tools-unpack
-            SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+            install_cmdline_tools
           fi
 
-          if [ ! -w "$SDK_ROOT" ] || { [ -d "$SDK_ROOT/licenses" ] && [ ! -w "$SDK_ROOT/licenses" ]; } || { [ -d "$SDK_ROOT/platforms" ] && [ ! -w "$SDK_ROOT/platforms" ]; }; then
-            sudo chown -R "$(id -un):$(id -gn)" "$SDK_ROOT"
+          set +o pipefail
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null 2>&1 || true
+          if ! yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platform-tools" "platforms;android-36.1" "build-tools;36.0.0"; then
+            install_cmdline_tools
+            yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null 2>&1 || true
+            yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platform-tools" "platforms;android-36.1" "build-tools;36.0.0"
           fi
-          mkdir -p "$SDK_ROOT/licenses"
+          set -o pipefail
 
           echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
           echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
           echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
-
-          set +o pipefail
-          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null 2>&1 || true
-          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" \
-            "platform-tools" \
-            "platforms;android-36.1" \
-            "build-tools;36.0.0"
-          set -o pipefail
 
       - name: Prepare signing keystore
         env:
@@ -93,7 +99,13 @@ jobs:
 
       - name: Run unit tests & build debug APK
         run: |
-          gradle :app:testDebugUnitTest :app:assembleDebug \
+          if command -v gradle >/dev/null 2>&1; then
+            GRADLE_CMD="gradle"
+          else
+            chmod +x gradlew
+            GRADLE_CMD="./gradlew"
+          fi
+          "$GRADLE_CMD" :app:testDebugUnitTest :app:assembleDebug \
             --no-daemon \
             --stacktrace \
             -Dorg.gradle.jvmargs="-Xmx2560m -Dfile.encoding=UTF-8" \

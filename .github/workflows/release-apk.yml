@@ -4,6 +4,7 @@ on:
   push:
     tags:
       - 'v*'
+      - 'V*'
     branches:
       - main
       - master
@@ -25,9 +26,15 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: release-apk-${{ github.repository }}
+  cancel-in-progress: false
+
 jobs:
   check-trigger:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     outputs:
       should_release: ${{ steps.check.outputs.should_release }}
     steps:
@@ -38,22 +45,44 @@ jobs:
 
       - name: Determine whether to publish release
         id: check
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ "${{ github.ref_type }}" = "tag" ]; then
+            echo "Triggering release: event=${{ github.event_name }}, ref_type=${{ github.ref_type }}, ref=${{ github.ref_name }}"
             echo "should_release=true" >> "$GITHUB_OUTPUT"
             exit 0
+          fi
+
+          VER_NAME=$(jq -r '.versionName // empty' version.json 2>/dev/null || true)
+          TAG_NAME=""
+          if [ -n "$VER_NAME" ]; then
+            TAG_NAME="v${VER_NAME#[vV]}"
           fi
 
           BEFORE="${{ github.event.before }}"
           if [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
             CHANGED=$(git diff --name-only "$BEFORE" "${{ github.sha }}")
           else
-            CHANGED=$(git diff-tree --no-commit-id --name-only -r "${{ github.sha }}")
+            # --root and -m ensure initial commits and merge commits report changed files properly
+            CHANGED=$(git diff-tree --root -m --no-commit-id --name-only -r "${{ github.sha }}")
           fi
 
-          if echo "$CHANGED" | grep -qx 'version.json'; then
+          RELEASE_EXISTS="false"
+          if [ -n "$TAG_NAME" ]; then
+            if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+              RELEASE_EXISTS="true"
+            fi
+          fi
+
+          if echo "$CHANGED" | grep -Eqx 'version\.json|app/build\.gradle\.kts'; then
+            echo "Triggering release: version file changed in push ($TAG_NAME)."
+            echo "should_release=true" >> "$GITHUB_OUTPUT"
+          elif [ -n "$TAG_NAME" ] && [ "$RELEASE_EXISTS" = "false" ]; then
+            echo "Triggering release: release $TAG_NAME does not exist yet on GitHub."
             echo "should_release=true" >> "$GITHUB_OUTPUT"
           else
+            echo "Skipping release: $TAG_NAME already published and version files did not change."
             echo "should_release=false" >> "$GITHUB_OUTPUT"
           fi
 
@@ -84,6 +113,23 @@ jobs:
             mkdir -p "$SDK_ROOT"
           fi
 
+          install_cmdline_tools() {
+            echo "Downloading latest Android command-line tools..."
+            mkdir -p "$SDK_ROOT/cmdline-tools"
+            curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o /tmp/cmdline-tools.zip
+            rm -rf /tmp/cmdline-tools-unpack
+            unzip -q /tmp/cmdline-tools.zip -d /tmp/cmdline-tools-unpack
+            rm -rf "$SDK_ROOT/cmdline-tools/latest"
+            mv /tmp/cmdline-tools-unpack/cmdline-tools "$SDK_ROOT/cmdline-tools/latest"
+            rm -rf /tmp/cmdline-tools.zip /tmp/cmdline-tools-unpack
+            SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          }
+
+          if [ -n "$(find "$SDK_ROOT" -maxdepth 2 ! -writable -print -quit 2>/dev/null)" ]; then
+            sudo chown -R "$(id -un):$(id -gn)" "$SDK_ROOT" || true
+          fi
+          mkdir -p "$SDK_ROOT/licenses"
+
           SDKMANAGER=""
           for candidate in \
             "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" \
@@ -96,36 +142,23 @@ jobs:
           done
 
           if [ -z "$SDKMANAGER" ]; then
-            echo "sdkmanager not found; downloading Android command-line tools..."
-            mkdir -p "$SDK_ROOT/cmdline-tools"
-            curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o /tmp/cmdline-tools.zip
-            unzip -q /tmp/cmdline-tools.zip -d /tmp/cmdline-tools-unpack
-            rm -rf "$SDK_ROOT/cmdline-tools/latest"
-            mv /tmp/cmdline-tools-unpack/cmdline-tools "$SDK_ROOT/cmdline-tools/latest"
-            rm -rf /tmp/cmdline-tools.zip /tmp/cmdline-tools-unpack
-            SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+            install_cmdline_tools
           fi
 
-          if [ ! -w "$SDK_ROOT" ] || { [ -d "$SDK_ROOT/licenses" ] && [ ! -w "$SDK_ROOT/licenses" ]; } || { [ -d "$SDK_ROOT/platforms" ] && [ ! -w "$SDK_ROOT/platforms" ]; }; then
-            sudo chown -R "$(id -un):$(id -gn)" "$SDK_ROOT"
+          set +o pipefail
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null 2>&1 || true
+          if ! yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platform-tools" "platforms;android-36.1" "build-tools;36.0.0"; then
+            echo "Preinstalled sdkmanager failed; refreshing command-line tools and retrying..."
+            install_cmdline_tools
+            yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null 2>&1 || true
+            yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platform-tools" "platforms;android-36.1" "build-tools;36.0.0"
           fi
-          mkdir -p "$SDK_ROOT/licenses"
+          set -o pipefail
 
           echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
           echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
           echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
-
-          echo "Using sdkmanager: $SDKMANAGER"
-          "$SDKMANAGER" --version || true
-
-          set +o pipefail
-          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null 2>&1 || true
-          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" \
-            "platform-tools" \
-            "platforms;android-36.1" \
-            "build-tools;36.0.0"
-          set -o pipefail
 
           ls -la "$SDK_ROOT/platforms" "$SDK_ROOT/build-tools"
 
@@ -164,7 +197,13 @@ jobs:
 
       - name: Run unit tests & build APK
         run: |
-          gradle :app:testDebugUnitTest :app:assembleDebug \
+          if command -v gradle >/dev/null 2>&1; then
+            GRADLE_CMD="gradle"
+          else
+            chmod +x gradlew
+            GRADLE_CMD="./gradlew"
+          fi
+          "$GRADLE_CMD" :app:testDebugUnitTest :app:assembleDebug \
             --no-daemon \
             --stacktrace \
             -Dorg.gradle.jvmargs="-Xmx2560m -Dfile.encoding=UTF-8" \
@@ -179,19 +218,27 @@ jobs:
           else
             VER_NAME=$(jq -r '.versionName // empty' version.json)
             if [ -n "$VER_NAME" ]; then
-              RAW_TAG="v${VER_NAME#v}"
+              RAW_TAG="v${VER_NAME#[vV]}"
             else
               RAW_TAG=""
             fi
           fi
           TAG_NAME=$(echo "$RAW_TAG" | tr -d '[:space:]')
+          if [ "${{ github.ref_type }}" != "tag" ] && [ -n "$TAG_NAME" ]; then
+            TAG_NAME="v${TAG_NAME#[vV]}"
+          fi
           if [ -z "$TAG_NAME" ]; then
             echo "Error: Could not resolve release tag name." >&2
             exit 1
           fi
 
           RAW_APK_NAME="${{ github.event.inputs.apk_name }}"
-          APK_NAME=$(basename "$(echo "$RAW_APK_NAME" | tr -d '\r\n' | xargs | tr ' ' '-')")
+          CLEAN_APK_INPUT=$(echo "$RAW_APK_NAME" | tr -d '\r\n' | xargs | tr ' ' '-')
+          if [ -n "$CLEAN_APK_INPUT" ]; then
+            APK_NAME=$(basename "$CLEAN_APK_INPUT")
+          else
+            APK_NAME="LuminaPhoto.apk"
+          fi
           if [ -z "$APK_NAME" ] || [ "$APK_NAME" = "." ] || [ "$APK_NAME" = ".." ]; then
             APK_NAME="LuminaPhoto.apk"
           fi
