@@ -323,8 +323,8 @@ class PhotoEditorRobolectricTest {
         assertEquals("https://example.com/version.json", state.settings.updateFeedUrl)
         assertEquals("2.4.0", state.upgradedFromVersion)
         assertEquals(BuildConfig.VERSION_CODE, settingsPrefs.getInt("last_migrated_version_code", 0))
-        assertEquals("2.12.3", BuildConfig.VERSION_NAME)
-        assertEquals(22, BuildConfig.VERSION_CODE)
+        assertEquals("2.12.4", BuildConfig.VERSION_NAME)
+        assertEquals(23, BuildConfig.VERSION_CODE)
     }
 
     @Test
@@ -1608,5 +1608,150 @@ class PhotoEditorRobolectricTest {
 
         vm.redo()
         assertEquals(0.42f, vm.uiState.value.colorGrade.intensity, 0.005f)
+    }
+
+    @Test
+    fun testV2124_performancePipelinesAndPreviewProxy() {
+        // 1. Preview proxy downscales >1080px images and preserves <=1080px images
+        val largeSrc = Bitmap.createBitmap(1600, 1200, Bitmap.Config.ARGB_8888)
+        largeSrc.eraseColor(Color.rgb(90, 120, 160))
+        val proxy = BitmapProcessor.createPreviewProxy(largeSrc, maxDimension = 1080)
+        assertEquals(1080, proxy.width)
+        assertEquals(810, proxy.height)
+
+        val smallSrc = Bitmap.createBitmap(800, 600, Bitmap.Config.ARGB_8888)
+        assertTrue(BitmapProcessor.createPreviewProxy(smallSrc, maxDimension = 1080) === smallSrc)
+
+        // 2. Row-strided histogram & magic enhance on >250,000 pixel bitmap (600x500 = 300,000px)
+        val hugeBmp = Bitmap.createBitmap(600, 500, Bitmap.Config.ARGB_8888)
+        hugeBmp.eraseColor(Color.rgb(65, 85, 110))
+        val hist = BitmapProcessor.calculateHistogram(hugeBmp)
+        assertEquals(256, hist.luminance.size)
+        assertTrue("Strided histogram should populate non-zero bins", hist.luminance.sum() > 0)
+        val autoAdj = BitmapProcessor.computeMagicEnhance(hugeBmp)
+        assertTrue("Magic Enhance should lift underexposed 600x500 frame", autoAdj.exposure > 0f || autoAdj.shadows > 0f)
+
+        // 3. Fast inline Kotlin HSV + 1024-entry Color Grade LUT rendering
+        val hslTestBmp = Bitmap.createBitmap(20, 20, Bitmap.Config.ARGB_8888)
+        hslTestBmp.eraseColor(Color.rgb(220, 40, 40)) // vivid red
+        val hslShifted = BitmapProcessor.renderAdjustments(
+            source = hslTestBmp,
+            adjustments = AdjustmentState(),
+            hsl = com.example.model.HslState(
+                activeChannel = com.example.model.HslColorChannel.RED
+            ).updateActiveAdjustment(
+                com.example.model.HslChannelAdjustment(hue = 100f, saturation = 10f)
+            )
+        )
+        val shiftedPx = hslShifted.getPixel(10, 10)
+        assertTrue(
+            "Positive Red hue shift should increase green channel toward orange/yellow",
+            Color.green(shiftedPx) > Color.green(hslTestBmp.getPixel(10, 10)) + 25
+        )
+
+        // 4. Retouch fast HSV Teeth Whiten & Eye Pop + Portrait Skin Smoothing
+        val teethBmp = Bitmap.createBitmap(48, 48, Bitmap.Config.ARGB_8888)
+        for (y in 0 until 48) {
+            for (x in 0 until 48) {
+                // Left half warm yellow enamel, right half red lip shield
+                val px = if (x < 24) Color.rgb(225, 210, 150) else Color.rgb(200, 50, 65)
+                teethBmp.setPixel(x, y, px)
+            }
+        }
+        BitmapProcessor.applyRetouchStroke(
+            teethBmp,
+            RetouchStroke(
+                type = RetouchType.TEETH_WHITEN,
+                points = listOf(StrokePoint(0.5f, 0.5f)),
+                radius = 70f,
+                intensity = 0.9f
+            )
+        )
+        val whitenedTooth = teethBmp.getPixel(21, 24)
+        assertTrue("Teeth whiten should lift blue channel on warm enamel (was ${Color.blue(whitenedTooth)})", Color.blue(whitenedTooth) > 155)
+        assertEquals("Lip hue shield should protect red/pink pixels", Color.rgb(200, 50, 65), teethBmp.getPixel(26, 24))
+
+        val eyeBmp = Bitmap.createBitmap(48, 48, Bitmap.Config.ARGB_8888)
+        for (y in 0 until 48) {
+            for (x in 0 until 48) {
+                // Dark pupil at (21..23, 22..26) inside brush radius, bright iris/sclera nearby
+                val px = if (x in 21..23 && y in 22..26) Color.rgb(12, 12, 14) else Color.rgb(175, 195, 225)
+                eyeBmp.setPixel(x, y, px)
+            }
+        }
+        BitmapProcessor.applyRetouchStroke(
+            eyeBmp,
+            RetouchStroke(
+                type = RetouchType.EYE_POP,
+                points = listOf(StrokePoint(0.5f, 0.5f)),
+                radius = 70f,
+                intensity = 0.85f
+            )
+        )
+        assertEquals("Eye Pop should preserve deep pupil blacks", Color.rgb(12, 12, 14), eyeBmp.getPixel(22, 24))
+        assertTrue("Eye Pop should brighten sclera/iris tones", Color.blue(eyeBmp.getPixel(26, 24)) >= 225)
+
+        val smoothedPortrait = BitmapProcessor.applyPortraitSkinSmoothing(
+            source = Bitmap.createBitmap(32, 32, Bitmap.Config.ARGB_8888).apply {
+                eraseColor(Color.rgb(215, 165, 140))
+            }
+        )
+        assertEquals(32, smoothedPortrait.width)
+        assertEquals(32, smoothedPortrait.height)
+
+        // 5. ViewModel proxy drag -> finishContinuousEdit -> ensureFullResolutionRendered promotion
+        val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
+        val vm = com.example.viewmodel.PhotoEditorViewModel(app)
+        val loadDeadline = System.currentTimeMillis() + 15_000L
+        while (vm.uiState.value.workingBitmap == null && System.currentTimeMillis() < loadDeadline) {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            Thread.sleep(20)
+        }
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+
+        // Inject a >1080p bitmap via loadCapturedBitmap to exercise 1080p interactive proxy + full-res promotion
+        val hiRes = Bitmap.createBitmap(1600, 1200, Bitmap.Config.ARGB_8888)
+        hiRes.eraseColor(Color.rgb(100, 130, 170))
+        vm.loadCapturedBitmap(hiRes)
+        val capDeadline = System.currentTimeMillis() + 10_000L
+        while ((vm.uiState.value.workingBitmap?.width != 1600 || vm.uiState.value.isProcessing) &&
+            System.currentTimeMillis() < capDeadline
+        ) {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            Thread.sleep(20)
+        }
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        assertEquals(1600, vm.uiState.value.workingBitmap?.width)
+
+        // Continuous slider edit renders onto 1080p proxy first
+        vm.updateAdjustments { it.copy(contrast = 25f) }
+        val proxyDeadline = System.currentTimeMillis() + 5_000L
+        while (!vm.uiState.value.isDisplayProxy && System.currentTimeMillis() < proxyDeadline) {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper(25, java.util.concurrent.TimeUnit.MILLISECONDS)
+            Thread.sleep(10)
+        }
+        assertTrue("Continuous drag on 1600px image should use 1080p proxy", vm.uiState.value.isDisplayProxy)
+        assertEquals(1080, vm.uiState.value.displayBitmap?.width)
+
+        // Releasing slider or requesting full-res export promotes back to 1600x1200 full resolution
+        val promoted = kotlinx.coroutines.runBlocking { vm.ensureFullResolutionRendered() }
+        assertTrue(promoted != null)
+        assertEquals(1600, promoted!!.width)
+        assertEquals(1200, promoted.height)
+        assertFalse("Export promotion must mark displayBitmap as full resolution", vm.uiState.value.isDisplayProxy)
+
+        // 6. Buffered ImageExporter saveToGallery on Android Q+ MediaStore
+        val saveRes = kotlinx.coroutines.runBlocking {
+            com.example.processing.ImageExporter.saveToGallery(
+                context = app,
+                bitmap = promoted,
+                customFilename = "lumina_v2124_test"
+            )
+        }
+        assertTrue("Buffered MediaStore saveToGallery should succeed: ${saveRes.exceptionOrNull()}", saveRes.isSuccess)
+        val savedInfo = saveRes.getOrThrow()
+        assertEquals("lumina_v2124_test.jpg", savedInfo.filename)
+        assertEquals(1600, savedInfo.width)
+        assertEquals(1200, savedInfo.height)
     }
 }

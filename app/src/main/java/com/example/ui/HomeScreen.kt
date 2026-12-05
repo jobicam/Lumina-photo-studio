@@ -29,13 +29,18 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -235,7 +240,11 @@ fun HomeScreen(
                     radius = size.width * 0.58f
                 )
             }
-            .windowInsetsPadding(WindowInsets.statusBars)
+            .windowInsetsPadding(
+                WindowInsets.statusBars
+                    .union(WindowInsets.displayCutout)
+                    .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+            )
     ) {
         Column(
             modifier = Modifier
@@ -657,7 +666,11 @@ fun HomeScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(96.dp))
+            Spacer(
+                modifier = Modifier
+                    .navigationBarsPadding()
+                    .height(96.dp)
+            )
         }
 
         // Bottom Navigation Bar with subtle top studio hairline divider
@@ -674,6 +687,9 @@ fun HomeScreen(
                 containerColor = StudioSurface,
                 contentColor = TextPrimary,
                 tonalElevation = 0.dp,
+                windowInsets = androidx.compose.material3.NavigationBarDefaults.windowInsets.union(
+                    WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)
+                ),
                 modifier = Modifier.testTag("home_bottom_navigation")
             ) {
             NavigationBarItem(

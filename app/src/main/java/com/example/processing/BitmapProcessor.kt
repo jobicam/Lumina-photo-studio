@@ -39,6 +39,20 @@ import kotlin.random.Random
 object BitmapProcessor {
 
     /**
+     * Computes a power-of-two BitmapFactory.Options.inSampleSize so decoded images stay
+     * close to [maxDimension] without massive transient memory spikes.
+     */
+    fun computeSampleSize(rawWidth: Int, rawHeight: Int, maxDimension: Int): Int {
+        if (rawWidth <= 0 || rawHeight <= 0 || maxDimension <= 0) return 1
+        var sampleSize = 1
+        val maxSide = max(rawWidth, rawHeight)
+        while ((maxSide / (sampleSize * 2)) >= maxDimension) {
+            sampleSize *= 2
+        }
+        return sampleSize.coerceAtLeast(1)
+    }
+
+    /**
      * Resizes a bitmap so its maximum dimension is at most maxDimension.
      */
     fun downscaleIfNeeded(source: Bitmap, maxDimension: Int = 1800): Bitmap {
@@ -51,6 +65,13 @@ object BitmapProcessor {
         val targetWidth = (width * ratio).toInt().coerceAtLeast(1)
         val targetHeight = (height * ratio).toInt().coerceAtLeast(1)
         return Bitmap.createScaledBitmap(source, targetWidth, targetHeight, true)
+    }
+
+    /**
+     * Creates a lightweight interactive preview proxy bitmap for responsive 60fps scrubbing.
+     */
+    fun createPreviewProxy(source: Bitmap, maxDimension: Int = 1080): Bitmap {
+        return downscaleIfNeeded(source, maxDimension)
     }
 
     /**
@@ -344,23 +365,75 @@ object BitmapProcessor {
         val w = bitmap.width
         val h = bitmap.height
         val totalPixels = (w * h).coerceAtLeast(1)
-        val pixels = IntArray(totalPixels)
-        bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
 
-        // Pass 1: Luminance histogram from the single pixel buffer
-        val lumStride = (totalPixels / 60000).coerceAtLeast(1)
         val lum = IntArray(256)
         var lumCount = 0
-        var lumIdx = 0
-        while (lumIdx < totalPixels) {
-            val c = pixels[lumIdx]
-            val r = (c ushr 16) and 0xFF
-            val g = (c ushr 8) and 0xFF
-            val b = c and 0xFF
-            val luma = ((r * 299) + (g * 587) + (b * 114)) / 1000
-            lum[luma]++
-            lumCount++
-            lumIdx += lumStride
+        var satSum = 0.0
+        var satCount = 0
+
+        if (totalPixels <= 250_000) {
+            val pixels = IntArray(totalPixels)
+            bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
+
+            val lumStride = (totalPixels / 60000).coerceAtLeast(1)
+            var lumIdx = 0
+            while (lumIdx < totalPixels) {
+                val c = pixels[lumIdx]
+                val r = (c ushr 16) and 0xFF
+                val g = (c ushr 8) and 0xFF
+                val b = c and 0xFF
+                val luma = ((r * 299) + (g * 587) + (b * 114)) / 1000
+                lum[luma]++
+                lumCount++
+                lumIdx += lumStride
+            }
+
+            val step = (totalPixels / 16384).coerceAtLeast(1)
+            var idx = 0
+            while (idx < totalPixels) {
+                val c = pixels[idx]
+                val r = (c ushr 16) and 0xFF
+                val g = (c ushr 8) and 0xFF
+                val b = c and 0xFF
+                val maxC = maxOf(r, g, b)
+                if (maxC > 12) {
+                    val minC = minOf(r, g, b)
+                    satSum += (maxC - minC).toDouble() / maxC.toDouble()
+                    satCount++
+                }
+                idx += step
+            }
+        } else {
+            // Row-strided sampling avoids allocating huge full-frame IntArrays on 4K+ bitmaps
+            val rowStep = max(1, h / 250)
+            val colStep = max(1, w / 250)
+            val rowPixels = IntArray(w)
+            var y = 0
+            var sampleCounter = 0
+            while (y < h) {
+                bitmap.getPixels(rowPixels, 0, w, 0, y, w, 1)
+                var x = 0
+                while (x < w) {
+                    val c = rowPixels[x]
+                    val r = (c ushr 16) and 0xFF
+                    val g = (c ushr 8) and 0xFF
+                    val b = c and 0xFF
+                    val luma = ((r * 299) + (g * 587) + (b * 114)) / 1000
+                    lum[luma]++
+                    lumCount++
+                    if ((sampleCounter and 3) == 0) {
+                        val maxC = maxOf(r, g, b)
+                        if (maxC > 12) {
+                            val minC = minOf(r, g, b)
+                            satSum += (maxC - minC).toDouble() / maxC.toDouble()
+                            satCount++
+                        }
+                    }
+                    sampleCounter++
+                    x += colStep
+                }
+                y += rowStep
+            }
         }
         val total = lumCount.coerceAtLeast(1)
 
@@ -386,25 +459,6 @@ object BitmapProcessor {
                 p98 = bin
                 break
             }
-        }
-
-        // Pass 2: Average HSV saturation across sampled pixels in the same pixel buffer
-        val step = (totalPixels / 16384).coerceAtLeast(1)
-        var satSum = 0.0
-        var satCount = 0
-        var idx = 0
-        while (idx < totalPixels) {
-            val c = pixels[idx]
-            val r = (c ushr 16) and 0xFF
-            val g = (c ushr 8) and 0xFF
-            val b = c and 0xFF
-            val maxC = maxOf(r, g, b)
-            if (maxC > 12) {
-                val minC = minOf(r, g, b)
-                satSum += (maxC - minC).toDouble() / maxC.toDouble()
-                satCount++
-            }
-            idx += step
         }
         val avgSat = if (satCount > 0) (satSum / satCount).toFloat() else 0.35f
 
@@ -866,35 +920,66 @@ object BitmapProcessor {
         val width = bitmap.width
         val height = bitmap.height
         val total = width * height
-        val stride = (total / 60000).coerceAtLeast(1)
-        val pixels = IntArray(total)
-        bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
-
         val red = IntArray(256)
         val green = IntArray(256)
         val blue = IntArray(256)
         val luminance = IntArray(256)
         var maxCount = 1
 
-        var i = 0
-        while (i < total) {
-            val color = pixels[i]
-            val r = (color shr 16) and 0xFF
-            val g = (color shr 8) and 0xFF
-            val b = color and 0xFF
-            val lum = ((r * 299) + (g * 587) + (b * 114)) / 1000
+        if (total <= 250_000) {
+            val stride = (total / 60000).coerceAtLeast(1)
+            val pixels = IntArray(total)
+            bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
 
-            red[r]++
-            green[g]++
-            blue[b]++
-            luminance[lum]++
+            var i = 0
+            while (i < total) {
+                val color = pixels[i]
+                val r = (color shr 16) and 0xFF
+                val g = (color shr 8) and 0xFF
+                val b = color and 0xFF
+                val lum = ((r * 299) + (g * 587) + (b * 114)) / 1000
 
-            if (red[r] > maxCount) maxCount = red[r]
-            if (green[g] > maxCount) maxCount = green[g]
-            if (blue[b] > maxCount) maxCount = blue[b]
-            if (luminance[lum] > maxCount) maxCount = luminance[lum]
+                red[r]++
+                green[g]++
+                blue[b]++
+                luminance[lum]++
 
-            i += stride
+                if (red[r] > maxCount) maxCount = red[r]
+                if (green[g] > maxCount) maxCount = green[g]
+                if (blue[b] > maxCount) maxCount = blue[b]
+                if (luminance[lum] > maxCount) maxCount = luminance[lum]
+
+                i += stride
+            }
+        } else {
+            val rowStep = max(1, height / 245)
+            val colStep = max(1, width / 245)
+            val rowPixels = IntArray(width)
+            var y = 0
+            while (y < height) {
+                bitmap.getPixels(rowPixels, 0, width, 0, y, width, 1)
+                var x = 0
+                while (x < width) {
+                    val color = rowPixels[x]
+                    val r = (color shr 16) and 0xFF
+                    val g = (color shr 8) and 0xFF
+                    val b = color and 0xFF
+                    val lum = ((r * 299) + (g * 587) + (b * 114)) / 1000
+
+                    red[r]++
+                    green[g]++
+                    blue[b]++
+                    luminance[lum]++
+
+                    if (red[r] > maxCount) maxCount = red[r]
+                    if (green[g] > maxCount) maxCount = green[g]
+                    if (blue[b] > maxCount) maxCount = blue[b]
+                    if (luminance[lum] > maxCount) maxCount = luminance[lum]
+
+                    x += colStep
+                }
+                y += rowStep
+            }
         }
 
         return HistogramData(
@@ -1031,19 +1116,29 @@ object BitmapProcessor {
             return
         }
 
-        // Tonal + Curves + Selective HSL path
-        val hsv = FloatArray(3)
+        // Tonal + Curves + Selective HSL path (pure Kotlin HSV avoids JNI overhead per pixel)
         for (i in 0 until totalPixels) {
             val color = pixels[i]
-            val a = (color shr 24) and 0xFF
+            val a = (color ushr 24) and 0xFF
             val r = combinedRLut[(color shr 16) and 0xFF]
             val g = combinedGLut[(color shr 8) and 0xFF]
             val b = combinedBLut[color and 0xFF]
 
-            Color.RGBToHSV(r, g, b, hsv)
-            val hue = hsv[0]
-            val sat = hsv[1]
-            val lum = hsv[2]
+            val maxC = max(r, max(g, b))
+            val minC = min(r, min(g, b))
+            val delta = maxC - minC
+            val hue = if (delta == 0) {
+                0f
+            } else {
+                val hRaw = when (maxC) {
+                    r -> ((g - b).toFloat() / delta) % 6f
+                    g -> ((b - r).toFloat() / delta) + 2f
+                    else -> ((r - g).toFloat() / delta) + 4f
+                } * 60f
+                if (hRaw < 0f) hRaw + 360f else hRaw
+            }
+            val sat = if (maxC == 0) 0f else delta.toFloat() / maxC.toFloat()
+            val lum = maxC / 255f
 
             val matchedChannel = findClosestHslChannel(hue)
             val adj = hsl.getAdjustment(matchedChannel)
@@ -1051,17 +1146,41 @@ object BitmapProcessor {
                 val newHue = (hue + (adj.hue / 100f) * 30f + 360f) % 360f
                 val newSat = (sat * (1.0f + adj.saturation / 100f)).coerceIn(0f, 1f)
                 val newLum = (lum * (1.0f + adj.luminance / 100f)).coerceIn(0f, 1f)
-
-                hsv[0] = newHue
-                hsv[1] = newSat
-                hsv[2] = newLum
-                pixels[i] = Color.HSVToColor(a, hsv)
+                pixels[i] = hsvToArgbFast(a, newHue, newSat, newLum)
             } else {
                 pixels[i] = (a shl 24) or (r shl 16) or (g shl 8) or b
             }
         }
 
         bitmap.setPixels(pixels, 0, width, 0, 0, width, height)
+    }
+
+    private fun hsvToArgbFast(alpha: Int, hue: Float, sat: Float, value: Float): Int {
+        if (sat <= 0.0001f) {
+            val v = (value * 255f).roundToInt().coerceIn(0, 255)
+            return (alpha shl 24) or (v shl 16) or (v shl 8) or v
+        }
+        val hSector = (hue / 60f) % 6f
+        val sector = hSector.toInt()
+        val f = hSector - sector
+        val p = value * (1f - sat)
+        val q = value * (1f - sat * f)
+        val t = value * (1f - sat * (1f - f))
+        val rf: Float
+        val gf: Float
+        val bf: Float
+        when (sector) {
+            0 -> { rf = value; gf = t; bf = p }
+            1 -> { rf = q; gf = value; bf = p }
+            2 -> { rf = p; gf = value; bf = t }
+            3 -> { rf = p; gf = q; bf = value }
+            4 -> { rf = t; gf = p; bf = value }
+            else -> { rf = value; gf = p; bf = q }
+        }
+        val outR = (rf * 255f).roundToInt().coerceIn(0, 255)
+        val outG = (gf * 255f).roundToInt().coerceIn(0, 255)
+        val outB = (bf * 255f).roundToInt().coerceIn(0, 255)
+        return (alpha shl 24) or (outR shl 16) or (outG shl 8) or outB
     }
 
     /**

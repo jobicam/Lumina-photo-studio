@@ -446,15 +446,13 @@ object RetouchProcessor {
         texturePreserve: Float,
         radius: Int
     ) {
-        val srcPatch = IntArray(patchW * patchH)
-        val dstPatch = IntArray(patchW * patchH)
-        bitmap.getPixels(srcPatch, 0, patchW, x0, y0, patchW, patchH)
-        System.arraycopy(srcPatch, 0, dstPatch, 0, srcPatch.size)
+        val pixels = IntArray(patchW * patchH)
+        bitmap.getPixels(pixels, 0, patchW, x0, y0, patchW, patchH)
 
         val rawSkinMask = FloatArray(patchW * patchH)
-        for (i in srcPatch.indices) {
+        for (i in pixels.indices) {
             if (coverage[i] <= 0.002f) continue
-            val c = srcPatch[i]
+            val c = pixels[i]
             val cR = (c shr 16) and 0xFF
             val cG = (c shr 8) and 0xFF
             val cB = c and 0xFF
@@ -465,22 +463,22 @@ object RetouchProcessor {
         val wideRadius = (radius / 5).coerceIn(2, 6)
         val wideSigma = (wideRadius * 0.65f).coerceAtLeast(1.2f)
         val (wideR, wideG, wideB) = maskGuidedGaussianBlurRgb(
-            srcPatch, featheredMask, patchW, patchH, radius = wideRadius, sigma = wideSigma
+            pixels, featheredMask, patchW, patchH, radius = wideRadius, sigma = wideSigma
         )
         val (fineR, fineG, fineB) = maskGuidedGaussianBlurRgb(
-            srcPatch, featheredMask, patchW, patchH, radius = 1, sigma = 0.85f
+            pixels, featheredMask, patchW, patchH, radius = 1, sigma = 0.85f
         )
 
         val blendBase = intensity.coerceIn(0f, 1f)
         val detailKeep = texturePreserve.coerceIn(0f, 0.75f)
         val edgeThresholdSq = 2f * 36f * 36f
 
-        for (i in srcPatch.indices) {
+        for (i in pixels.indices) {
             val maskAlpha = featheredMask[i] * coverage[i]
             if (maskAlpha <= 0.004f) continue
 
-            val c = srcPatch[i]
-            val cA = (c shr 24) and 0xFF
+            val c = pixels[i]
+            val cA = (c ushr 24) and 0xFF
             val cR = (c shr 16) and 0xFF
             val cG = (c shr 8) and 0xFF
             val cB = c and 0xFF
@@ -505,10 +503,10 @@ object RetouchProcessor {
             val outG = (cG * (1f - alpha) + targetG * alpha).roundToInt().coerceIn(0, 255)
             val outB = (cB * (1f - alpha) + targetB * alpha).roundToInt().coerceIn(0, 255)
 
-            dstPatch[i] = (cA shl 24) or (outR shl 16) or (outG shl 8) or outB
+            pixels[i] = (cA shl 24) or (outR shl 16) or (outG shl 8) or outB
         }
 
-        bitmap.setPixels(dstPatch, 0, patchW, x0, y0, patchW, patchH)
+        bitmap.setPixels(pixels, 0, patchW, x0, y0, patchW, patchH)
     }
 
     fun applyPortraitSkinSmoothing(
@@ -520,14 +518,12 @@ object RetouchProcessor {
         val height = source.height
         val output = source.copy(Bitmap.Config.ARGB_8888, true)
 
-        val srcPixels = IntArray(width * height)
-        val dstPixels = IntArray(width * height)
-        source.getPixels(srcPixels, 0, width, 0, 0, width, height)
-        System.arraycopy(srcPixels, 0, dstPixels, 0, srcPixels.size)
+        val pixels = IntArray(width * height)
+        source.getPixels(pixels, 0, width, 0, 0, width, height)
 
         val rawSkinMask = FloatArray(width * height)
-        for (i in srcPixels.indices) {
-            val c = srcPixels[i]
+        for (i in pixels.indices) {
+            val c = pixels[i]
             val r = (c shr 16) and 0xFF
             val g = (c shr 8) and 0xFF
             val b = c and 0xFF
@@ -540,22 +536,22 @@ object RetouchProcessor {
         val wideRadius = (min(width, height) / 220).coerceIn(2, 6)
         val wideSigma = (wideRadius * 0.72f).coerceAtLeast(1.3f)
         val (wideR, wideG, wideB) = maskGuidedGaussianBlurRgb(
-            srcPixels, featheredMask, width, height, radius = wideRadius, sigma = wideSigma
+            pixels, featheredMask, width, height, radius = wideRadius, sigma = wideSigma
         )
         val (fineR, fineG, fineB) = maskGuidedGaussianBlurRgb(
-            srcPixels, featheredMask, width, height, radius = 1, sigma = 0.85f
+            pixels, featheredMask, width, height, radius = 1, sigma = 0.85f
         )
 
         val blend = intensity.coerceIn(0f, 1f)
         val detailKeep = texturePreserve.coerceIn(0f, 0.75f)
         val edgeThresholdSq = 2f * 34f * 34f
 
-        for (i in srcPixels.indices) {
+        for (i in pixels.indices) {
             val maskAlpha = featheredMask[i]
             if (maskAlpha <= 0f) continue
 
-            val c = srcPixels[i]
-            val cA = (c shr 24) and 0xFF
+            val c = pixels[i]
+            val cA = (c ushr 24) and 0xFF
             val cR = (c shr 16) and 0xFF
             val cG = (c shr 8) and 0xFF
             val cB = c and 0xFF
@@ -580,10 +576,10 @@ object RetouchProcessor {
             val outG = (cG * (1f - alpha) + targetG * alpha).roundToInt().coerceIn(0, 255)
             val outB = (cB * (1f - alpha) + targetB * alpha).roundToInt().coerceIn(0, 255)
 
-            dstPixels[i] = (cA shl 24) or (outR shl 16) or (outG shl 8) or outB
+            pixels[i] = (cA shl 24) or (outR shl 16) or (outG shl 8) or outB
         }
 
-        output.setPixels(dstPixels, 0, width, 0, 0, width, height)
+        output.setPixels(pixels, 0, width, 0, 0, width, height)
         return output
     }
 
@@ -615,7 +611,7 @@ object RetouchProcessor {
             val cR = (curr shr 16) and 0xFF
             val cG = (curr shr 8) and 0xFF
             val cB = curr and 0xFF
-            Color.RGBToHSV(cR, cG, cB, hsv)
+            rgbToHsvFast(cR, cG, cB, hsv)
 
             val hue = hsv[0]
             val sat = hsv[1]
@@ -629,15 +625,15 @@ object RetouchProcessor {
             when {
                 hue in 18f..74f && sat > 0.08f -> {
                     // Neutralize warm yellow/ivory tones and lift brightness cleanly
-                    hsv[1] = (sat * (1.0f - falloff * 0.78f)).coerceIn(0f, 1f)
-                    hsv[2] = (valLum + (1f - valLum) * falloff * 0.34f).coerceIn(0f, 1f)
-                    patch[i] = Color.HSVToColor(cA, hsv)
+                    val newS = (sat * (1.0f - falloff * 0.78f)).coerceIn(0f, 1f)
+                    val newV = (valLum + (1f - valLum) * falloff * 0.34f).coerceIn(0f, 1f)
+                    patch[i] = hsvToArgbFast(cA, hue, newS, newV)
                 }
                 sat <= 0.22f && valLum >= 0.38f -> {
                     // Clean neutral/cool white enamel polish
-                    hsv[1] = (sat * (1.0f - falloff * 0.35f)).coerceIn(0f, 1f)
-                    hsv[2] = (valLum + (1f - valLum) * falloff * 0.22f).coerceIn(0f, 1f)
-                    patch[i] = Color.HSVToColor(cA, hsv)
+                    val newS = (sat * (1.0f - falloff * 0.35f)).coerceIn(0f, 1f)
+                    val newV = (valLum + (1f - valLum) * falloff * 0.22f).coerceIn(0f, 1f)
+                    patch[i] = hsvToArgbFast(cA, hue, newS, newV)
                 }
             }
         }
@@ -681,9 +677,10 @@ object RetouchProcessor {
                 val cG = (curr shr 8) and 0xFF
                 val cB = curr and 0xFF
 
-                Color.RGBToHSV(cR, cG, cB, hsv)
-                val v = hsv[2]
+                rgbToHsvFast(cR, cG, cB, hsv)
+                val h = hsv[0]
                 val s = hsv[1]
+                val v = hsv[2]
 
                 // Protect deep pupils & dark lashes from washing out to grey
                 val pupilGuard = ((v - 0.08f) / 0.14f).coerceIn(0f, 1f)
@@ -704,19 +701,74 @@ object RetouchProcessor {
                 val curLum = 0.2126f * cR + 0.7152f * cG + 0.0722f * cB
                 val microBoost = ((curLum - avgLum) * 0.35f * falloff) / 255f
 
+                val newS: Float
+                val newV: Float
                 if (s < 0.18f && v > 0.52f) {
                     // Sclera / specular highlight clean lift
-                    hsv[1] = (s * (1f - falloff * 0.22f)).coerceIn(0f, 1f)
-                    hsv[2] = (v + (1f - v) * falloff * 0.24f + microBoost).coerceIn(0f, 1f)
+                    newS = (s * (1f - falloff * 0.22f)).coerceIn(0f, 1f)
+                    newV = (v + (1f - v) * falloff * 0.24f + microBoost).coerceIn(0f, 1f)
                 } else {
                     // Iris clarity & rich color vibrancy + brightness boost
-                    hsv[1] = (s * (1.0f + falloff * 0.38f)).coerceIn(0f, 1f)
-                    hsv[2] = (v * (1.0f + falloff * 0.30f) + microBoost).coerceIn(0f, 1f)
+                    newS = (s * (1.0f + falloff * 0.38f)).coerceIn(0f, 1f)
+                    newV = (v * (1.0f + falloff * 0.30f) + microBoost).coerceIn(0f, 1f)
                 }
-                dst[idx] = Color.HSVToColor(cA, hsv)
+                dst[idx] = hsvToArgbFast(cA, h, newS, newV)
             }
         }
         bitmap.setPixels(dst, 0, patchW, x0, y0, patchW, patchH)
+    }
+
+    private fun rgbToHsvFast(r: Int, g: Int, b: Int, out: FloatArray) {
+        val rf = r * (1f / 255f)
+        val gf = g * (1f / 255f)
+        val bf = b * (1f / 255f)
+        val maxC = max(rf, max(gf, bf))
+        val minC = min(rf, min(gf, bf))
+        val delta = maxC - minC
+        val h = if (delta <= 1e-6f) {
+            0f
+        } else {
+            var hue = when (maxC) {
+                rf -> ((gf - bf) / delta) % 6f
+                gf -> ((bf - rf) / delta) + 2f
+                else -> ((rf - gf) / delta) + 4f
+            } * 60f
+            if (hue < 0f) hue += 360f
+            hue
+        }
+        out[0] = h
+        out[1] = if (maxC <= 1e-6f) 0f else delta / maxC
+        out[2] = maxC
+    }
+
+    private fun hsvToArgbFast(alpha: Int, h: Float, s: Float, v: Float): Int {
+        val sc = s.coerceIn(0f, 1f)
+        val vc = v.coerceIn(0f, 1f)
+        if (sc <= 1e-6f) {
+            val gray = (vc * 255f).roundToInt().coerceIn(0, 255)
+            return (alpha shl 24) or (gray shl 16) or (gray shl 8) or gray
+        }
+        val hf = (((h % 360f) + 360f) % 360f) / 60f
+        val sector = hf.toInt()
+        val f = hf - sector
+        val p = vc * (1f - sc)
+        val q = vc * (1f - sc * f)
+        val t = vc * (1f - sc * (1f - f))
+        val rf: Float
+        val gf: Float
+        val bf: Float
+        when (sector) {
+            0 -> { rf = vc; gf = t; bf = p }
+            1 -> { rf = q; gf = vc; bf = p }
+            2 -> { rf = p; gf = vc; bf = t }
+            3 -> { rf = p; gf = q; bf = vc }
+            4 -> { rf = t; gf = p; bf = vc }
+            else -> { rf = vc; gf = p; bf = q }
+        }
+        val ri = (rf * 255f).roundToInt().coerceIn(0, 255)
+        val gi = (gf * 255f).roundToInt().coerceIn(0, 255)
+        val bi = (bf * 255f).roundToInt().coerceIn(0, 255)
+        return (alpha shl 24) or (ri shl 16) or (gi shl 8) or bi
     }
 
     private fun lum709(argb: Int): Float {

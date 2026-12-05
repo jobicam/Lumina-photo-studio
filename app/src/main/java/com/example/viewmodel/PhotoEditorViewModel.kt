@@ -170,6 +170,7 @@ data class EditorUiState(
     val showSaveSuccessModal: Boolean = false,
     // UI state
     val isProcessing: Boolean = false,
+    val isDisplayProxy: Boolean = false,
     val canUndo: Boolean = false,
     val canRedo: Boolean = false,
     val statusMessage: String? = null,
@@ -207,6 +208,8 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
     private var histogramJob: Job? = null
     private var photoLoadJob: Job? = null
     private var lastHistogramBitmap: Bitmap? = null
+    private var previewWorkingBitmap: Bitmap? = null
+    private var previewWorkingSource: Bitmap? = null
     private var updateCheckJob: Job? = null
     private var apkDownloadJob: Job? = null
     private val bitmapMutex = Mutex()
@@ -214,13 +217,17 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
     private val retouchToolSettings = mutableMapOf<RetouchType, RetouchToolSettings>()
 
     init {
-        // Pre-load default sample photo, saved custom presets & 3D LUTs in background
+        // Pre-load default sample photo and saved custom presets/LUTs immediately
         loadSamplePhoto(isPortrait = true, autoNavigate = false)
         loadPresetsAndLuts()
-        calculateCacheSize()
-        val s = _uiState.value.settings
-        if (s.autoCheckUpdates) {
-            checkForUpdates(openDialog = false)
+        // Stagger non-critical startup work so initial UI frame and sample decode stay responsive
+        viewModelScope.launch {
+            delay(450L)
+            calculateCacheSize()
+            if (_uiState.value.settings.autoCheckUpdates) {
+                delay(650L)
+                checkForUpdates(openDialog = false)
+            }
         }
     }
 
@@ -597,10 +604,22 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
             _uiState.update { it.copy(isProcessing = true) }
             try {
                 val result = withContext(Dispatchers.IO) {
+                    val res = getApplication<Application>().resources
                     val resId = if (isPortrait) R.drawable.sample_portrait else R.drawable.sample_landscape
-                    val rawBmp = BitmapFactory.decodeResource(getApplication<Application>().resources, resId)
+                    val maxDim = _uiState.value.settings.maxResolution
+                    val boundsOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    BitmapFactory.decodeResource(res, resId, boundsOpts)
+                    val sampleSize = BitmapProcessor.computeSampleSize(
+                        boundsOpts.outWidth,
+                        boundsOpts.outHeight,
+                        maxDim
+                    )
+                    val decodeOpts = BitmapFactory.Options().apply {
+                        inSampleSize = sampleSize
+                        inPreferredConfig = Bitmap.Config.ARGB_8888
+                    }
+                    val rawBmp = BitmapFactory.decodeResource(res, resId, decodeOpts)
                     if (rawBmp != null) {
-                        val maxDim = _uiState.value.settings.maxResolution
                         val scaled = BitmapProcessor.downscaleIfNeeded(rawBmp, maxDim)
                         if (scaled !== rawBmp && !rawBmp.isRecycled) {
                             rawBmp.recycle()
@@ -632,6 +651,7 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
             try {
                 val loaded = withContext(Dispatchers.IO) {
                     val context = getApplication<Application>()
+                    val maxDim = _uiState.value.settings.maxResolution
                     val exifOrientation = runCatching {
                         context.contentResolver.openInputStream(uri)?.use { exifStream ->
                             ExifInterface(exifStream).getAttributeInt(
@@ -641,13 +661,25 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
                         }
                     }.getOrNull() ?: ExifInterface.ORIENTATION_NORMAL
 
+                    val boundsOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    context.contentResolver.openInputStream(uri)?.use { boundsStream ->
+                        BitmapFactory.decodeStream(boundsStream, null, boundsOpts)
+                    }
+                    val sampleSize = BitmapProcessor.computeSampleSize(
+                        boundsOpts.outWidth,
+                        boundsOpts.outHeight,
+                        maxDim
+                    )
+                    val decodeOpts = BitmapFactory.Options().apply {
+                        inSampleSize = sampleSize
+                        inPreferredConfig = Bitmap.Config.ARGB_8888
+                    }
                     val rawBmp = context.contentResolver.openInputStream(uri)?.use { stream ->
-                        BitmapFactory.decodeStream(stream)
+                        BitmapFactory.decodeStream(stream, null, decodeOpts)
                     }
 
                     if (rawBmp != null) {
                         val orientedBmp = applyExifOrientation(rawBmp, exifOrientation)
-                        val maxDim = _uiState.value.settings.maxResolution
                         val scaled = BitmapProcessor.downscaleIfNeeded(orientedBmp, maxDim)
                         if (scaled !== orientedBmp && !orientedBmp.isRecycled) {
                             orientedBmp.recycle()
@@ -753,6 +785,8 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
         enhanceJob?.cancel()
         histogramJob?.cancel()
         lastHistogramBitmap = null
+        previewWorkingBitmap = null
+        previewWorkingSource = null
         undoStack.clear()
         redoStack.clear()
         continuousEditSnapshotted = false
@@ -764,6 +798,7 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
                 originalBitmap = bitmap,
                 workingBitmap = copyBmp,
                 displayBitmap = copyBmp,
+                isDisplayProxy = false,
                 activeTab = initialTab,
                 activeAdjustCategory = AdjustCategory.LIGHT,
                 activePreset = initialPreset,
@@ -820,7 +855,7 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
 
     fun finishContinuousEdit() {
         continuousEditSnapshotted = false
-        triggerRender(coalesce = false)
+        triggerRender(coalesce = false, forceFullRes = true)
     }
 
     private fun pushHistory(isBitmapMutated: Boolean = false) {
@@ -848,6 +883,18 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
         undoStack.add(snapshot)
         if (undoStack.size > 10) {
             undoStack.removeAt(0)
+        }
+        // Cap distinct working bitmaps retained in undo stack to avoid OOM on long retouch streaks
+        while (undoStack.size > 1) {
+            val distinctWorkingCount = undoStack.asSequence()
+                .map { System.identityHashCode(it.workingBitmap) }
+                .distinct()
+                .count()
+            if (distinctWorkingCount > 5) {
+                undoStack.removeAt(0)
+            } else {
+                break
+            }
         }
         redoStack.clear()
         _uiState.update {
@@ -890,6 +937,8 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
         }
 
         val previous = undoStack.removeAt(undoStack.lastIndex)
+        previewWorkingBitmap = null
+        previewWorkingSource = null
         _uiState.update {
             it.copy(
                 originalBitmap = previous.originalBitmap,
@@ -951,6 +1000,8 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
         }
 
         val next = redoStack.removeAt(redoStack.lastIndex)
+        previewWorkingBitmap = null
+        previewWorkingSource = null
         _uiState.update {
             it.copy(
                 originalBitmap = next.originalBitmap,
@@ -1584,10 +1635,12 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
         viewModelScope.launch {
             bitmapMutex.withLock {
                 val orig = _uiState.value.originalBitmap ?: return@withLock
-                pushHistory(isBitmapMutated = true)
+                pushHistory(isBitmapMutated = false)
                 val cleanCopy = withContext(Dispatchers.Default) {
                     orig.copy(Bitmap.Config.ARGB_8888, true)
                 }
+                previewWorkingBitmap = null
+                previewWorkingSource = null
                 _uiState.update {
                     it.copy(
                         workingBitmap = cleanCopy,
@@ -1612,7 +1665,8 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
         viewModelScope.launch {
             bitmapMutex.withLock {
                 val currentWorking = _uiState.value.workingBitmap ?: return@withLock
-                pushHistory(isBitmapMutated = true)
+                // currentWorking is never mutated in-place below, so history retains its exact reference
+                pushHistory(isBitmapMutated = false)
 
                 val currentState = _uiState.value
                 val stroke = RetouchStroke(
@@ -1632,6 +1686,8 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
                     copy
                 }
 
+                previewWorkingBitmap = null
+                previewWorkingSource = null
                 _uiState.update {
                     it.copy(
                         workingBitmap = updatedWorking,
@@ -1660,7 +1716,7 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
         viewModelScope.launch {
             bitmapMutex.withLock {
                 val currentWorking = _uiState.value.workingBitmap ?: return@withLock
-                pushHistory(isBitmapMutated = true)
+                pushHistory(isBitmapMutated = false)
                 _uiState.update { it.copy(isProcessing = true) }
 
                 val smoothed = withContext(Dispatchers.Default) {
@@ -1670,6 +1726,8 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
                         texturePreserve = detailPreserve
                     )
                 }
+                previewWorkingBitmap = null
+                previewWorkingSource = null
                 _uiState.update {
                     it.copy(
                         workingBitmap = smoothed,
@@ -1802,6 +1860,8 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
                     o to w
                 }
 
+                previewWorkingBitmap = null
+                previewWorkingSource = null
                 _uiState.update {
                     it.copy(
                         originalBitmap = croppedOrig,
@@ -2000,8 +2060,10 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
         val lang = state.settings.appLanguage
         continuousEditSnapshotted = false
         enhanceJob?.cancel()
-        pushHistory(isBitmapMutated = true)
+        pushHistory(isBitmapMutated = false)
         val cleanCopy = orig.copy(Bitmap.Config.ARGB_8888, true)
+        previewWorkingBitmap = null
+        previewWorkingSource = null
         val savedLabel = prefs.getString("stamp_saved_label", StudioStampState.DEFAULT_STAMP_LABEL)
             ?.takeIf { it.isNotBlank() } ?: StudioStampState.DEFAULT_STAMP_LABEL
         _uiState.update {
@@ -2061,6 +2123,8 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
                     origT to workT
                 }
 
+                previewWorkingBitmap = null
+                previewWorkingSource = null
                 _uiState.update {
                     it.copy(
                         originalBitmap = transformedOriginal,
@@ -2099,7 +2163,18 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     // --- RENDER PIPELINE ---
-    private fun triggerRender(coalesce: Boolean = false) {
+    private fun getOrCreatePreviewProxy(working: Bitmap): Bitmap {
+        val cached = previewWorkingBitmap
+        if (previewWorkingSource === working && cached != null && !cached.isRecycled) {
+            return cached
+        }
+        val proxy = BitmapProcessor.createPreviewProxy(working, maxDimension = 1080)
+        previewWorkingSource = working
+        previewWorkingBitmap = proxy
+        return proxy
+    }
+
+    private fun triggerRender(coalesce: Boolean = false, forceFullRes: Boolean = false) {
         renderJob?.cancel()
         renderJob = viewModelScope.launch {
             if (coalesce) {
@@ -2109,9 +2184,12 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
             val working = state.workingBitmap ?: return@launch
             if (working.isRecycled) return@launch
 
-            val rendered = withContext(Dispatchers.Default) {
+            val useProxy = coalesce && !forceFullRes && (working.width > 1080 || working.height > 1080)
+            val renderedPair = withContext(Dispatchers.Default) {
+                val sourceBmp = if (useProxy) getOrCreatePreviewProxy(working) else working
+                val isProxy = sourceBmp !== working
                 val r = BitmapProcessor.renderAdjustments(
-                    source = working,
+                    source = sourceBmp,
                     adjustments = state.adjustments,
                     preset = state.activePreset,
                     filterIntensity = state.filterIntensity,
@@ -2124,11 +2202,14 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
                     stamp = state.stamp
                 )
                 ensureActive()
-                r
+                r to isProxy
             }
 
             _uiState.update {
-                it.copy(displayBitmap = rendered)
+                it.copy(
+                    displayBitmap = renderedPair.first,
+                    isDisplayProxy = renderedPair.second
+                )
             }
             if (state.activeTab == EditorTab.CURVES && working !== lastHistogramBitmap) {
                 refreshCurvesHistogramIfNeeded()
@@ -2136,13 +2217,62 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
+    suspend fun ensureFullResolutionRendered(): Bitmap? {
+        val currentState = _uiState.value
+        val existingDisplay = currentState.displayBitmap
+        if (!currentState.isDisplayProxy && existingDisplay != null && !existingDisplay.isRecycled && renderJob?.isActive != true) {
+            return existingDisplay
+        }
+        renderJob?.cancel()
+        val state = _uiState.value
+        val working = state.workingBitmap ?: return state.displayBitmap
+        if (working.isRecycled) return null
+
+        val rendered = withContext(Dispatchers.Default) {
+            BitmapProcessor.renderAdjustments(
+                source = working,
+                adjustments = state.adjustments,
+                preset = state.activePreset,
+                filterIntensity = state.filterIntensity,
+                curves = state.curves,
+                hsl = state.hsl,
+                frameStyle = state.activeFrame,
+                colorGrade = state.colorGrade,
+                lut = state.activeLut,
+                lutIntensity = state.lutIntensity,
+                stamp = state.stamp
+            )
+        }
+        _uiState.update {
+            it.copy(
+                displayBitmap = rendered,
+                isDisplayProxy = false
+            )
+        }
+        return rendered
+    }
+
     // --- EXPORT & SHARE ---
     fun openSaveModal() {
         val lang = _uiState.value.settings.appLanguage
-        if (_uiState.value.displayBitmap != null) {
+        val current = _uiState.value
+        if (current.displayBitmap == null) {
+            _uiState.update { it.copy(statusMessage = AppStrings.statusNoPhotoToSave(lang)) }
+            return
+        }
+        if (!current.isDisplayProxy && renderJob?.isActive != true) {
             _uiState.update { it.copy(showSaveModal = true) }
         } else {
-            _uiState.update { it.copy(statusMessage = AppStrings.statusNoPhotoToSave(lang)) }
+            viewModelScope.launch {
+                _uiState.update { it.copy(isProcessing = true) }
+                val full = ensureFullResolutionRendered()
+                _uiState.update {
+                    it.copy(
+                        isProcessing = false,
+                        showSaveModal = full != null
+                    )
+                }
+            }
         }
     }
 
@@ -2160,7 +2290,7 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
         quality: Int? = null,
         targetMaxDimension: Int? = null
     ) {
-        val display = _uiState.value.displayBitmap ?: return
+        if (_uiState.value.displayBitmap == null) return
         val currentSettings = _uiState.value.settings
         val lang = currentSettings.appLanguage
         val targetFormat = format ?: currentSettings.exportFormat
@@ -2178,6 +2308,16 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
                     showSaveModal = false,
                     statusMessage = AppStrings.statusSaving(lang)
                 )
+            }
+            val display = ensureFullResolutionRendered()
+            if (display == null) {
+                _uiState.update {
+                    it.copy(
+                        isProcessing = false,
+                        statusMessage = AppStrings.statusNoPhotoToSave(lang)
+                    )
+                }
+                return@launch
             }
             val result = ImageExporter.saveToGallery(
                 context = getApplication(),
@@ -2211,10 +2351,20 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     fun shareImage(onIntentReady: (android.content.Intent) -> Unit) {
-        val display = _uiState.value.displayBitmap ?: return
+        if (_uiState.value.displayBitmap == null) return
         val lang = _uiState.value.settings.appLanguage
         viewModelScope.launch {
             _uiState.update { it.copy(isProcessing = true, statusMessage = AppStrings.statusPreparingShare(lang)) }
+            val display = ensureFullResolutionRendered()
+            if (display == null) {
+                _uiState.update {
+                    it.copy(
+                        isProcessing = false,
+                        statusMessage = AppStrings.statusShareFailed(lang, null)
+                    )
+                }
+                return@launch
+            }
             val result = ImageExporter.shareBitmap(getApplication(), display)
             _uiState.update { it.copy(isProcessing = false) }
             result.onSuccess { intent ->

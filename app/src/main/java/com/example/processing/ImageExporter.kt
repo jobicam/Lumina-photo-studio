@@ -13,6 +13,7 @@ import androidx.core.content.FileProvider
 import com.example.model.SavedImageInfo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.io.OutputStream
@@ -77,7 +78,8 @@ object ImageExporter {
             }
 
             openedStream.use { rawStream: OutputStream ->
-                val countingStream = CountingOutputStream(rawStream)
+                val bufferedStream = BufferedOutputStream(rawStream, 32 * 1024)
+                val countingStream = CountingOutputStream(bufferedStream)
                 val success = finalBitmap.compress(format, quality, countingStream)
                 countingStream.flush()
                 bytesWritten = countingStream.bytesWritten
@@ -91,19 +93,35 @@ object ImageExporter {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 contentValues.clear()
                 contentValues.put(MediaStore.MediaColumns.IS_PENDING, 0)
-                resolver.update(uri, contentValues, null, null)
-            }
-
-            // Trigger MediaScanner for immediate device gallery recognition
-            try {
-                MediaScannerConnection.scanFile(
-                    context,
-                    arrayOf(uri.toString()),
-                    arrayOf(mimeType),
-                    null
-                )
-            } catch (ignored: Exception) {
-                // Non-fatal if scan fails
+                try {
+                    resolver.update(uri, contentValues, null, null)
+                } catch (e: Exception) {
+                    runCatching { resolver.delete(uri, null, null) }
+                    return@withContext Result.failure(e)
+                }
+            } else {
+                // Pre-Android 10: resolve real filesystem path if present and trigger MediaScanner
+                try {
+                    val filePath = resolver.query(
+                        uri,
+                        arrayOf(MediaStore.Images.Media.DATA),
+                        null,
+                        null,
+                        null
+                    )?.use { cursor ->
+                        if (cursor.moveToFirst()) cursor.getString(0) else null
+                    }
+                    if (!filePath.isNullOrBlank()) {
+                        MediaScannerConnection.scanFile(
+                            context,
+                            arrayOf(filePath),
+                            arrayOf(mimeType),
+                            null
+                        )
+                    }
+                } catch (_: Exception) {
+                    // Non-fatal if legacy scan fails
+                }
             }
 
             val info = SavedImageInfo(
@@ -148,8 +166,10 @@ object ImageExporter {
             }
 
             val file = File(cachePath, "lumina_share_${System.currentTimeMillis()}.jpg")
-            val compressed = FileOutputStream(file).use { out ->
-                bitmap.compress(Bitmap.CompressFormat.JPEG, 95, out)
+            val compressed = BufferedOutputStream(FileOutputStream(file), 32 * 1024).use { out ->
+                val ok = bitmap.compress(Bitmap.CompressFormat.JPEG, 95, out)
+                out.flush()
+                ok
             }
             if (!compressed) {
                 runCatching { file.delete() }

@@ -205,18 +205,35 @@ object EffectsProcessor {
             tapWeights[k] = 1.0f - 0.55f * (t * t)
         }
 
-        // Build subject mask when targeting BACKGROUND or SUBJECT
+        // Build downscaled subject mask when targeting BACKGROUND or SUBJECT (cuts memory & blur cost ~90%)
+        val smallMaxDim = 360f
+        val maskScale = (smallMaxDim / max(width, height).toFloat()).coerceIn(0.20f, 1.0f)
+        val maskW = (width * maskScale).roundToInt().coerceAtLeast(16)
+        val maskH = (height * maskScale).roundToInt().coerceAtLeast(16)
         val skinMask: FloatArray? = if (target != MotionBlurTarget.SCENE && protectSkinSubject) {
-            val raw = FloatArray(total)
-            for (i in 0 until total) {
-                val c = srcPixels[i]
+            val smallBmp = if (maskW == width && maskH == height) {
+                null
+            } else {
+                Bitmap.createScaledBitmap(bitmap, maskW, maskH, true)
+            }
+            val maskPixels = if (smallBmp != null) {
+                IntArray(maskW * maskH).also { arr ->
+                    smallBmp.getPixels(arr, 0, maskW, 0, 0, maskW, maskH)
+                    if (!smallBmp.isRecycled) smallBmp.recycle()
+                }
+            } else {
+                srcPixels
+            }
+            val raw = FloatArray(maskPixels.size)
+            for (i in maskPixels.indices) {
+                val c = maskPixels[i]
                 raw[i] = BitmapProcessor.computeSkinProbability(
                     (c shr 16) and 0xFF,
                     (c shr 8) and 0xFF,
                     c and 0xFF
                 )
             }
-            boxBlurFloatMask(raw, width, height, (min(width, height) * 0.02f).roundToInt().coerceIn(1, 8))
+            boxBlurFloatMask(raw, maskW, maskH, (min(maskW, maskH) * 0.025f).roundToInt().coerceIn(1, 8))
         } else {
             null
         }
@@ -227,11 +244,19 @@ object EffectsProcessor {
         val aspectRatio = width.toFloat() / height.toFloat().coerceAtLeast(1f)
         val focusCx = focusX.coerceIn(0f, 1f)
         val focusCy = focusY.coerceIn(0f, 1f)
+        val maskScaleX = (maskW - 1f) / (width - 1).coerceAtLeast(1)
+        val maskScaleY = (maskH - 1f) / (height - 1).coerceAtLeast(1)
 
         for (y in 0 until height) {
             val ny = y.toFloat() / height
             val dy = ny - focusCy
             val rowOffset = y * width
+            val my = y * maskScaleY
+            val my0 = my.toInt().coerceIn(0, maskH - 1)
+            val my1 = min(my0 + 1, maskH - 1)
+            val mfy = my - my0
+            val mRow0 = my0 * maskW
+            val mRow1 = my1 * maskW
 
             for (x in 0 until width) {
                 val idx = rowOffset + x
@@ -245,7 +270,11 @@ object EffectsProcessor {
                         val smoothOuter = t * t * (3f - 2f * t)
                         var subjectPresence = 1f - smoothOuter
                         if (skinMask != null) {
-                            subjectPresence = max(subjectPresence, (skinMask[idx] * 1.15f).coerceIn(0f, 1f))
+                            val mx = x * maskScaleX
+                            val mx0 = mx.toInt().coerceIn(0, maskW - 1)
+                            val mx1 = min(mx0 + 1, maskW - 1)
+                            val sampledMask = bilinearFloat(skinMask, mRow0, mRow1, mx0, mx1, mx - mx0, mfy)
+                            subjectPresence = max(subjectPresence, (sampledMask * 1.15f).coerceIn(0f, 1f))
                         }
                         if (target == MotionBlurTarget.BACKGROUND) {
                             1f - subjectPresence
@@ -320,40 +349,51 @@ object EffectsProcessor {
         val pixels = IntArray(total)
         bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
 
-        for (i in 0 until total) {
-            val c = pixels[i]
-            val a = (c ushr 24) and 0xFF
-            val r = ((c shr 16) and 0xFF) / 255f
-            val g = ((c shr 8) and 0xFF) / 255f
-            val b = (c and 0xFF) / 255f
+        // Precompute 1024-entry 1D luminance LUTs for zero-smoothstep per-pixel grading (~3-4x faster)
+        val lutSize = 1024
+        val chromaDeltaRLut = FloatArray(lutSize)
+        val chromaDeltaGLut = FloatArray(lutSize)
+        val chromaDeltaBLut = FloatArray(lutSize)
+        val softLumLut = FloatArray(lutSize)
 
-            val rawLum = 0.299f * r + 0.587f * g + 0.114f * b
+        for (k in 0 until lutSize) {
+            val rawLum = k / 1023f
             val lum = (rawLum + balShift * rawLum * (1f - rawLum) * 2.2f).coerceIn(0f, 1f)
 
-            // Partition of unity: wShadow + wMidtone + wHighlight == 1.0f everywhere
             val wShadow = 1f - smoothstep(0.0f, 0.55f, lum)
             val wHighlight = smoothstep(0.45f, 1.0f, lum)
             val wMidtone = (1f - wShadow - wHighlight).coerceAtLeast(0f)
 
-            // Soft protection near extreme black/white so speculars & deep blacks grade cleanly
             val chromaToe = 0.25f + 0.75f * smoothstep(0.0f, 0.06f, rawLum)
             val chromaShoulder = 0.25f + 0.75f * (1f - smoothstep(0.94f, 1.0f, rawLum))
             val chromaEnv = min(chromaToe, chromaShoulder) * mix
 
-            val chromaR = (wShadow * shR + wMidtone * midR + wHighlight * hiR) * chromaEnv
-            val chromaG = (wShadow * shG + wMidtone * midG + wHighlight * hiG) * chromaEnv
-            val chromaB = (wShadow * shB + wMidtone * midB + wHighlight * hiB) * chromaEnv
+            chromaDeltaRLut[k] = (wShadow * shR + wMidtone * midR + wHighlight * hiR) * chromaEnv * 255f
+            chromaDeltaGLut[k] = (wShadow * shG + wMidtone * midG + wHighlight * hiG) * chromaEnv * 255f
+            chromaDeltaBLut[k] = (wShadow * shB + wMidtone * midB + wHighlight * hiB) * chromaEnv * 255f
 
             val lumDelta = (wShadow * shL + wMidtone * midL + wHighlight * hiL) * mix
-            val softLumDelta = when {
-                lumDelta > 0f -> lumDelta * (0.35f + 0.65f * (1f - rawLum))
-                lumDelta < 0f -> lumDelta * (0.35f + 0.65f * rawLum)
+            softLumLut[k] = when {
+                lumDelta > 0f -> lumDelta * (0.35f + 0.65f * (1f - rawLum)) * 255f
+                lumDelta < 0f -> lumDelta * (0.35f + 0.65f * rawLum) * 255f
                 else -> 0f
             }
+        }
 
-            val outR = ((r + chromaR + softLumDelta) * 255f).roundToInt().coerceIn(0, 255)
-            val outG = ((g + chromaG + softLumDelta) * 255f).roundToInt().coerceIn(0, 255)
-            val outB = ((b + chromaB + softLumDelta) * 255f).roundToInt().coerceIn(0, 255)
+        for (i in 0 until total) {
+            val c = pixels[i]
+            val a = (c ushr 24) and 0xFF
+            val rInt = (c shr 16) and 0xFF
+            val gInt = (c shr 8) and 0xFF
+            val bInt = c and 0xFF
+
+            // Integer approximation to 0.299*r + 0.587*g + 0.114*b mapped to 0..1023
+            val lIdx = ((rInt * 1226 + gInt * 2407 + bInt * 467) shr 10).coerceIn(0, 1023)
+            val lumShift = softLumLut[lIdx]
+
+            val outR = (rInt + chromaDeltaRLut[lIdx] + lumShift).roundToInt().coerceIn(0, 255)
+            val outG = (gInt + chromaDeltaGLut[lIdx] + lumShift).roundToInt().coerceIn(0, 255)
+            val outB = (bInt + chromaDeltaBLut[lIdx] + lumShift).roundToInt().coerceIn(0, 255)
             pixels[i] = (a shl 24) or (outR shl 16) or (outG shl 8) or outB
         }
 

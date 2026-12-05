@@ -35,14 +35,18 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
@@ -224,7 +228,11 @@ fun PhotoEditorScreen(
         modifier = modifier
             .fillMaxSize()
             .background(StudioBackground)
-            .windowInsetsPadding(WindowInsets.statusBars)
+            .windowInsetsPadding(
+                WindowInsets.statusBars
+                    .union(WindowInsets.displayCutout)
+                    .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+            )
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             // ---------------------------------------------
@@ -324,7 +332,11 @@ fun PhotoEditorScreen(
                 )
 
                 // Top-Right Compact Canvas Metadata & Active Look Pill (replaces duplicate floating Save button)
-                val activeBmp = uiState.displayBitmap
+                val activeBmp = if (uiState.isDisplayProxy) {
+                    uiState.workingBitmap ?: uiState.displayBitmap
+                } else {
+                    uiState.displayBitmap
+                }
                 androidx.compose.animation.AnimatedVisibility(
                     visible = !uiState.isSplitView && activeBmp != null,
                     enter = fadeIn(tween(180)) + scaleIn(initialScale = 0.92f),

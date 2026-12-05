@@ -164,27 +164,37 @@ object CubeLutParser {
         val dSpanR = (lut.domainMax[0] - dMinR).let { if (it <= 0.0001f) 1f else it }
         val dSpanG = (lut.domainMax[1] - dMinG).let { if (it <= 0.0001f) 1f else it }
         val dSpanB = (lut.domainMax[2] - dMinB).let { if (it <= 0.0001f) 1f else it }
+        val scaleR = maxIdx / (255f * dSpanR)
+        val scaleG = maxIdx / (255f * dSpanG)
+        val scaleB = maxIdx / (255f * dSpanB)
+        val offsetR = -(dMinR / dSpanR) * maxIdx
+        val offsetG = -(dMinG / dSpanG) * maxIdx
+        val offsetB = -(dMinB / dSpanB) * maxIdx
         val strideG = size
         val strideB = size * size
         val invMix = 1f - mix
+        val maxNode = size - 1
 
         for (i in 0 until total) {
             val c = pixels[i]
             val a = (c ushr 24) and 0xFF
-            val rOrig = ((c shr 16) and 0xFF) / 255f
-            val gOrig = ((c shr 8) and 0xFF) / 255f
-            val bOrig = (c and 0xFF) / 255f
+            val rByte = (c shr 16) and 0xFF
+            val gByte = (c shr 8) and 0xFF
+            val bByte = c and 0xFF
+            val rOrig = rByte / 255f
+            val gOrig = gByte / 255f
+            val bOrig = bByte / 255f
 
-            val nr = ((rOrig - dMinR) / dSpanR).coerceIn(0f, 1f) * maxIdx
-            val ng = ((gOrig - dMinG) / dSpanG).coerceIn(0f, 1f) * maxIdx
-            val nb = ((bOrig - dMinB) / dSpanB).coerceIn(0f, 1f) * maxIdx
+            val nr = (rByte * scaleR + offsetR).coerceIn(0f, maxIdx)
+            val ng = (gByte * scaleG + offsetG).coerceIn(0f, maxIdx)
+            val nb = (bByte * scaleB + offsetB).coerceIn(0f, maxIdx)
 
-            val r0 = floor(nr).toInt().coerceIn(0, size - 1)
-            val g0 = floor(ng).toInt().coerceIn(0, size - 1)
-            val b0 = floor(nb).toInt().coerceIn(0, size - 1)
-            val r1 = min(r0 + 1, size - 1)
-            val g1 = min(g0 + 1, size - 1)
-            val b1 = min(b0 + 1, size - 1)
+            val r0 = nr.toInt().coerceIn(0, maxNode)
+            val g0 = ng.toInt().coerceIn(0, maxNode)
+            val b0 = nb.toInt().coerceIn(0, maxNode)
+            val r1 = min(r0 + 1, maxNode)
+            val g1 = min(g0 + 1, maxNode)
+            val b1 = min(b0 + 1, maxNode)
 
             val fr = nr - r0
             val fg = ng - g0

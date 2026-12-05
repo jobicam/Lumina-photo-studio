@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -112,6 +113,7 @@ fun WhatsNewModal(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .navigationBarsPadding()
                 .padding(20.dp)
                 .verticalScroll(rememberScrollState())
                 .testTag("whats_new_modal")
@@ -224,7 +226,7 @@ fun WhatsNewModal(
                 }
             }
 
-            // Section 1: CURRENT VERSION HIGHLIGHT (v2.12.3)
+            // Section 1: CURRENT VERSION HIGHLIGHT (v2.12.4)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -235,14 +237,14 @@ fun WhatsNewModal(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
-                    imageVector = Icons.Default.Palette,
+                    imageVector = Icons.Default.Speed,
                     contentDescription = null,
                     tint = AccentCyan,
                     modifier = Modifier.size(14.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = if (isKhmer) "កំណែថ្មី v$versionName (Build $versionCode) — ពណ៌ភាពយន្ត Grade កម្រិត Pro" else "What's New in v$versionName — Pro Color Grade & Fixes",
+                    text = if (isKhmer) "កំណែថ្មី v$versionName (Build $versionCode) — ល្បឿន ប្រសិទ្ធភាព & Android 10–16" else "What's New in v$versionName — Speed, Fixes & Android 10–16",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     color = AccentCyan
@@ -253,33 +255,33 @@ fun WhatsNewModal(
 
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 WhatsNewItem(
-                    icon = Icons.Default.Palette,
+                    icon = Icons.Default.Speed,
                     iconTint = AccentCyan,
-                    title = if (isKhmer) "កង់ពណ៌រលូន & សញ្ញាបង្ហាញកម្រិត Hue/Sat ផ្ទាល់" else "Smooth Tonal Wheel, Ghost Harmony & Live Readout",
+                    title = if (isKhmer) "កែសម្រួលបន្តផ្ទាល់ 1080p រហ័ស & នាំចេញលឿនជាងមុន" else "Faster Live Scrubbing, Fast-Path HSV & Buffered Export",
                     description = if (isKhmer)
-                        "ជួសជុលបញ្ហាដាច់ពេលអូសកង់ពណ៌ ចុចពីរដងដើម្បីកំណត់កណ្ដាល បង្ហាញចំណុចពណ៌ផ្សេងនៅលើកង់ និងលេខ Hue°/Sat% ពេលអូស។"
+                        "អូសគ្រាប់រំកិលរលូនលើ Proxy 1080p ដោយរក្សាកម្រិត Zoom និងបំប្លែងជាគុណភាពពេញដោយស្វ័យប្រវត្តិពេលរក្សាទុក បូករួម LUT 1024 និងការសរសេរ JPEG/PNG លឿន។"
                     else
-                        "Fixed mid-drag gesture drops & DPI offset, added double-tap-to-center, inactive tone harmony dots, neutral wheel calibration, and live Hue°/Sat% badges."
+                        "Interactive 1080p preview proxy during slider drags with automatic full-res export promotion, zero-JNI Kotlin HSV & 1024-LUT grading, and 32KB buffered gallery saves."
                 )
 
                 WhatsNewItem(
-                    icon = Icons.Default.Tune,
+                    icon = Icons.Default.Memory,
                     iconTint = AccentAmber,
-                    title = if (isKhmer) "រូបមន្តតុល្យភាពពណ៌ថ្មី & គ្រាប់រំកិល Mix 0–100%" else "Normalized Grading Engine & Global Mix Slider",
+                    title = if (isKhmer) "កាត់បន្ថយ RAM ពេលបើករូបភាព & Retouch រហ័ស" else "Lower Peak Memory, Faster Import & Retouch Brushes",
                     description = if (isKhmer)
-                        "តុល្យភាពស្រមោល/ពន្លឺកាន់តែច្បាស់ រក្សាពន្លឺខ្មៅសុទ្ធ និងសសុទ្ធមិនឱ្យស្លេក រួមជាមួយគ្រាប់រំកិល Mix សម្រាប់លៃតម្រូវកម្រិតលាយទូទៅ។"
+                        "បើករូបភាពធំៗតាម inSampleSize ចាប់ផ្តើមកម្មវិធីលឿន ជួសជុលការចម្លងរូបភាពស្ទួនក្នុង Retouch និងកាមេរ៉ាដំណើរការផ្ទៃខាងក្រោយ។"
                     else
-                        "Partition-of-unity tonal weights eliminate midtone spikes, protect pure blacks & highlights, sharpen Balance response, and expose a global Mix strength slider."
+                        "Subsampled gallery decoding, staggered startup, single-copy Retouch strokes with pure-Kotlin tooth/eye HSV math, and background-thread camera capture processing."
                 )
 
                 WhatsNewItem(
-                    icon = Icons.Default.AutoAwesome,
+                    icon = Icons.Default.Verified,
                     iconTint = AccentPurple,
-                    title = if (isKhmer) "ម៉ូដពណ៌ភាពយន្ត ១-ចុច & សញ្ញាកែពន្លឺ" else "1-Tap Cinematic Grade Looks & Value Reset",
+                    title = if (isKhmer) "ជួសជុល Android 10–16 Edge-to-Edge & ការរក្សាទុក" else "Android 10–16 Scoped Storage, Cutouts & Gesture Bar Fixes",
                     description = if (isKhmer)
-                        "បន្ថែមម៉ូដពណ៌ភ្លាមៗ (Teal & Amber, Golden Hour, Nordic Cool, Warm Film, Noir Split) និងចុចលើលេខដើម្បីសម្អាត។"
+                        "ជួសជុលការរក្សាទុក MediaStore Scoped Storage, គាំទ្ររបារកាយវិការ, Display Cutout, Predictive Back និងបន្តគាំទ្រ Android 7+ ផងដែរ។"
                     else
-                        "Instant Grade presets (Teal & Amber, Golden Hour, Nordic Cool, Warm Film, Noir Split), luminance-edit dot indicators, and tap-to-reset slider values."
+                        "Fixed MediaStore IS_PENDING cleanup & legacy MediaScanner handling, transparent dark gesture bar & cutout safe insets across screens/modals, and Predictive Back while keeping Android 7+ support."
                 )
             }
 
@@ -335,6 +337,13 @@ fun WhatsNewModal(
                 Column {
                     Spacer(modifier = Modifier.height(10.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        WhatsNewItem(
+                            icon = Icons.Default.Palette,
+                            iconTint = AccentCyan,
+                            title = "v2.12.3: Pro Color Grade & Grading Fixes",
+                            description = "Fixed mid-drag wheel gesture drops, added double-tap-to-center, ghost harmony dots, live Hue°/Sat% badges, partition-of-unity tonal weights, global Mix slider, and 1-tap Grade looks."
+                        )
+
                         WhatsNewItem(
                             icon = Icons.AutoMirrored.Filled.ShowChart,
                             iconTint = AccentCyan,

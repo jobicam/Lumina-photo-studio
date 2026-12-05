@@ -161,8 +161,13 @@ fun PhotoCanvas(
         label = "canvas_zoom_offset"
     )
 
-    // Reset zoom/pan when image dimensions change or crop mode engages
-    LaunchedEffect(displayBitmap?.width, displayBitmap?.height, isCropMode) {
+    // Reset zoom/pan when image geometry changes or crop mode engages (preserve across proxy <-> full-res updates)
+    val aspectBucket = if (displayBitmap != null && displayBitmap.height > 0) {
+        kotlin.math.round((displayBitmap.width.toFloat() / displayBitmap.height.toFloat()) * 50f).toInt()
+    } else {
+        0
+    }
+    LaunchedEffect(originalBitmap, aspectBucket, isCropMode) {
         useSpringZoom = false
         scale = 1f
         offset = Offset.Zero

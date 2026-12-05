@@ -995,7 +995,7 @@ class PhotoEditorUnitTest {
         assertTrue(com.example.util.AppStrings.curvesResetAllLabel(km).isNotBlank())
         assertTrue(com.example.util.AppStrings.statusAllCurvesReset(en).isNotBlank())
         assertTrue(com.example.util.AppStrings.statusAllCurvesReset(km).isNotBlank())
-        assertTrue(com.example.util.AppStrings.studioCapabilities(en).contains("2.12.3"))
+        assertTrue(com.example.util.AppStrings.studioCapabilities(en).contains("2.12.4"))
     }
 
     @Test
@@ -1047,5 +1047,22 @@ class PhotoEditorUnitTest {
         assertTrue(com.example.util.AppStrings.colorGradeIntensity(km).isNotBlank())
         assertTrue(com.example.util.AppStrings.statusColorGradeResetAll(en).isNotBlank())
         assertTrue(com.example.util.AppStrings.statusColorGradeResetAll(km).isNotBlank())
+    }
+
+    @Test
+    fun testV2124_computeSampleSize_powerOfTwoSubsampling() {
+        // Smaller than or equal to target maxDimension -> sampleSize = 1
+        assertEquals(1, com.example.processing.BitmapProcessor.computeSampleSize(800, 600, 1800))
+        assertEquals(1, com.example.processing.BitmapProcessor.computeSampleSize(1800, 1200, 1800))
+
+        // 4000px image targeting 1800px -> sampleSize = 2 (4000 / 2 = 2000 >= 1800, /4 = 1000 < 1800)
+        assertEquals(2, com.example.processing.BitmapProcessor.computeSampleSize(4000, 3000, 1800))
+
+        // 8000px image targeting 1800px -> sampleSize = 4 (8000 / 4 = 2000 >= 1800)
+        assertEquals(4, com.example.processing.BitmapProcessor.computeSampleSize(8000, 6000, 1800))
+
+        // Defensive edge inputs should safely return 1
+        assertEquals(1, com.example.processing.BitmapProcessor.computeSampleSize(0, 1000, 1800))
+        assertEquals(1, com.example.processing.BitmapProcessor.computeSampleSize(1000, 1000, 0))
     }
 }

@@ -1,7 +1,7 @@
 {
-  "versionCode": 22,
-  "versionName": "2.12.3",
-  "releaseNotes": "Color Grade Upgrade & Bug Fixes (v2.12.3): Fixed mid-drag color wheel gesture cancellation and touch radius scaling, partition-of-unity tonal weights with responsive Balance & toe/shoulder protection, new global Mix strength slider, 1-tap cinematic Grade looks (Teal & Amber, Golden Hour, Nordic Cool, Warm Film, Noir Split), ghost tone harmony dots, and live Hue/Sat readout.",
+  "versionCode": 23,
+  "versionName": "2.12.4",
+  "releaseNotes": "Speed, Memory & Android 10–16 Optimization Update (v2.12.4): 1080p interactive proxy scrubbing with instant full-res save/share promotion, pure-Kotlin HSV & 1024-LUT grading pipelines, subsampled photo import & staggered startup, gated CameraX live filter frames with background capture decoding, buffered gallery export with Android 10+ Scoped Storage fixes, and edge-to-edge display cutout, gesture bar, and predictive back polish while preserving Android 7+ compatibility.",
   "downloadUrl": "",
   "mandatory": false
 }

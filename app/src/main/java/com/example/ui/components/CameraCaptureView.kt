@@ -45,14 +45,22 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -337,9 +345,23 @@ fun CameraCaptureView(
         }
     }
 
-    val needLiveFrames by rememberUpdatedState(showFilterStrip || selectedPreset != FilterPresets.NONE)
+    val hasActiveFilter by rememberUpdatedState(selectedPreset != FilterPresets.NONE && filterIntensity > 0.01f)
+    val needThumbFrames by rememberUpdatedState(showFilterStrip)
     val activeLensFacing by rememberUpdatedState(lensFacing)
     val currentMirrorFront by rememberUpdatedState(mirrorFrontCamera)
+
+    val captureExecutor = remember { Executors.newSingleThreadExecutor() }
+    DisposableEffect(captureExecutor) {
+        onDispose {
+            captureExecutor.shutdownNow()
+        }
+    }
+
+    LaunchedEffect(showFilterStrip, selectedPreset, filterIntensity) {
+        if (!showFilterStrip && (selectedPreset == FilterPresets.NONE || filterIntensity <= 0.01f)) {
+            livePreviewFrame = null
+        }
+    }
 
     val thumbnailColorFilters = remember {
         FilterPresets.ALL_PRESETS.associate { preset ->
@@ -467,9 +489,12 @@ fun CameraCaptureView(
 
                 analysis.setAnalyzer(analysisExecutor) { imageProxy ->
                     try {
-                        if (!disposed && needLiveFrames) {
+                        val activeFilter = hasActiveFilter
+                        val thumbsNeeded = needThumbFrames
+                        if (!disposed && (activeFilter || thumbsNeeded)) {
+                            val minIntervalNs = if (activeFilter) 33_000_000L else 220_000_000L
                             val now = SystemClock.elapsedRealtimeNanos()
-                            if (now - lastProcessedNs >= 33_000_000L) {
+                            if (now - lastProcessedNs >= minIntervalNs) {
                                 lastProcessedNs = now
                                 val rotation = imageProxy.imageInfo.rotationDegrees
                                 val raw = imageProxy.toBitmap()
@@ -491,7 +516,8 @@ fun CameraCaptureView(
                                 } else {
                                     raw
                                 }
-                                val compact = BitmapProcessor.downscaleIfNeeded(oriented, 640)
+                                val targetMaxDim = if (activeFilter) 480 else 180
+                                val compact = BitmapProcessor.downscaleIfNeeded(oriented, targetMaxDim)
                                 if (compact !== oriented) oriented.recycle()
                                 if (!disposed) {
                                     mainExecutor.execute {
@@ -589,18 +615,24 @@ fun CameraCaptureView(
                     delay(75L)
                     showShutterBlink = false
 
+                    val mainExec = ContextCompat.getMainExecutor(context)
                     capture.takePicture(
-                        ContextCompat.getMainExecutor(context),
+                        captureExecutor,
                         object : ImageCapture.OnImageCapturedCallback() {
                             override fun onCaptureSuccess(imageProxy: ImageProxy) {
-                                showFrontScreenFlash = false
                                 val rotationDegrees = imageProxy.imageInfo.rotationDegrees
-                                val rawBitmap = imageProxy.toBitmap()
-                                imageProxy.close()
+                                val rawBitmap = try {
+                                    imageProxy.toBitmap()
+                                } finally {
+                                    imageProxy.close()
+                                }
 
                                 if (!isViewActive) {
                                     if (!rawBitmap.isRecycled) rawBitmap.recycle()
-                                    isCapturing = false
+                                    mainExec.execute {
+                                        showFrontScreenFlash = false
+                                        isCapturing = false
+                                    }
                                     return
                                 }
 
@@ -630,30 +662,39 @@ fun CameraCaptureView(
                                     orientedBitmap.recycle()
                                 }
 
-                                isCapturing = false
-                                if (quickReviewEnabled) {
-                                    val old = pendingReviewShot?.bitmap
-                                    if (old != null && !old.isRecycled) old.recycle()
-                                    pendingReviewShot = PendingCameraShot(
-                                        bitmap = finalBitmap,
-                                        preset = appliedPreset,
-                                        intensity = appliedIntensity,
-                                        stamp = appliedStamp
-                                    )
-                                } else {
-                                    onPhotoCaptured(finalBitmap, appliedPreset, appliedIntensity, appliedStamp)
+                                mainExec.execute {
+                                    showFrontScreenFlash = false
+                                    isCapturing = false
+                                    if (!isViewActive) {
+                                        if (!finalBitmap.isRecycled) finalBitmap.recycle()
+                                        return@execute
+                                    }
+                                    if (quickReviewEnabled) {
+                                        val old = pendingReviewShot?.bitmap
+                                        if (old != null && !old.isRecycled) old.recycle()
+                                        pendingReviewShot = PendingCameraShot(
+                                            bitmap = finalBitmap,
+                                            preset = appliedPreset,
+                                            intensity = appliedIntensity,
+                                            stamp = appliedStamp
+                                        )
+                                    } else {
+                                        onPhotoCaptured(finalBitmap, appliedPreset, appliedIntensity, appliedStamp)
+                                    }
                                 }
                             }
 
                             override fun onError(exception: ImageCaptureException) {
-                                showFrontScreenFlash = false
-                                isCapturing = false
-                                if (!isViewActive) return
-                                Toast.makeText(
-                                    context,
-                                    AppStrings.cameraCaptureFailed(lang, exception.localizedMessage),
-                                    Toast.LENGTH_SHORT
-                                ).show()
+                                mainExec.execute {
+                                    showFrontScreenFlash = false
+                                    isCapturing = false
+                                    if (!isViewActive) return@execute
+                                    Toast.makeText(
+                                        context,
+                                        AppStrings.cameraCaptureFailed(lang, exception.localizedMessage),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
                             }
                         }
                     )
@@ -802,7 +843,11 @@ fun CameraCaptureView(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .statusBarsPadding(),
+                .windowInsetsPadding(
+                    WindowInsets.statusBars
+                        .union(WindowInsets.displayCutout)
+                        .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+                ),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Row(
@@ -1117,7 +1162,11 @@ fun CameraCaptureView(
             modifier = Modifier
                 .fillMaxWidth()
                 .align(Alignment.BottomCenter)
-                .navigationBarsPadding(),
+                .windowInsetsPadding(
+                    WindowInsets.navigationBars
+                        .union(WindowInsets.displayCutout)
+                        .only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
+                ),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             // Zoom Preset Pills
