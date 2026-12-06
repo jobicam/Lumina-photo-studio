@@ -335,6 +335,13 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
         val camStampLabel = prefs.getString("camera_stamp_label", null)
             ?.takeIf { it.isNotBlank() } ?: StudioStampState.deviceShotOnLabel()
         val camStampIncludeDate = prefs.getBoolean("camera_stamp_include_date", true)
+        val storedFeedUrl = prefs.getString("update_feed_url", null)?.takeIf { it.isNotBlank() }
+        val resolvedFeedUrl = AppUpdateChecker.resolveEffectiveFeedUrl(
+            storedFeedUrl ?: AppUpdateChecker.DEFAULT_UPDATE_FEED_URL
+        )
+        if (!AppUpdateChecker.isCustomLinkEnabled() && storedFeedUrl != null && storedFeedUrl != resolvedFeedUrl) {
+            prefs.edit().putString("update_feed_url", resolvedFeedUrl).apply()
+        }
         return UserSettings(
             appLanguage = lang,
             exportFormat = fmt,
@@ -346,9 +353,7 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
             hapticFeedback = prefs.getBoolean("haptic_feedback", true),
             autoSaveDrafts = prefs.getBoolean("auto_save_drafts", true),
             autoCheckUpdates = prefs.getBoolean("auto_check_updates", true),
-            updateFeedUrl = prefs.getString("update_feed_url", null)
-                ?.takeIf { it.isNotBlank() }
-                ?: AppUpdateChecker.DEFAULT_UPDATE_FEED_URL,
+            updateFeedUrl = resolvedFeedUrl,
             editorTabOrder = tabOrder,
             defaultCropGridStyle = gridStyle,
             cameraStamp = StudioStampState(
@@ -362,6 +367,7 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     private fun persistSettings(s: UserSettings) {
+        val persistedFeedUrl = AppUpdateChecker.resolveEffectiveFeedUrl(s.updateFeedUrl)
         prefs.edit()
             .putString("app_language", s.appLanguage.code)
             .putString("export_format", s.exportFormat.name)
@@ -373,7 +379,7 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
             .putBoolean("haptic_feedback", s.hapticFeedback)
             .putBoolean("auto_save_drafts", s.autoSaveDrafts)
             .putBoolean("auto_check_updates", s.autoCheckUpdates)
-            .putString("update_feed_url", s.updateFeedUrl)
+            .putString("update_feed_url", persistedFeedUrl)
             .putString("editor_tab_order", UserSettings.serializeTabOrder(s.editorTabOrder))
             .putString("default_crop_grid_style", s.defaultCropGridStyle.name)
             .putString("camera_stamp_style", s.cameraStamp.style.name)
@@ -407,7 +413,8 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
     fun updateSettings(update: (UserSettings) -> UserSettings) {
         val updated = update(_uiState.value.settings)
         val normalized = updated.copy(
-            editorTabOrder = UserSettings.normalizeTabOrder(updated.editorTabOrder)
+            editorTabOrder = UserSettings.normalizeTabOrder(updated.editorTabOrder),
+            updateFeedUrl = AppUpdateChecker.resolveEffectiveFeedUrl(updated.updateFeedUrl)
         )
         persistSettings(normalized)
         _uiState.update {
@@ -466,7 +473,7 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
                 showUpdateDialog = if (openDialog) true else it.showUpdateDialog
             )
         }
-        val feedUrl = AppUpdateChecker.DEFAULT_UPDATE_FEED_URL
+        val feedUrl = AppUpdateChecker.resolveEffectiveFeedUrl(_uiState.value.settings.updateFeedUrl)
         updateCheckJob = viewModelScope.launch {
             val result = withContext(Dispatchers.IO) {
                 AppUpdateChecker.checkForUpdate(getApplication(), feedUrl)

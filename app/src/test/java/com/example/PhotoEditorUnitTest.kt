@@ -366,6 +366,26 @@ class PhotoEditorUnitTest {
         assertTrue(com.example.util.AppStrings.updateSourceLabel(km).isNotBlank())
         assertTrue(com.example.util.AppStrings.customLinkDisabledNote(en).isNotBlank())
         assertTrue(com.example.util.AppStrings.customLinkDisabledNote(km).isNotBlank())
+        assertTrue(com.example.util.AppStrings.externalLinksDisabledInBeta1Note(en).isNotBlank())
+        assertTrue(com.example.util.AppStrings.externalLinksDisabledInBeta1Note(km).isNotBlank())
+        assertFalse(com.example.processing.AppUpdateChecker.isCustomLinkEnabled("3.0.0-beta.1"))
+        assertEquals(
+            com.example.processing.AppUpdateChecker.DEFAULT_UPDATE_FEED_URL,
+            com.example.processing.AppUpdateChecker.resolveEffectiveFeedUrl(
+                "https://custom.example.com/version.json",
+                "3.0.0-beta.1"
+            )
+        )
+        assertTrue(
+            com.example.processing.AppUpdateChecker.isOfficialUpdateFeedUrl(
+                com.example.processing.AppUpdateChecker.DEFAULT_UPDATE_FEED_URL
+            )
+        )
+        assertFalse(
+            com.example.processing.AppUpdateChecker.isOfficialUpdateFeedUrl(
+                "https://custom.example.com/version.json"
+            )
+        )
         assertEquals(
             "https://github.com/jobicam/Lumina-photo-studio",
             com.example.processing.AppUpdateChecker.DEFAULT_UPDATE_FEED_URL

@@ -383,6 +383,8 @@ fun UpdateCheckerModal(
                 )
             }
 
+            val customLinkEnabled = AppUpdateChecker.isCustomLinkEnabled()
+
             // Download / Direct In-App Install CTA when available
             AnimatedVisibility(
                 visible = updateStatus is UpdateStatus.UpdateAvailable,
@@ -393,13 +395,15 @@ fun UpdateCheckerModal(
                     if (updateStatus.downloadUrl.isNotBlank()) {
                         val isDirectApk = AppUpdateChecker.isDirectApkUrl(updateStatus.downloadUrl)
                         val openBrowserAction = {
-                            try {
-                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(updateStatus.downloadUrl)).apply {
-                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            if (customLinkEnabled) {
+                                try {
+                                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(updateStatus.downloadUrl)).apply {
+                                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    }
+                                    context.startActivity(intent)
+                                } catch (_: Exception) {
+                                    Toast.makeText(context, "Unable to open update link", Toast.LENGTH_SHORT).show()
                                 }
-                                context.startActivity(intent)
-                            } catch (_: Exception) {
-                                Toast.makeText(context, "Unable to open update link", Toast.LENGTH_SHORT).show()
                             }
                         }
 
@@ -554,23 +558,25 @@ fun UpdateCheckerModal(
                                                 )
                                             }
 
-                                            val browserInteraction = remember { MutableInteractionSource() }
-                                            OutlinedButton(
-                                                onClick = openBrowserAction,
-                                                interactionSource = browserInteraction,
-                                                shape = RoundedCornerShape(12.dp),
-                                                modifier = Modifier
-                                                    .size(48.dp)
-                                                    .pressBounce(browserInteraction, pressedScale = 0.92f)
-                                                    .testTag("open_browser_fallback_button"),
-                                                contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.AutoMirrored.Filled.OpenInNew,
-                                                    contentDescription = AppStrings.openInBrowserLabel(lang),
-                                                    tint = TextSecondary,
-                                                    modifier = Modifier.size(18.dp)
-                                                )
+                                            if (customLinkEnabled) {
+                                                val browserInteraction = remember { MutableInteractionSource() }
+                                                OutlinedButton(
+                                                    onClick = openBrowserAction,
+                                                    interactionSource = browserInteraction,
+                                                    shape = RoundedCornerShape(12.dp),
+                                                    modifier = Modifier
+                                                        .size(48.dp)
+                                                        .pressBounce(browserInteraction, pressedScale = 0.92f)
+                                                        .testTag("open_browser_fallback_button"),
+                                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                                                        contentDescription = AppStrings.openInBrowserLabel(lang),
+                                                        tint = TextSecondary,
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                }
                                             }
                                         }
                                     }
@@ -620,50 +626,52 @@ fun UpdateCheckerModal(
                                                 )
                                             }
 
-                                            val browserInteraction = remember { MutableInteractionSource() }
-                                            OutlinedButton(
-                                                onClick = openBrowserAction,
-                                                interactionSource = browserInteraction,
-                                                shape = RoundedCornerShape(12.dp),
-                                                modifier = Modifier
-                                                    .size(48.dp)
-                                                    .pressBounce(browserInteraction, pressedScale = 0.92f)
-                                                    .testTag("open_browser_fallback_button"),
-                                                contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.AutoMirrored.Filled.OpenInNew,
-                                                    contentDescription = AppStrings.openInBrowserLabel(lang),
-                                                    tint = AccentAmber,
-                                                    modifier = Modifier.size(18.dp)
-                                                )
-                                            }
+                                            if (customLinkEnabled) {
+                                                val browserInteraction = remember { MutableInteractionSource() }
+                                                OutlinedButton(
+                                                    onClick = openBrowserAction,
+                                                    interactionSource = browserInteraction,
+                                                    shape = RoundedCornerShape(12.dp),
+                                                    modifier = Modifier
+                                                        .size(48.dp)
+                                                        .pressBounce(browserInteraction, pressedScale = 0.92f)
+                                                        .testTag("open_browser_fallback_button"),
+                                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                                                        contentDescription = AppStrings.openInBrowserLabel(lang),
+                                                        tint = AccentAmber,
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                }
 
-                                            val copyInteraction = remember { MutableInteractionSource() }
-                                            OutlinedButton(
-                                                onClick = {
-                                                    clipboardManager.setText(AnnotatedString(updateStatus.downloadUrl))
-                                                    Toast.makeText(context, AppStrings.linkCopiedToast(lang), Toast.LENGTH_SHORT).show()
-                                                },
-                                                interactionSource = copyInteraction,
-                                                shape = RoundedCornerShape(12.dp),
-                                                modifier = Modifier
-                                                    .size(48.dp)
-                                                    .pressBounce(copyInteraction, pressedScale = 0.92f)
-                                                    .testTag("copy_update_url_button"),
-                                                contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Default.ContentCopy,
-                                                    contentDescription = AppStrings.linkCopiedToast(lang),
-                                                    tint = AccentAmber,
-                                                    modifier = Modifier.size(18.dp)
-                                                )
+                                                val copyInteraction = remember { MutableInteractionSource() }
+                                                OutlinedButton(
+                                                    onClick = {
+                                                        clipboardManager.setText(AnnotatedString(updateStatus.downloadUrl))
+                                                        Toast.makeText(context, AppStrings.linkCopiedToast(lang), Toast.LENGTH_SHORT).show()
+                                                    },
+                                                    interactionSource = copyInteraction,
+                                                    shape = RoundedCornerShape(12.dp),
+                                                    modifier = Modifier
+                                                        .size(48.dp)
+                                                        .pressBounce(copyInteraction, pressedScale = 0.92f)
+                                                        .testTag("copy_update_url_button"),
+                                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Default.ContentCopy,
+                                                        contentDescription = AppStrings.linkCopiedToast(lang),
+                                                        tint = AccentAmber,
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                }
                                             }
                                         }
                                     }
                                 }
-                            } else {
+                            } else if (customLinkEnabled) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -719,6 +727,31 @@ fun UpdateCheckerModal(
                                             modifier = Modifier.size(18.dp)
                                         )
                                     }
+                                }
+                            } else {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(StudioCard)
+                                        .border(1.dp, StudioBorder, RoundedCornerShape(12.dp))
+                                        .padding(12.dp)
+                                        .testTag("custom_link_disabled_banner"),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Lock,
+                                        contentDescription = null,
+                                        tint = AccentAmber,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = AppStrings.externalLinksDisabledInBeta1Note(lang),
+                                        fontSize = 11.sp,
+                                        color = TextSecondary,
+                                        lineHeight = 15.sp
+                                    )
                                 }
                             }
 

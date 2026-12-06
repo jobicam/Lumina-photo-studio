@@ -393,7 +393,8 @@ object AppStrings {
     fun autoCheckUpdates(lang: AppLanguage) = if (isKhmer(lang)) "ពិនិត្យកំណែថ្មីស្វ័យប្រវត្តិ" else "Auto-Check on Launch"
     fun autoCheckUpdatesSub(lang: AppLanguage) = if (isKhmer(lang)) "ពិនិត្យរកកំណែថ្មីពី GitHub ដោយស្វ័យប្រវត្តិពេលបើកកម្មវិធី" else "Check GitHub releases automatically when app starts"
     fun updateSourceLabel(lang: AppLanguage) = if (isKhmer(lang)) "ប្រភពអាប់ដេតផ្លូវការ" else "Update Source"
-    fun customLinkDisabledNote(lang: AppLanguage) = if (isKhmer(lang)) "តំណភ្ជាប់អាប់ដេតត្រូវបានភ្ជាប់មកជាស្រេច (ការបញ្ចូលតំណផ្ទាល់ខ្លួនត្រូវបានបិទ)។" else "Built-in GitHub update link enabled (custom link input disabled)."
+    fun customLinkDisabledNote(lang: AppLanguage) = if (isKhmer(lang)) "ប្រភពអាប់ដេត GitHub ផ្លូវការត្រូវបានចាក់សោ — តំណផ្ទាល់ខ្លួនត្រូវបានបិទក្នុង Beta 1។" else "Official GitHub release channel locked — custom links disabled in Beta 1."
+    fun externalLinksDisabledInBeta1Note(lang: AppLanguage) = if (isKhmer(lang)) "តំណខាងក្រៅ និងតំណផ្ទាល់ខ្លួនត្រូវបានបិទក្នុង Beta 1។ សូមប្រើការដំឡើងក្នុងកម្មវិធី។" else "External & custom update links are disabled in Beta 1. Use in-app APK install when available."
     fun updatedFromLabel(fromVer: String, toVer: String, lang: AppLanguage) =
         if (isKhmer(lang)) "បានអាប់ដេតពី v$fromVer ទៅ v$toVer" else "Updated from v$fromVer → v$toVer"
     fun privacyNote(lang: AppLanguage) = if (isKhmer(lang)) "ដំណើរការលើទូរសព្ទ ១០០%។ គ្មានរូបភាព ឬទិន្នន័យផ្ទៃមុខត្រូវបានបញ្ជូនទៅម៉ាស៊ីនមេខាងក្រៅឡើយ។ រូបថតរបស់អ្នករក្សាការសម្ងាត់យ៉ាងតឹងរ៉ឹងនៅលើទូរសព្ទរបស់អ្នក។" else "100% On-Device Processing. No images or facial metrics are uploaded to external servers. Your photos stay strictly private on your phone."

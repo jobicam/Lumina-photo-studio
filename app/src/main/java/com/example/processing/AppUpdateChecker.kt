@@ -26,6 +26,30 @@ object AppUpdateChecker {
 
     const val DEFAULT_UPDATE_FEED_URL = "https://github.com/jobicam/Lumina-photo-studio"
 
+    fun isCustomLinkEnabled(versionName: String = BuildConfig.VERSION_NAME): Boolean =
+        !versionName.contains("beta.1", ignoreCase = true)
+
+    fun isOfficialUpdateFeedUrl(rawUrl: String): Boolean {
+        val normalized = normalizeFeedUrl(rawUrl).trimEnd('/')
+        if (normalized.isEmpty()) return false
+        val officialApi = normalizeFeedUrl(DEFAULT_UPDATE_FEED_URL).trimEnd('/')
+        return normalized.equals(officialApi, ignoreCase = true) ||
+            normalized.equals(DEFAULT_UPDATE_FEED_URL, ignoreCase = true) ||
+            normalized.startsWith("https://api.github.com/repos/jobicam/Lumina-photo-studio/", ignoreCase = true) ||
+            normalized.startsWith("https://raw.githubusercontent.com/jobicam/Lumina-photo-studio/", ignoreCase = true) ||
+            normalized.startsWith("https://github.com/jobicam/Lumina-photo-studio/", ignoreCase = true)
+    }
+
+    fun resolveEffectiveFeedUrl(
+        requestedFeedUrl: String,
+        versionName: String = BuildConfig.VERSION_NAME
+    ): String {
+        if (!isCustomLinkEnabled(versionName)) {
+            return DEFAULT_UPDATE_FEED_URL
+        }
+        return requestedFeedUrl.trim().ifBlank { DEFAULT_UPDATE_FEED_URL }
+    }
+
     private val moshi: Moshi by lazy {
         Moshi.Builder()
             .addLast(KotlinJsonAdapterFactory())
@@ -349,6 +373,13 @@ object AppUpdateChecker {
         ) {
             return UpdateStatus.Error(
                 message = "Update feed URL must start with https:// or http://",
+                checkedAtMillis = now
+            )
+        }
+
+        if (!isCustomLinkEnabled() && !isOfficialUpdateFeedUrl(trimmedUrl)) {
+            return UpdateStatus.Error(
+                message = "Custom update links are disabled in Beta 1. Using the built-in official channel only.",
                 checkedAtMillis = now
             )
         }
