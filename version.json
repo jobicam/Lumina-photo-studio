@@ -1,7 +1,7 @@
 {
   "versionCode": 24,
   "versionName": "3.0.0-beta.1",
-  "releaseNotes": "Major Update 3.0 Preview (v3.0.0-beta.1): 100% offline Smart Enhance & Subject Retouching (scene detection, Smart Looks, Subject Pop & Subject Skin Polish), Room-persisted Saved Projects & Auto-Drafts library, Batch Filter Export (up to 20 photos via Android Photo Picker) with custom Watermarks, and Studio UI 3.0 Modern Pro Darkroom with translucent floating controls, collapsible dock, Zen Focus mode, and 2/3-finger Undo/Redo gestures.",
-  "downloadUrl": "",
+  "releaseNotes": "Major Update 3.0 Preview (v3.0.0-beta.1): Disabled custom & external update links (locked to the official GitHub release channel with in-app APK install), 100% offline Smart Enhance & Subject Retouching, Room-persisted Saved Projects & Auto-Drafts library, Batch Filter Export (up to 20 photos) with custom Watermarks, and Studio UI 3.0 Darkroom with floating controls, Zen Focus mode, and 2/3-finger Undo/Redo gestures.",
+  "downloadUrl": "https://github.com/jobicam/Lumina-photo-studio/releases/download/v3.0.0-beta.1/LuminaPhoto.apk",
   "mandatory": false
 }

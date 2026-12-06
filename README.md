@@ -2,7 +2,7 @@
 
 **Lumina Photo** is a 100% on-device Android photo editor and portrait retouching studio built with Kotlin and Jetpack Compose (Material 3). Every edit, skin analysis, and background bokeh effect runs locally on your phone—no images or facial metrics are ever uploaded to external servers.
 
-**Current Version:** `v2.9.0` (Build `15`)  
+**Current Version:** `v3.0.0-beta.1` (Build `24`)  
 **Min SDK:** Android 7.0 (API 24) · **Target / Compile SDK:** Android 16 (API 36)
 
 ---
@@ -61,7 +61,7 @@ The generated APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
 
 ## GitHub Actions APK Releases & In-App Updates
 
-This repository includes an automated release workflow (`.github/workflows/release-apk.yml`) triggered by pushing a `v*` tag (e.g. `v2.9.0`) or manually from **Actions → Release Lumina Photo APK → Run workflow**.
+This repository includes an automated release workflow (`.github/workflows/release-apk.yml`) triggered by pushing changes to `version.json` / `app/build.gradle.kts`, pushing a `v*` tag (e.g. `v3.0.0-beta.1`), or manually from **Actions → Release Lumina Photo APK → Run workflow**.
 
 ### 1. Consistent Signing Key (for In-Place APK Updates)
 To allow users to install new APK releases directly over older versions without uninstalling:
@@ -71,10 +71,10 @@ To allow users to install new APK releases directly over older versions without 
 
 ### 2. Customizing Release Name / Tag
 When running **Release Lumina Photo APK** manually via **Run workflow**, you can set:
-- **`tag`:** Release tag (default `v2.9.0`)
+- **`tag`:** Release tag (e.g. `v3.0.0-beta.1` or `v3.0.0-beta.2`)
 - **`apk_name`:** Optional APK asset filename (default `LuminaPhoto.apk`)
 - **`release_title`:** Optional GitHub Release title
 
 ### 3. Built-In In-App Update Checker
-In the app, open **Settings → Check for Updates** (or tap the **Check for Updates** button on the Home screen). The official release feed (`https://github.com/jobicam/Lumina-photo-studio`) is built directly into the app—no manual URL entry is required, and custom link input is disabled.
+In the app, open **Settings → Check for Updates** (or tap the **Check for Updates** button on the Home screen). The official release feed (`https://github.com/jobicam/Lumina-photo-studio`) is locked into the app—custom and external update links are disabled in Beta 1.
 *(Requires the repository to be Public with at least one published Release.)*
