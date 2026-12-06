@@ -1,7 +1,7 @@
 {
-  "versionCode": 23,
-  "versionName": "2.12.4",
-  "releaseNotes": "Speed, Memory & Android 10–16 Optimization Update (v2.12.4): 1080p interactive proxy scrubbing with instant full-res save/share promotion, pure-Kotlin HSV & 1024-LUT grading pipelines, subsampled photo import & staggered startup, gated CameraX live filter frames with background capture decoding, buffered gallery export with Android 10+ Scoped Storage fixes, and edge-to-edge display cutout, gesture bar, and predictive back polish while preserving Android 7+ compatibility.",
+  "versionCode": 24,
+  "versionName": "3.0.0-beta.1",
+  "releaseNotes": "Major Update 3.0 Preview (v3.0.0-beta.1): 100% offline Smart Enhance & Subject Retouching (scene detection, Smart Looks, Subject Pop & Subject Skin Polish), Room-persisted Saved Projects & Auto-Drafts library, Batch Filter Export (up to 20 photos via Android Photo Picker) with custom Watermarks, and Studio UI 3.0 Modern Pro Darkroom with translucent floating controls, collapsible dock, Zen Focus mode, and 2/3-finger Undo/Redo gestures.",
   "downloadUrl": "",
   "mandatory": false
 }

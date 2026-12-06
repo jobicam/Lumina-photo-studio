@@ -323,8 +323,8 @@ class PhotoEditorRobolectricTest {
         assertEquals("https://example.com/version.json", state.settings.updateFeedUrl)
         assertEquals("2.4.0", state.upgradedFromVersion)
         assertEquals(BuildConfig.VERSION_CODE, settingsPrefs.getInt("last_migrated_version_code", 0))
-        assertEquals("2.12.4", BuildConfig.VERSION_NAME)
-        assertEquals(23, BuildConfig.VERSION_CODE)
+        assertEquals("3.0.0-beta.1", BuildConfig.VERSION_NAME)
+        assertEquals(24, BuildConfig.VERSION_CODE)
     }
 
     @Test
@@ -1753,5 +1753,267 @@ class PhotoEditorRobolectricTest {
         assertEquals("lumina_v2124_test.jpg", savedInfo.filename)
         assertEquals(1600, savedInfo.width)
         assertEquals(1200, savedInfo.height)
+    }
+
+    @Test
+    fun testV30_smartSceneAnalyzerAndSubjectEnhancement() {
+        // 1. Skin-toned center portrait detects PORTRAIT & recommends PORTRAIT_GLOW
+        val portraitBmp = Bitmap.createBitmap(80, 80, Bitmap.Config.ARGB_8888)
+        for (y in 0 until 80) {
+            for (x in 0 until 80) {
+                val px = if (x in 20..60 && y in 16..64) Color.rgb(225, 175, 145) else Color.rgb(45, 55, 65)
+                portraitBmp.setPixel(x, y, px)
+            }
+        }
+        val portraitRes = com.example.processing.SmartSceneAnalyzer.analyzeScene(portraitBmp)
+        assertEquals(com.example.model.SmartSceneType.PORTRAIT, portraitRes.detectedScene)
+        assertEquals(com.example.model.SmartEnhanceMode.PORTRAIT_GLOW, portraitRes.recommendedMode)
+        assertTrue(portraitRes.skinCoverageRatio >= 0.07f)
+
+        // 2. Dark night scene detects LOW_LIGHT & recommends LOW_LIGHT_RECOVERY
+        val darkBmp = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
+        darkBmp.eraseColor(Color.rgb(28, 32, 42))
+        val darkRes = com.example.processing.SmartSceneAnalyzer.analyzeScene(darkBmp)
+        assertEquals(com.example.model.SmartSceneType.LOW_LIGHT, darkRes.detectedScene)
+        assertEquals(com.example.model.SmartEnhanceMode.LOW_LIGHT_RECOVERY, darkRes.recommendedMode)
+        assertTrue(darkRes.recommendedAdjustments.shadows > 25f)
+
+        // 3. Bright sky/foliage scene detects LANDSCAPE & recommends VIVID_LANDSCAPE
+        val landscapeBmp = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
+        for (y in 0 until 64) {
+            for (x in 0 until 64) {
+                val px = if (y < 32) Color.rgb(70, 145, 235) else Color.rgb(45, 165, 60)
+                landscapeBmp.setPixel(x, y, px)
+            }
+        }
+        val landscapeRes = com.example.processing.SmartSceneAnalyzer.analyzeScene(landscapeBmp)
+        assertEquals(com.example.model.SmartSceneType.LANDSCAPE, landscapeRes.detectedScene)
+        assertEquals(com.example.model.SmartEnhanceMode.VIVID_LANDSCAPE, landscapeRes.recommendedMode)
+
+        // 4. Subject Pop + Skin Polish updates pixels cleanly offline without crashing
+        val workCopy = portraitBmp.copy(Bitmap.Config.ARGB_8888, true)
+        com.example.processing.SmartSceneAnalyzer.applySubjectEnhancementInPlace(
+            bitmap = workCopy,
+            smartEnhance = com.example.model.SmartEnhanceState(
+                mode = com.example.model.SmartEnhanceMode.PORTRAIT_GLOW,
+                detectedScene = com.example.model.SmartSceneType.PORTRAIT,
+                subjectPop = 0.65f,
+                subjectSmooth = 0.50f
+            )
+        )
+        assertNotEquals(
+            "Background pixel should darken slightly while subject pops",
+            portraitBmp.getPixel(5, 5),
+            workCopy.getPixel(5, 5)
+        )
+    }
+
+    @Test
+    fun testV30_watermarkRendererStylesAndBitmapOutput() {
+        val src = Bitmap.createBitmap(240, 180, Bitmap.Config.ARGB_8888)
+        src.eraseColor(Color.rgb(30, 42, 60))
+
+        // Disabled watermark bypasses copy
+        val untouched = com.example.processing.WatermarkRenderer.applyWatermark(
+            source = src,
+            watermark = com.example.model.WatermarkState(enabled = false)
+        )
+        assertTrue(untouched === src)
+
+        // Every WatermarkStyle renders onto a fresh bitmap copy with visible difference
+        com.example.model.WatermarkStyle.values().forEach { style ->
+            val marked = com.example.processing.WatermarkRenderer.applyWatermark(
+                source = src,
+                watermark = com.example.model.WatermarkState(
+                    enabled = true,
+                    text = "Lumina Studio",
+                    style = style,
+                    position = com.example.model.WatermarkPosition.BOTTOM_RIGHT,
+                    opacity = 0.90f,
+                    scale = 1.2f,
+                    includeYear = true
+                ),
+                yearOverride = "2026"
+            )
+            assertTrue("Style $style should allocate fresh bitmap", marked !== src)
+            assertEquals(src.width, marked.width)
+            assertEquals(src.height, marked.height)
+            assertEquals(Bitmap.Config.ARGB_8888, marked.config)
+            assertFalse(marked.isRecycled)
+        }
+
+        // Full BitmapProcessor pipeline with watermark enabled completes cleanly
+        val processed = BitmapProcessor.renderAdjustments(
+            source = src,
+            adjustments = AdjustmentState(contrast = 12f),
+            watermark = com.example.model.WatermarkState(
+                enabled = true,
+                text = "Lumina Studio",
+                style = com.example.model.WatermarkStyle.SIGNATURE,
+                opacity = 0.85f
+            )
+        )
+        assertTrue(processed !== src)
+        assertEquals(src.width, processed.width)
+        assertEquals(src.height, processed.height)
+    }
+
+    @Test
+    fun testV30_roomProjectRepositoryCrudAndJsonRecipeRoundTrip() {
+        val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
+        val db = androidx.room.Room.inMemoryDatabaseBuilder(app, com.example.data.StudioDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val repo = com.example.data.ProjectRepository(app, db.projectDao())
+            val orig = Bitmap.createBitmap(100, 80, Bitmap.Config.ARGB_8888).apply {
+                eraseColor(Color.rgb(60, 90, 120))
+            }
+            val work = Bitmap.createBitmap(100, 80, Bitmap.Config.ARGB_8888).apply {
+                eraseColor(Color.rgb(65, 95, 125))
+            }
+            val recipe = com.example.model.ProjectRecipe(
+                adjustments = AdjustmentState(exposure = 14f, contrast = 22f, clarity = 10f),
+                filterId = "cinematic_warm",
+                filterIntensity = 0.72f,
+                colorGrade = com.example.model.ColorGradePreset.TEAL_ORANGE.toColorGradeState(),
+                watermark = com.example.model.WatermarkState(enabled = true, text = "Studio 3.0"),
+                smartEnhance = com.example.model.SmartEnhanceState(
+                    mode = com.example.model.SmartEnhanceMode.PORTRAIT_GLOW,
+                    detectedScene = com.example.model.SmartSceneType.PORTRAIT,
+                    subjectPop = 0.45f,
+                    subjectSmooth = 0.40f
+                ),
+                hasRetouchEdits = true
+            )
+
+            val saved = kotlinx.coroutines.runBlocking {
+                repo.saveProject(
+                    title = "Sunset Session",
+                    sourceName = "GALLERY",
+                    originalBitmap = orig,
+                    workingBitmap = work,
+                    thumbnailBitmap = work,
+                    activeLookLabel = "Warm Amber",
+                    isAutoDraft = false,
+                    recipe = recipe
+                )
+            }
+            assertEquals("Sunset Session", saved.title)
+            assertFalse(saved.isAutoDraft)
+            assertEquals(14f, saved.recipe.adjustments.exposure, 0.001f)
+            assertEquals("Studio 3.0", saved.recipe.watermark.text)
+            assertEquals(com.example.model.SmartEnhanceMode.PORTRAIT_GLOW, saved.recipe.smartEnhance.mode)
+
+            val loadedBitmaps = kotlinx.coroutines.runBlocking { repo.loadProjectBitmaps(saved) }
+            assertTrue(loadedBitmaps != null)
+            assertEquals(100, loadedBitmaps!!.first.width)
+            assertEquals(80, loadedBitmaps.second.height)
+
+            kotlinx.coroutines.runBlocking { repo.renameProject(saved.id, "Golden Sunset") }
+            val renamed = kotlinx.coroutines.runBlocking { repo.getProjectById(saved.id) }
+            assertEquals("Golden Sunset", renamed?.title)
+
+            val duplicated = kotlinx.coroutines.runBlocking { repo.duplicateProject(saved.id) }
+            assertTrue(duplicated != null)
+            assertTrue(duplicated!!.id != saved.id)
+            assertTrue(duplicated.title.contains("Golden Sunset"))
+
+            // Auto-draft overwrites single AUTO_DRAFT_ID slot cleanly
+            val draft = kotlinx.coroutines.runBlocking {
+                repo.saveProject(
+                    title = "Auto Draft",
+                    sourceName = "CAMERA",
+                    originalBitmap = orig,
+                    workingBitmap = work,
+                    thumbnailBitmap = work,
+                    activeLookLabel = "Original",
+                    isAutoDraft = true,
+                    recipe = com.example.model.ProjectRecipe()
+                )
+            }
+            assertEquals(com.example.data.ProjectRepository.AUTO_DRAFT_ID, draft.id)
+            assertTrue(draft.isAutoDraft)
+
+            kotlinx.coroutines.runBlocking {
+                repo.deleteProject(saved.id)
+                repo.deleteProject(duplicated.id)
+                repo.deleteProject(draft.id)
+            }
+            assertEquals(null, kotlinx.coroutines.runBlocking { repo.getProjectById(saved.id) })
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun testV30_viewModelSmartEnhanceWatermarkDarkroomAndBatchConfig() {
+        val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
+        val vm = com.example.viewmodel.PhotoEditorViewModel(app)
+        val initDeadline = System.currentTimeMillis() + 15_000L
+        while (vm.uiState.value.workingBitmap == null && System.currentTimeMillis() < initDeadline) {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            Thread.sleep(20)
+        }
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+
+        // 1. Offline Smart Enhance mode + Subject sliders + Undo
+        vm.applySmartEnhanceMode(com.example.model.SmartEnhanceMode.PORTRAIT_GLOW)
+        val seDeadline = System.currentTimeMillis() + 10_000L
+        while (vm.uiState.value.smartEnhance.mode != com.example.model.SmartEnhanceMode.PORTRAIT_GLOW &&
+            System.currentTimeMillis() < seDeadline
+        ) {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            Thread.sleep(20)
+        }
+        assertEquals(com.example.model.SmartEnhanceMode.PORTRAIT_GLOW, vm.uiState.value.smartEnhance.mode)
+        assertEquals(0.45f, vm.uiState.value.smartEnhance.subjectPop, 0.01f)
+        assertEquals(0.40f, vm.uiState.value.smartEnhance.subjectSmooth, 0.01f)
+
+        vm.setSubjectPop(0.80f)
+        vm.setSubjectSmooth(0.65f)
+        vm.finishContinuousEdit()
+        assertEquals(0.80f, vm.uiState.value.smartEnhance.subjectPop, 0.01f)
+        assertEquals(0.65f, vm.uiState.value.smartEnhance.subjectSmooth, 0.01f)
+
+        // 2. Custom Watermark controls & undo/redo
+        vm.toggleWatermark(true)
+        assertTrue(vm.uiState.value.watermark.enabled)
+        vm.updateWatermark {
+            it.copy(text = "Lumina Pro", style = com.example.model.WatermarkStyle.SIGNATURE)
+        }
+        assertEquals("Lumina Pro", vm.uiState.value.watermark.text)
+        assertEquals(com.example.model.WatermarkStyle.SIGNATURE, vm.uiState.value.watermark.style)
+        vm.undo()
+        assertEquals(com.example.model.WatermarkStyle.CORNER_TAG, vm.uiState.value.watermark.style)
+        vm.redo()
+        assertEquals(com.example.model.WatermarkStyle.SIGNATURE, vm.uiState.value.watermark.style)
+
+        // 3. Studio UI 3.0 Darkroom Zen Focus & Collapsible Tool Dock toggles
+        assertFalse(vm.uiState.value.isZenFocusMode)
+        vm.toggleZenFocusMode()
+        assertTrue(vm.uiState.value.isZenFocusMode)
+        vm.setZenFocusMode(false)
+        assertFalse(vm.uiState.value.isZenFocusMode)
+
+        assertFalse(vm.uiState.value.isToolDockCollapsed)
+        vm.toggleToolDockCollapsed()
+        assertTrue(vm.uiState.value.isToolDockCollapsed)
+        vm.setToolDockCollapsed(false)
+        assertFalse(vm.uiState.value.isToolDockCollapsed)
+
+        // 4. Batch Export Modal state & multi-photo queue limit (max 20)
+        vm.openBatchExportModal()
+        assertTrue(vm.uiState.value.showBatchExportModal)
+        assertTrue("Active watermark should carry into batch export default", vm.uiState.value.batchExport.watermark.enabled)
+        val twentyFiveUris = (1..25).map { android.net.Uri.parse("content://media/external/images/media/$it") }
+        vm.setBatchUris(twentyFiveUris)
+        assertEquals(20, vm.uiState.value.batchExport.selectedUris.size)
+        vm.updateBatchConfig {
+            it.copy(recipeSource = com.example.model.BatchRecipeSource.WATERMARK_ONLY)
+        }
+        assertEquals(com.example.model.BatchRecipeSource.WATERMARK_ONLY, vm.uiState.value.batchExport.recipeSource)
+        vm.closeBatchExportModal()
+        assertFalse(vm.uiState.value.showBatchExportModal)
     }
 }

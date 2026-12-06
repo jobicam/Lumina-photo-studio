@@ -130,6 +130,9 @@ fun PhotoCanvas(
     onBlurFocusChanged: (Float, Float) -> Unit = { _, _ -> },
     onSplitRatioChanged: (Float) -> Unit,
     onRetouchStroke: (List<StrokePoint>) -> Unit,
+    onUndoGesture: () -> Unit = {},
+    onRedoGesture: () -> Unit = {},
+    onCompareChanged: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var scale by remember { mutableStateOf(1f) }
@@ -212,13 +215,76 @@ fun PhotoCanvas(
 
             val latestBlurFocusMode by rememberUpdatedState(isBlurFocusMode)
             val latestOnBlurFocusChanged by rememberUpdatedState(onBlurFocusChanged)
+            val latestOnUndo by rememberUpdatedState(onUndoGesture)
+            val latestOnRedo by rememberUpdatedState(onRedoGesture)
+            val latestOnCompare by rememberUpdatedState(onCompareChanged)
 
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .pointerInput(isSplitView, isCropMode) {
+                        if (!isSplitView && !isCropMode) {
+                            val touchSlopPx = 18.dp.toPx()
+                            awaitEachGesture {
+                                val firstDown = awaitFirstDown(
+                                    requireUnconsumed = false,
+                                    pass = PointerEventPass.Initial
+                                )
+                                val startTime = System.currentTimeMillis()
+                                val initialPositions = mutableMapOf(firstDown.id to firstDown.position)
+                                var maxPointers = 1
+                                var movedFar = false
+
+                                while (true) {
+                                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                                    val pressed = event.changes.filter { it.pressed }
+                                    if (pressed.size > maxPointers) {
+                                        maxPointers = pressed.size
+                                    }
+                                    for (ch in event.changes) {
+                                        val prev = initialPositions[ch.id]
+                                        if (prev == null) {
+                                            initialPositions[ch.id] = ch.position
+                                        } else if ((ch.position - prev).getDistance() > touchSlopPx) {
+                                            movedFar = true
+                                        }
+                                    }
+                                    if (pressed.isEmpty()) break
+                                }
+
+                                val duration = System.currentTimeMillis() - startTime
+                                if (!movedFar && duration in 1L..280L) {
+                                    if (maxPointers == 2) {
+                                        latestOnUndo()
+                                    } else if (maxPointers >= 3) {
+                                        latestOnRedo()
+                                    }
+                                }
+                            }
+                        }
+                    }
                     .pointerInput(isRetouchMode, isSplitView, isCropMode, renderW, renderH, imgLeft, imgTop) {
                         if (!isRetouchMode && !isSplitView && !isCropMode) {
                             detectTapGestures(
+                                onPress = {
+                                    if (!latestBlurFocusMode) {
+                                        var comparingStarted = false
+                                        try {
+                                            val quickRelease = kotlinx.coroutines.withTimeoutOrNull(360L) {
+                                                tryAwaitRelease()
+                                            } != null
+                                            if (!quickRelease) {
+                                                comparingStarted = true
+                                                latestOnCompare(true)
+                                                tryAwaitRelease()
+                                            }
+                                        } finally {
+                                            if (comparingStarted) {
+                                                latestOnCompare(false)
+                                            }
+                                        }
+                                    }
+                                },
                                 onTap = { tapPos ->
                                     if (latestBlurFocusMode) {
                                         val cx = containerWidth / 2f

@@ -2,12 +2,14 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Pro Dark Studio Palette
-val StudioBackground = Color(0xFF0F1117)
-val StudioSurface = Color(0xFF171A23)
-val StudioSurfaceVariant = Color(0xFF222634)
-val StudioCard = Color(0xFF1C202C)
-val StudioBorder = Color(0xFF2E3346)
+// Pro Dark Studio 3.0 Darkroom Palette
+val StudioBackground = Color(0xFF0B0D12)
+val StudioSurface = Color(0xFF141720)
+val StudioSurfaceVariant = Color(0xFF1E2230)
+val StudioCard = Color(0xFF1A1E2A)
+val StudioBorder = Color(0xFF2B3142)
+val DarkroomGlass = Color(0xDB141720)
+val DarkroomPillBorder = Color(0x36FFFFFF)
 
 // Accent Colors
 val AccentCyan = Color(0xFF00E5FF)

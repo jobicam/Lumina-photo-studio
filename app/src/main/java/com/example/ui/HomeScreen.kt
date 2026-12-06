@@ -54,7 +54,9 @@ import androidx.compose.material.icons.automirrored.filled.ShowChart
 import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.AutoFixHigh
+import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.Collections
 import androidx.compose.material.icons.filled.Crop
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Face
@@ -101,8 +103,11 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.BuildConfig
 import com.example.R
+import com.example.ui.components.BatchExportModal
 import com.example.ui.components.CameraCaptureView
+import com.example.ui.components.ProjectsLibrarySection
 import com.example.ui.components.SaveOptionsModal
+import com.example.ui.components.SaveProjectDialog
 import com.example.ui.components.SaveSuccessModal
 import com.example.ui.components.UpdateCheckerModal
 import com.example.ui.components.WhatsNewModal
@@ -135,6 +140,7 @@ fun HomeScreen(
     val lang = uiState.settings.appLanguage
     var showCamera by remember { mutableStateOf(false) }
     var showWhatsNew by remember { mutableStateOf(false) }
+    var showSaveProjectDialog by remember { mutableStateOf(false) }
 
     // Automatically show What's New modal whenever the app is updated to a new version or build
     androidx.compose.runtime.LaunchedEffect(Unit) {
@@ -188,6 +194,8 @@ fun HomeScreen(
         uiState.pendingStraightenDegrees,
         uiState.activeFrame,
         uiState.stamp,
+        uiState.watermark,
+        uiState.smartEnhance,
         lang
     ) {
         buildList {
@@ -195,6 +203,9 @@ fun HomeScreen(
                 add(uiState.activeLut!!.name to AccentCyan)
             } else if (uiState.activePreset != com.example.model.FilterPresets.NONE) {
                 add(uiState.activePreset.name to AccentCyan)
+            }
+            if (uiState.smartEnhance.hasVisibleEffect) {
+                add(com.example.util.AppStrings.smartModeLabel(uiState.smartEnhance.mode, lang) to AccentCyan)
             }
             if (uiState.hasRetouchEdits) add(com.example.util.AppStrings.tabRetouchLabel(lang) to AccentPink)
             if (!uiState.adjustments.isDefault) add(com.example.util.AppStrings.tabAdjustLabel(lang) to AccentCyan)
@@ -213,6 +224,7 @@ fun HomeScreen(
                 add(com.example.util.AppStrings.frameLabel(uiState.activeFrame, lang) to AccentAmber)
             }
             if (uiState.stamp.hasVisibleEffect) add(com.example.util.AppStrings.tabStampsLabel(lang) to AccentPurple)
+            if (uiState.watermark.hasVisibleEffect) add(com.example.util.AppStrings.stampTabWatermark(lang) to AccentCyan)
         }
     }
 
@@ -424,6 +436,7 @@ fun HomeScreen(
                             lang = lang,
                             onResume = { viewModel.navigateTo(AppScreen.EDITOR) },
                             onSave = requestSaveAction,
+                            onSaveProject = { showSaveProjectDialog = true },
                             onResetEdits = { viewModel.resetAllEdits() }
                         )
                         Spacer(modifier = Modifier.height(20.dp))
@@ -520,6 +533,62 @@ fun HomeScreen(
                 )
             }
 
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                // Action: Batch Filter & Watermark Export (v3.0)
+                StudioActionCard(
+                    title = com.example.util.AppStrings.batchExportCardTitle(lang),
+                    subtitle = com.example.util.AppStrings.batchExportCardSubtitle(lang),
+                    icon = Icons.Default.Collections,
+                    accentColor = AccentPurple,
+                    onClick = { viewModel.openBatchExportModal() },
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("home_batch_export_card")
+                )
+
+                // Action: Smart Enhance Studio (v3.0)
+                StudioActionCard(
+                    title = com.example.util.AppStrings.smartEnhanceTitle(lang),
+                    subtitle = com.example.util.AppStrings.smartEnhanceSubtitle(lang),
+                    icon = Icons.Default.AutoAwesome,
+                    accentColor = AccentCyan,
+                    onClick = {
+                        if (uiState.workingBitmap != null) {
+                            viewModel.navigateTo(AppScreen.EDITOR)
+                            viewModel.magicEnhance()
+                        } else {
+                            viewModel.loadSamplePhoto(
+                                isPortrait = true,
+                                autoNavigate = true,
+                                initialTab = EditorTab.ADJUST
+                            )
+                        }
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("home_smart_enhance_card")
+                )
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            // ----------------------------------------------------
+            // 3B. SAVED PROJECTS & AUTO-DRAFTS LIBRARY (Room)
+            // ----------------------------------------------------
+            ProjectsLibrarySection(
+                projects = uiState.savedProjects,
+                lang = lang,
+                onOpenProject = { viewModel.openSavedProject(it) },
+                onRenameProject = { id, newTitle -> viewModel.renameSavedProject(id, newTitle) },
+                onDuplicateProject = { viewModel.duplicateSavedProject(it) },
+                onDeleteProject = { viewModel.deleteSavedProject(it) }
+            )
+
             Spacer(modifier = Modifier.height(24.dp))
 
             // ----------------------------------------------------
@@ -595,6 +664,34 @@ fun HomeScreen(
                     .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                FeatureBanner(
+                    title = com.example.util.AppStrings.smartEnhanceBannerTitle(lang),
+                    description = com.example.util.AppStrings.smartEnhanceBannerDesc(lang),
+                    icon = Icons.Default.AutoAwesome,
+                    accent = AccentCyan
+                )
+
+                FeatureBanner(
+                    title = com.example.util.AppStrings.projectsBannerTitle(lang),
+                    description = com.example.util.AppStrings.projectsBannerDesc(lang),
+                    icon = Icons.Default.BookmarkAdd,
+                    accent = AccentAmber
+                )
+
+                FeatureBanner(
+                    title = com.example.util.AppStrings.batchWatermarkBannerTitle(lang),
+                    description = com.example.util.AppStrings.batchWatermarkBannerDesc(lang),
+                    icon = Icons.Default.Collections,
+                    accent = AccentPurple
+                )
+
+                FeatureBanner(
+                    title = com.example.util.AppStrings.darkroomBannerTitle(lang),
+                    description = com.example.util.AppStrings.darkroomBannerDesc(lang),
+                    icon = Icons.Default.Tune,
+                    accent = AccentPink
+                )
+
                 FeatureBanner(
                     title = com.example.util.AppStrings.stampsSectionLabel(lang),
                     description = com.example.util.AppStrings.stampsSubtitle(lang),
@@ -819,6 +916,39 @@ fun HomeScreen(
             )
         }
 
+        // Save Editable Project Dialog
+        if (showSaveProjectDialog) {
+            val defaultProjectName = uiState.currentProjectTitle.ifBlank {
+                "${com.example.util.AppStrings.sessionSourceLabel(uiState.sessionSource, lang)} Project"
+            }
+            SaveProjectDialog(
+                dialogTitle = com.example.util.AppStrings.saveProjectDialogTitle(lang),
+                initialTitle = defaultProjectName,
+                confirmLabel = com.example.util.AppStrings.save(lang),
+                lang = lang,
+                onConfirm = { title ->
+                    showSaveProjectDialog = false
+                    viewModel.saveCurrentProject(title)
+                },
+                onDismiss = { showSaveProjectDialog = false }
+            )
+        }
+
+        // Batch Filter & Watermark Export Modal
+        if (uiState.showBatchExportModal) {
+            BatchExportModal(
+                batchState = uiState.batchExport,
+                customPresets = uiState.customPresets,
+                availableLuts = uiState.availableLuts,
+                lang = lang,
+                onPickPhotos = { viewModel.setBatchUris(it) },
+                onUpdateConfig = { viewModel.updateBatchConfig(it) },
+                onStartExport = { viewModel.startBatchExport() },
+                onCancelExport = { viewModel.cancelBatchExport() },
+                onDismiss = { viewModel.closeBatchExportModal() }
+            )
+        }
+
         // Save Success Modal
         if (uiState.showSaveSuccessModal && uiState.savedImageInfo != null) {
             SaveSuccessModal(
@@ -855,6 +985,7 @@ private fun ActiveSessionCard(
     lang: com.example.model.AppLanguage,
     onResume: () -> Unit,
     onSave: () -> Unit,
+    onSaveProject: () -> Unit,
     onResetEdits: () -> Unit
 ) {
     val activeEditsCount = editBadges.size
@@ -1203,6 +1334,25 @@ private fun ActiveSessionCard(
                             contentDescription = null,
                             tint = Color.Black,
                             modifier = Modifier.size(15.dp)
+                        )
+                    }
+
+                    // Save Editable Project to Library
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(StudioBackground.copy(alpha = 0.72f))
+                            .border(1.dp, StudioBorder, RoundedCornerShape(12.dp))
+                            .bounceClickable(pressedScale = 0.90f, onClick = onSaveProject)
+                            .testTag("home_active_session_save_project"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.BookmarkAdd,
+                            contentDescription = com.example.util.AppStrings.saveProjectBtn(lang),
+                            tint = AccentAmber,
+                            modifier = Modifier.size(18.dp)
                         )
                     }
 

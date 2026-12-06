@@ -271,7 +271,7 @@ class PhotoEditorUnitTest {
         assertTrue(com.example.util.AppStrings.skinSmoothBannerTitle(km).isNotBlank())
         assertTrue(com.example.util.AppStrings.skinSmoothBannerDesc(en).isNotBlank())
         assertTrue(com.example.util.AppStrings.skinSmoothBannerDesc(km).isNotBlank())
-        assertTrue(com.example.util.AppStrings.studioCapabilities(en).contains("2.12"))
+        assertTrue(com.example.util.AppStrings.studioCapabilities(en).contains("3.0.0-beta.1"))
         assertTrue(com.example.util.AppStrings.zoomIn(en).isNotBlank())
         assertTrue(com.example.util.AppStrings.zoomIn(km).isNotBlank())
         assertTrue(com.example.util.AppStrings.zoomOut(en).isNotBlank())
@@ -995,7 +995,7 @@ class PhotoEditorUnitTest {
         assertTrue(com.example.util.AppStrings.curvesResetAllLabel(km).isNotBlank())
         assertTrue(com.example.util.AppStrings.statusAllCurvesReset(en).isNotBlank())
         assertTrue(com.example.util.AppStrings.statusAllCurvesReset(km).isNotBlank())
-        assertTrue(com.example.util.AppStrings.studioCapabilities(en).contains("2.12.4"))
+        assertTrue(com.example.util.AppStrings.studioCapabilities(en).contains("3.0.0-beta.1"))
     }
 
     @Test
@@ -1064,5 +1064,143 @@ class PhotoEditorUnitTest {
         // Defensive edge inputs should safely return 1
         assertEquals(1, com.example.processing.BitmapProcessor.computeSampleSize(0, 1000, 1800))
         assertEquals(1, com.example.processing.BitmapProcessor.computeSampleSize(1000, 1000, 0))
+    }
+
+    @Test
+    fun testV30_smartEnhanceModelsAndModeTuning() {
+        val defaultSmart = com.example.model.SmartEnhanceState()
+        assertTrue(defaultSmart.isDefault)
+        assertFalse(defaultSmart.hasVisibleEffect)
+
+        val popOnly = defaultSmart.copy(subjectPop = 0.45f)
+        assertFalse(popOnly.isDefault)
+        assertTrue(popOnly.hasVisibleEffect)
+
+        val baseAnalysis = com.example.model.SmartSceneAnalysisResult(
+            detectedScene = com.example.model.SmartSceneType.LOW_LIGHT,
+            averageLuminance = 58f,
+            dynamicRangeSpread = 95f,
+            averageSaturation = 0.19f,
+            skinCoverageRatio = 0.02f,
+            recommendedAdjustments = AdjustmentState(),
+            recommendedMode = com.example.model.SmartEnhanceMode.LOW_LIGHT_RECOVERY,
+            recommendedSubjectPop = 0.28f
+        )
+
+        val nightAdj = com.example.processing.SmartSceneAnalyzer.buildAdjustmentsForMode(
+            analysis = baseAnalysis,
+            mode = com.example.model.SmartEnhanceMode.LOW_LIGHT_RECOVERY
+        )
+        assertTrue(nightAdj.exposure > 0f)
+        assertTrue(nightAdj.shadows >= 30f)
+
+        val offAdj = com.example.processing.SmartSceneAnalyzer.buildAdjustmentsForMode(
+            analysis = baseAnalysis,
+            mode = com.example.model.SmartEnhanceMode.OFF,
+            baseAdjustments = nightAdj
+        )
+        assertEquals(0f, offAdj.exposure, 0.001f)
+        assertEquals(0f, offAdj.shadows, 0.001f)
+    }
+
+    @Test
+    fun testV30_watermarkStateResolvedTextAndEffects() {
+        val off = com.example.model.WatermarkState()
+        assertFalse(off.hasVisibleEffect)
+
+        val blankEnabled = off.copy(enabled = true, text = "   ")
+        assertFalse(blankEnabled.hasVisibleEffect)
+        assertEquals("© 2026 Lumina Studio", blankEnabled.resolvedText(yearOverride = "2026"))
+
+        val withYear = off.copy(enabled = true, text = "Chanthou Photo", includeYear = true)
+        assertTrue(withYear.hasVisibleEffect)
+        assertEquals("© 2026 Chanthou Photo", withYear.resolvedText(yearOverride = "2026"))
+
+        val withoutYear = withYear.copy(includeYear = false)
+        assertEquals("Chanthou Photo", withoutYear.resolvedText(yearOverride = "2026"))
+
+        val alreadyHasYear = withYear.copy(text = "© 2026 Lumina")
+        assertEquals("© 2026 Lumina", alreadyHasYear.resolvedText(yearOverride = "2026"))
+    }
+
+    @Test
+    fun testV30_batchRecipeResolutionAndBilingualStrings() {
+        val current = com.example.model.ProjectRecipe(
+            adjustments = AdjustmentState(contrast = 24f),
+            filterId = "cinematic_warm",
+            filterIntensity = 0.8f
+        )
+        val preset = com.example.model.CustomPreset(
+            id = "p_custom_1",
+            name = "Teal Look",
+            createdAtMillis = 1_000L,
+            adjustments = AdjustmentState(vibrance = 18f),
+            filterId = "teal_orange",
+            filterIntensity = 0.7f,
+            lutId = "lut_film_amber",
+            lutIntensity = 0.9f
+        )
+
+        val resolvedCurrent = com.example.processing.BatchExportProcessor.resolveRecipeForBatch(
+            batchState = com.example.model.BatchExportState(
+                recipeSource = com.example.model.BatchRecipeSource.CURRENT_EDITS
+            ),
+            currentRecipe = current,
+            allPresets = listOf(preset)
+        )
+        assertEquals(24f, resolvedCurrent.adjustments.contrast, 0.001f)
+        assertEquals("cinematic_warm", resolvedCurrent.filterId)
+
+        val resolvedPreset = com.example.processing.BatchExportProcessor.resolveRecipeForBatch(
+            batchState = com.example.model.BatchExportState(
+                recipeSource = com.example.model.BatchRecipeSource.CUSTOM_PRESET,
+                selectedPresetId = "p_custom_1"
+            ),
+            currentRecipe = current,
+            allPresets = listOf(preset)
+        )
+        assertEquals(18f, resolvedPreset.adjustments.vibrance, 0.001f)
+        assertEquals("lut_film_amber", resolvedPreset.lutId)
+
+        val resolvedWatermarkOnly = com.example.processing.BatchExportProcessor.resolveRecipeForBatch(
+            batchState = com.example.model.BatchExportState(
+                recipeSource = com.example.model.BatchRecipeSource.WATERMARK_ONLY
+            ),
+            currentRecipe = current,
+            allPresets = listOf(preset)
+        )
+        assertTrue(resolvedWatermarkOnly.adjustments.isDefault)
+        assertEquals(FilterPresets.NONE.id, resolvedWatermarkOnly.filterId)
+
+        val en = com.example.model.AppLanguage.ENGLISH
+        val km = com.example.model.AppLanguage.KHMER
+        com.example.model.SmartSceneType.values().forEach { scene ->
+            assertTrue(com.example.util.AppStrings.smartSceneLabel(scene, en).isNotBlank())
+            assertTrue(com.example.util.AppStrings.smartSceneLabel(scene, km).isNotBlank())
+        }
+        com.example.model.SmartEnhanceMode.values().forEach { mode ->
+            assertTrue(com.example.util.AppStrings.smartModeLabel(mode, en).isNotBlank())
+            assertTrue(com.example.util.AppStrings.smartModeLabel(mode, km).isNotBlank())
+        }
+        com.example.model.WatermarkStyle.values().forEach { style ->
+            assertTrue(com.example.util.AppStrings.watermarkStyleLabel(style, en).isNotBlank())
+            assertTrue(com.example.util.AppStrings.watermarkStyleLabel(style, km).isNotBlank())
+        }
+        com.example.model.BatchRecipeSource.values().forEach { src ->
+            assertTrue(com.example.util.AppStrings.batchRecipeLabel(src, en).isNotBlank())
+            assertTrue(com.example.util.AppStrings.batchRecipeLabel(src, km).isNotBlank())
+        }
+        listOf(
+            com.example.util.AppStrings.smartEnhanceTitle(en) to com.example.util.AppStrings.smartEnhanceTitle(km),
+            com.example.util.AppStrings.projectsLibraryTitle(en) to com.example.util.AppStrings.projectsLibraryTitle(km),
+            com.example.util.AppStrings.batchExportModalTitle(en) to com.example.util.AppStrings.batchExportModalTitle(km),
+            com.example.util.AppStrings.zenFocusEnter(en) to com.example.util.AppStrings.zenFocusEnter(km),
+            com.example.util.AppStrings.zenFocusExit(en) to com.example.util.AppStrings.zenFocusExit(km),
+            com.example.util.AppStrings.zenGestureHint(en) to com.example.util.AppStrings.zenGestureHint(km),
+            com.example.util.AppStrings.saveProjectBtn(en) to com.example.util.AppStrings.saveProjectBtn(km)
+        ).forEach { (enStr, kmStr) ->
+            assertTrue(enStr.isNotBlank())
+            assertTrue(kmStr.isNotBlank())
+        }
     }
 }

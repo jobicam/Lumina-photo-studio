@@ -87,6 +87,7 @@ import kotlin.math.roundToInt
 fun StampPanel(
     stamp: StudioStampState,
     activeFrame: FrameStyle = FrameStyle.NONE,
+    watermark: com.example.model.WatermarkState = com.example.model.WatermarkState(),
     onSelectStyle: (StudioStampStyle) -> Unit,
     onLabelChanged: (String) -> Unit,
     onSelectPosition: (StampPosition) -> Unit,
@@ -99,6 +100,8 @@ fun StampPanel(
     onSelectFrame: (FrameStyle) -> Unit = {},
     onApplyPreset: (StampPreset) -> Unit,
     onReset: () -> Unit,
+    onToggleWatermark: (Boolean) -> Unit = {},
+    onUpdateWatermark: (Boolean, (com.example.model.WatermarkState) -> com.example.model.WatermarkState) -> Unit = { _, _ -> },
     onEditFinished: () -> Unit = {},
     lang: AppLanguage = AppLanguage.SYSTEM,
     hapticFeedback: Boolean = true,
@@ -109,6 +112,7 @@ fun StampPanel(
     val deviceLabel = remember { StudioStampState.deviceShotOnLabel() }
     val enabled = stamp.hasVisibleEffect
 
+    var showWatermarkTab by remember { mutableStateOf(false) }
     var showFineTune by remember { mutableStateOf(false) }
     var lastOpacityStep by remember { mutableIntStateOf((stamp.opacity * 20).roundToInt()) }
     var lastSizeStep by remember { mutableIntStateOf((stamp.sizeScale * 10).roundToInt()) }
@@ -131,6 +135,66 @@ fun StampPanel(
             .testTag("stamp_panel"),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
+        // Segmented Switcher: Studio Stamps vs Custom Watermark
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(10.dp))
+                .background(StudioCard)
+                .border(1.dp, StudioBorder, RoundedCornerShape(10.dp))
+                .padding(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 32.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(if (!showWatermarkTab) AccentCyan else Color.Transparent)
+                    .bounceClickable(pressedScale = 0.96f) { showWatermarkTab = false }
+                    .padding(vertical = 5.dp)
+                    .testTag("stamp_mode_stamps"),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = AppStrings.stampTabStamps(lang),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (!showWatermarkTab) Color.Black else TextSecondary,
+                    maxLines = 1
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 32.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(if (showWatermarkTab) AccentCyan else Color.Transparent)
+                    .bounceClickable(pressedScale = 0.96f) { showWatermarkTab = true }
+                    .padding(vertical = 5.dp)
+                    .testTag("stamp_mode_watermark"),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = if (watermark.hasVisibleEffect) "${AppStrings.stampTabWatermark(lang)} •" else AppStrings.stampTabWatermark(lang),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (showWatermarkTab) Color.Black else if (watermark.hasVisibleEffect) AccentCyan else TextSecondary,
+                    maxLines = 1
+                )
+            }
+        }
+
+        if (showWatermarkTab) {
+            WatermarkControls(
+                watermark = watermark,
+                lang = lang,
+                hapticFeedback = hapticFeedback,
+                onToggleEnabled = onToggleWatermark,
+                onUpdateWatermark = onUpdateWatermark,
+                onEditFinished = onEditFinished
+            )
+        } else {
         // 1. Clean Header Row: Stamp Title / Live Preview + +Date + In Frame (if active) + On/Off Pill
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -637,6 +701,7 @@ fun StampPanel(
                     }
                 }
             }
+        }
         }
     }
 }

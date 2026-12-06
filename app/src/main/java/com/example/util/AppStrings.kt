@@ -77,7 +77,7 @@ object AppStrings {
     fun portraitBadge(lang: AppLanguage) = if (isKhmer(lang)) "មុខ & ស្បែក" else "Face & Skin"
     fun mountainSunset(lang: AppLanguage) = if (isKhmer(lang)) "ថ្ងៃលិចលើភ្នំ" else "Mountain Sunset"
     fun sunsetBadge(lang: AppLanguage) = if (isKhmer(lang)) "ពណ៌ & តម្រង" else "Color & Filter"
-    fun studioCapabilities(lang: AppLanguage) = if (isKhmer(lang)) "សមត្ថភាពស្ទូឌីយោ v2.12.4" else "STUDIO CAPABILITIES v2.12.4"
+    fun studioCapabilities(lang: AppLanguage) = if (isKhmer(lang)) "សមត្ថភាពស្ទូឌីយោ v3.0.0-beta.1" else "STUDIO CAPABILITIES v3.0.0-beta.1"
 
     // Feature Banners
     fun skinSmoothBannerTitle(lang: AppLanguage) = if (isKhmer(lang)) "រលោងស្បែក Gaussian & រក្សាភាពលម្អិត" else "Gaussian Mask Skin Smoothing"
@@ -565,4 +565,109 @@ object AppStrings {
         com.example.model.FrameStyle.CINEMA -> if (isKhmer(lang)) "ភាពយន្ត" else "Cinema"
         com.example.model.FrameStyle.OBSIDIAN -> if (isKhmer(lang)) "ខ្មៅមាស" else "Obsidian"
     }
+
+    // --- Offline Smart Enhance & Subject Retouching (v3.0.0-beta.1) ---
+    fun smartEnhanceTitle(lang: AppLanguage) = if (isKhmer(lang)) "Smart Enhance (លើទូរសព្ទ)" else "Smart Enhance Studio"
+    fun smartEnhanceSubtitle(lang: AppLanguage) = if (isKhmer(lang)) "វិភាគឈុតឆាកលើឧបករណ៍ ១០០% • គ្មានអ៊ីនធឺណិត" else "100% On-Device Scene & Subject Engine"
+    fun smartSceneLabel(scene: com.example.model.SmartSceneType, lang: AppLanguage): String = when (scene) {
+        com.example.model.SmartSceneType.BALANCED -> if (isKhmer(lang)) "សមតុល្យ" else "Balanced"
+        com.example.model.SmartSceneType.PORTRAIT -> if (isKhmer(lang)) "រូបបញ្ឈរ" else "Portrait"
+        com.example.model.SmartSceneType.LANDSCAPE -> if (isKhmer(lang)) "ទេសភាព" else "Landscape"
+        com.example.model.SmartSceneType.LOW_LIGHT -> if (isKhmer(lang)) "ពន្លឺតិច" else "Low Light"
+    }
+    fun detectedSceneBadge(scene: com.example.model.SmartSceneType, lang: AppLanguage): String =
+        if (isKhmer(lang)) "ឈុតឆាក៖ ${smartSceneLabel(scene, lang)}" else "Scene: ${smartSceneLabel(scene, lang)}"
+    fun smartModeLabel(mode: com.example.model.SmartEnhanceMode, lang: AppLanguage): String = when (mode) {
+        com.example.model.SmartEnhanceMode.OFF -> if (isKhmer(lang)) "បិទ" else "Off"
+        com.example.model.SmartEnhanceMode.AUTO_SCENE -> if (isKhmer(lang)) "ស្វ័យប្រវត្តិ" else "Auto Scene"
+        com.example.model.SmartEnhanceMode.PORTRAIT_GLOW -> if (isKhmer(lang)) "ពន្លឺបញ្ឈរ" else "Portrait Glow"
+        com.example.model.SmartEnhanceMode.VIVID_LANDSCAPE -> if (isKhmer(lang)) "ទេសភាពស្រស់" else "Vivid Nature"
+        com.example.model.SmartEnhanceMode.LOW_LIGHT_RECOVERY -> if (isKhmer(lang)) "ស្ដារពន្លឺតិច" else "Night Lift"
+    }
+    fun subjectPopLabel(lang: AppLanguage) = if (isKhmer(lang)) "បញ្ជាក់ប្រធានបទ (Subject Pop)" else "Subject Pop"
+    fun subjectSmoothLabel(lang: AppLanguage) = if (isKhmer(lang)) "រលោងស្បែកប្រធានបទ" else "Subject Skin Polish"
+    fun statusSmartSceneApplied(scene: com.example.model.SmartSceneType, lang: AppLanguage): String =
+        if (isKhmer(lang)) "Smart Enhance៖ ${smartSceneLabel(scene, lang)}" else "Smart Enhance: ${smartSceneLabel(scene, lang)} scene tuned"
+    fun statusSmartEnhanceModeApplied(mode: com.example.model.SmartEnhanceMode, lang: AppLanguage): String =
+        if (isKhmer(lang)) "បានប្រើ Smart Look៖ ${smartModeLabel(mode, lang)}" else "Smart Look: ${smartModeLabel(mode, lang)}"
+
+    // --- Custom Watermarks ---
+    fun stampTabStamps(lang: AppLanguage) = if (isKhmer(lang)) "ត្រាស្ទូឌីយោ" else "Studio Stamps"
+    fun stampTabWatermark(lang: AppLanguage) = if (isKhmer(lang)) "Watermark ផ្ទាល់ខ្លួន" else "Watermark"
+    fun watermarkTitle(lang: AppLanguage) = if (isKhmer(lang)) "Watermark ការពាររូបភាព" else "Custom Watermark"
+    fun watermarkTextHint(lang: AppLanguage) = if (isKhmer(lang)) "អក្សរ Watermark (ឧ. Lumina Studio)..." else "Watermark text (e.g. Lumina Studio)..."
+    fun watermarkStyleLabel(style: com.example.model.WatermarkStyle, lang: AppLanguage): String = when (style) {
+        com.example.model.WatermarkStyle.CORNER_TAG -> if (isKhmer(lang)) "ជ្រុង" else "Corner Tag"
+        com.example.model.WatermarkStyle.CENTER_BADGE -> if (isKhmer(lang)) "កណ្ដាល" else "Center Badge"
+        com.example.model.WatermarkStyle.DIAGONAL_TILE -> if (isKhmer(lang)) "លំនាំទ្រេត" else "Diagonal Tile"
+        com.example.model.WatermarkStyle.SIGNATURE -> if (isKhmer(lang)) "ហត្ថលេខា" else "Signature"
+    }
+    fun watermarkScaleLabel(lang: AppLanguage) = if (isKhmer(lang)) "ទំហំ" else "Scale"
+    fun watermarkIncludeYear(lang: AppLanguage) = if (isKhmer(lang)) "© ឆ្នាំ" else "© Year"
+
+    // --- Studio UI 3.0 Darkroom & Gestures ---
+    fun zenFocusEnter(lang: AppLanguage) = if (isKhmer(lang)) "ទម្រង់ផ្តោត Zen" else "Focus Mode"
+    fun zenFocusExit(lang: AppLanguage) = if (isKhmer(lang)) "បង្ហាញឧបករណ៍" else "Show Studio"
+    fun zenGestureHint(lang: AppLanguage) = if (isKhmer(lang)) "ម្រាម ២៖ មិនធ្វើវិញ • ម្រាម ៣៖ ធ្វើវិញ • សង្កត់៖ ប្រៀបធៀប" else "2-tap Undo • 3-tap Redo • Hold Compare"
+    fun dockToggleHint(collapsed: Boolean, lang: AppLanguage) =
+        if (collapsed) (if (isKhmer(lang)) "បើកឧបករណ៍" else "Expand tools")
+        else (if (isKhmer(lang)) "បង្រួមឧបករណ៍" else "Collapse tools")
+
+    // --- Projects & Drafts Library (Room) ---
+    fun projectsLibraryTitle(lang: AppLanguage) = if (isKhmer(lang)) "គម្រោង & សេចក្តីព្រាង" else "PROJECTS & DRAFTS"
+    fun projectsLibrarySubtitle(lang: AppLanguage) = if (isKhmer(lang)) "រក្សាទុកការកែសម្រួលលើឧបករណ៍ដោយស្វ័យប្រវត្តិ" else "Editable local drafts saved on device"
+    fun projectsEmptyTitle(lang: AppLanguage) = if (isKhmer(lang)) "មិនទាន់មានគម្រោងដែលបានរក្សាទុកទេ" else "No saved drafts yet"
+    fun projectsEmptyDesc(lang: AppLanguage) = if (isKhmer(lang)) "រក្សាទុកគម្រោងពីរបារខាងលើ ដើម្បីបន្តកែសម្រួលពេលក្រោយដោយមិនបាត់បង់ការកែ។" else "Tap Save Project in the Darkroom bar to archive an editable draft anytime."
+    fun saveProjectBtn(lang: AppLanguage) = if (isKhmer(lang)) "រក្សាទុកគម្រោង" else "Save Project"
+    fun saveProjectDialogTitle(lang: AppLanguage) = if (isKhmer(lang)) "រក្សាទុកគម្រោងកែសម្រួល" else "Save Editable Project"
+    fun saveProjectPlaceholder(lang: AppLanguage) = if (isKhmer(lang)) "ឈ្មោះគម្រោង (ឧ. Sunset Grade)" else "Project title (e.g. Sunset Grade)"
+    fun renameProjectDialogTitle(lang: AppLanguage) = if (isKhmer(lang)) "ប្តូរឈ្មោះគម្រោង" else "Rename Project"
+    fun autoDraftBadge(lang: AppLanguage) = if (isKhmer(lang)) "ព្រាងស្វ័យប្រវត្តិ" else "AUTO DRAFT"
+    fun savedProjectBadge(lang: AppLanguage) = if (isKhmer(lang)) "គម្រោង" else "PROJECT"
+    fun projectRenameLabel(lang: AppLanguage) = if (isKhmer(lang)) "ប្តូរឈ្មោះ" else "Rename"
+    fun projectDuplicateLabel(lang: AppLanguage) = if (isKhmer(lang)) "ចម្លង" else "Duplicate"
+    fun statusProjectSaved(title: String, lang: AppLanguage) = if (isKhmer(lang)) "បានរក្សាទុកគម្រោង៖ $title" else "Saved project: $title"
+    fun statusProjectSaveFailed(lang: AppLanguage) = if (isKhmer(lang)) "ការរក្សាទុកគម្រោងបរាជ័យ" else "Could not save project"
+    fun statusProjectLoaded(title: String, lang: AppLanguage) = if (isKhmer(lang)) "បានបើកគម្រោង៖ $title" else "Opened project: $title"
+    fun statusProjectDuplicated(title: String, lang: AppLanguage) = if (isKhmer(lang)) "បានចម្លងគម្រោង៖ $title" else "Duplicated: $title"
+    fun statusProjectDeleted(lang: AppLanguage) = if (isKhmer(lang)) "បានលុបគម្រោង" else "Project deleted"
+
+    // --- Batch Filter Export ---
+    fun batchExportCardTitle(lang: AppLanguage) = if (isKhmer(lang)) "នាំចេញរូបជាក្រុម" else "Batch Export"
+    fun batchExportCardSubtitle(lang: AppLanguage) = if (isKhmer(lang)) "តម្រង ពណ៌ & Watermark ព្រមគ្នា" else "Filters, LUTs & Watermark"
+    fun batchExportModalTitle(lang: AppLanguage) = if (isKhmer(lang)) "នាំចេញរូបភាពជាក្រុម (Batch)" else "Batch Filter & Watermark Export"
+    fun batchSelectPhotosBtn(lang: AppLanguage) = if (isKhmer(lang)) "ជ្រើសរើសរូបភាព (១–២០)" else "Pick Photos (1–20)"
+    fun batchSelectedCount(count: Int, lang: AppLanguage) =
+        if (isKhmer(lang)) "បានជ្រើស $count រូបភាព" else if (count == 1) "1 photo selected" else "$count photos selected"
+    fun batchRecipeHeader(lang: AppLanguage) = if (isKhmer(lang)) "រូបមន្តកែពណ៌" else "COLOR RECIPE"
+    fun batchRecipeLabel(source: com.example.model.BatchRecipeSource, lang: AppLanguage): String = when (source) {
+        com.example.model.BatchRecipeSource.CURRENT_EDITS -> if (isKhmer(lang)) "ការកែបច្ចុប្បន្ន" else "Current Edits"
+        com.example.model.BatchRecipeSource.CUSTOM_PRESET -> if (isKhmer(lang)) "Preset របស់ខ្ញុំ" else "Custom Preset"
+        com.example.model.BatchRecipeSource.LUT_3D -> "3D LUT"
+        com.example.model.BatchRecipeSource.WATERMARK_ONLY -> if (isKhmer(lang)) "Watermark តែប៉ុណ្ណោះ" else "Watermark Only"
+    }
+    fun batchWatermarkHeader(lang: AppLanguage) = if (isKhmer(lang)) "WATERMARK លើរូបភាពទាំងអស់" else "BATCH WATERMARK"
+    fun batchStartExportBtn(count: Int, lang: AppLanguage) =
+        if (isKhmer(lang)) "នាំចេញ $count រូបភាព" else "Export $count Photos"
+    fun batchProgressLabel(completed: Int, total: Int, lang: AppLanguage) =
+        if (isKhmer(lang)) "កំពុងដំណើរការ $completed / $total" else "Processing $completed of $total"
+    fun batchNoPhotosHint(lang: AppLanguage) = if (isKhmer(lang)) "សូមជ្រើសរូបភាពយ៉ាងតិច ១ ពី Photo Picker ដើម្បីចាប់ផ្ដើម។" else "Select one or more photos from the Android Photo Picker to start."
+    fun batchEmptyListHint(lang: AppLanguage) = if (isKhmer(lang)) "មិនទាន់មានធាតុរក្សាទុកទេ — នឹងប្រើការកែស្រាល" else "None saved yet — neutral fallback will be used"
+    fun batchExportSummary(succeeded: Int, failed: Int, lang: AppLanguage): String =
+        if (isKhmer(lang)) {
+            if (failed == 0) "បាននាំចេញ $succeeded រូបភាពទៅ Pictures/Lumina!" else "ជោគជ័យ $succeeded • បរាជ័យ $failed"
+        } else {
+            if (failed == 0) "Batch exported $succeeded photos to Pictures/Lumina!" else "Exported $succeeded • $failed failed"
+        }
+    fun batchExportCancelled(lang: AppLanguage) = if (isKhmer(lang)) "បានបោះបង់ការនាំចេញជាក្រុម" else "Batch export cancelled"
+
+    // --- v3.0 Feature Banners ---
+    fun smartEnhanceBannerTitle(lang: AppLanguage) = if (isKhmer(lang)) "Smart Enhance & Subject Pop លើឧបករណ៍" else "Offline Smart Enhance & Subject Pop"
+    fun smartEnhanceBannerDesc(lang: AppLanguage) = if (isKhmer(lang)) "ស្វែងរកឈុតឆាក រូបបញ្ឈរ និងពន្លឺតិច ១០០% លើទូរសព្ទ ដោយមិនប្រើ Cloud AI ឡើយ។" else "On-device scene analysis, Portrait Glow, Night Lift & Subject Pop — 100% offline."
+    fun projectsBannerTitle(lang: AppLanguage) = if (isKhmer(lang)) "បណ្ណាល័យគម្រោង & សេចក្តីព្រាង Room" else "Room Projects & Auto-Drafts Library"
+    fun projectsBannerDesc(lang: AppLanguage) = if (isKhmer(lang)) "រក្សាទុក ប្តូរឈ្មោះ ចម្លង និងបន្តកែគម្រោងដែលមានទម្រង់កែពណ៌ពេញលេញ។" else "Save, rename, duplicate, and resume full non-destructive edit recipes locally."
+    fun batchWatermarkBannerTitle(lang: AppLanguage) = if (isKhmer(lang)) "នាំចេញជាក្រុម & Watermark ផ្ទាល់ខ្លួន" else "Batch Export Queue & Watermarks"
+    fun batchWatermarkBannerDesc(lang: AppLanguage) = if (isKhmer(lang)) "អនុវត្ត Preset/LUT និងត្រា Watermark ព្រមគ្នារហូតដល់ ២០ រូបភាពតាម Photo Picker។" else "Apply presets, 3D LUTs & corner or tiled watermarks across up to 20 photos at once."
+    fun darkroomBannerTitle(lang: AppLanguage) = if (isKhmer(lang)) "Studio UI 3.0 Darkroom & កាយវិការ" else "Studio UI 3.0 Darkroom & Gestures"
+    fun darkroomBannerDesc(lang: AppLanguage) = if (isKhmer(lang)) "របារអណ្តែតថ្លា ទម្រង់ផ្តោត Zen បង្រួមផ្ទាំងឧបករណ៍ និងចុចម្រាម ២/៣ ដើម្បី Undo/Redo។" else "Floating glass command bar, Zen focus canvas, collapsible dock & 2/3-finger Undo/Redo."
 }

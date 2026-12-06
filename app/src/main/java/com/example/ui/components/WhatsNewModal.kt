@@ -29,7 +29,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ShowChart
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.AutoFixHigh
+import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Collections
 import androidx.compose.material.icons.filled.Compare
 import androidx.compose.material.icons.filled.Crop
 import androidx.compose.material.icons.filled.Face
@@ -226,7 +228,7 @@ fun WhatsNewModal(
                 }
             }
 
-            // Section 1: CURRENT VERSION HIGHLIGHT (v2.12.4)
+            // Section 1: CURRENT VERSION HIGHLIGHT (v3.0.0-beta.1)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -237,14 +239,14 @@ fun WhatsNewModal(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
-                    imageVector = Icons.Default.Speed,
+                    imageVector = Icons.Default.AutoAwesome,
                     contentDescription = null,
                     tint = AccentCyan,
                     modifier = Modifier.size(14.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = if (isKhmer) "កំណែថ្មី v$versionName (Build $versionCode) — ល្បឿន ប្រសិទ្ធភាព & Android 10–16" else "What's New in v$versionName — Speed, Fixes & Android 10–16",
+                    text = if (isKhmer) "កំណែថ្មី v$versionName (Build $versionCode) — Major Updates 3.0 Preview" else "What's New in v$versionName — Studio UI 3.0 Preview",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     color = AccentCyan
@@ -255,33 +257,43 @@ fun WhatsNewModal(
 
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 WhatsNewItem(
-                    icon = Icons.Default.Speed,
+                    icon = Icons.Default.AutoFixHigh,
                     iconTint = AccentCyan,
-                    title = if (isKhmer) "កែសម្រួលបន្តផ្ទាល់ 1080p រហ័ស & នាំចេញលឿនជាងមុន" else "Faster Live Scrubbing, Fast-Path HSV & Buffered Export",
+                    title = if (isKhmer) "Smart Enhance & Subject Pop (លើទូរសព្ទ ១០០%)" else "Offline Smart Enhance & Subject Retouching",
                     description = if (isKhmer)
-                        "អូសគ្រាប់រំកិលរលូនលើ Proxy 1080p ដោយរក្សាកម្រិត Zoom និងបំប្លែងជាគុណភាពពេញដោយស្វ័យប្រវត្តិពេលរក្សាទុក បូករួម LUT 1024 និងការសរសេរ JPEG/PNG លឿន។"
+                        "វិភាគឈុតឆាកដោយស្វ័យប្រវត្តិ (Portrait / Landscape / Low-Light), Portrait Glow, Night Lift, Subject Pop និង Subject Skin Polish ដោយមិនប្រើ Cloud AI ឡើយ។"
                     else
-                        "Interactive 1080p preview proxy during slider drags with automatic full-res export promotion, zero-JNI Kotlin HSV & 1024-LUT grading, and 32KB buffered gallery saves."
+                        "100% on-device scene detection (Portrait / Landscape / Low-Light), 1-tap Smart Looks, Subject Pop foreground separation, and Subject Skin Polish."
                 )
 
                 WhatsNewItem(
-                    icon = Icons.Default.Memory,
+                    icon = Icons.Default.BookmarkAdd,
                     iconTint = AccentAmber,
-                    title = if (isKhmer) "កាត់បន្ថយ RAM ពេលបើករូបភាព & Retouch រហ័ស" else "Lower Peak Memory, Faster Import & Retouch Brushes",
+                    title = if (isKhmer) "បណ្ណាល័យគម្រោង & សេចក្តីព្រាង Room" else "Editable Projects & Auto-Drafts Library",
                     description = if (isKhmer)
-                        "បើករូបភាពធំៗតាម inSampleSize ចាប់ផ្តើមកម្មវិធីលឿន ជួសជុលការចម្លងរូបភាពស្ទួនក្នុង Retouch និងកាមេរ៉ាដំណើរការផ្ទៃខាងក្រោយ។"
+                        "រក្សាទុកស្វ័យប្រវត្តិ បង្កើតគម្រោង ប្តូរឈ្មោះ ចម្លង និងបើកកែសម្រួលបន្តជាមួយរូបមន្តកែពណ៌ពេញលេញលើទូរសព្ទ។"
                     else
-                        "Subsampled gallery decoding, staggered startup, single-copy Retouch strokes with pure-Kotlin tooth/eye HSV math, and background-thread camera capture processing."
+                        "Room-persisted projects with auto-drafting, rename, duplicate, delete, and instant re-opening of your full non-destructive edit recipe."
                 )
 
                 WhatsNewItem(
-                    icon = Icons.Default.Verified,
+                    icon = Icons.Default.Collections,
                     iconTint = AccentPurple,
-                    title = if (isKhmer) "ជួសជុល Android 10–16 Edge-to-Edge & ការរក្សាទុក" else "Android 10–16 Scoped Storage, Cutouts & Gesture Bar Fixes",
+                    title = if (isKhmer) "នាំចេញជាក្រុម & Watermark ផ្ទាល់ខ្លួន" else "Batch Filter Export & Custom Watermarks",
                     description = if (isKhmer)
-                        "ជួសជុលការរក្សាទុក MediaStore Scoped Storage, គាំទ្ររបារកាយវិការ, Display Cutout, Predictive Back និងបន្តគាំទ្រ Android 7+ ផងដែរ។"
+                        "ជ្រើសរូបភាពរហូតដល់ ២០ តាម Photo Picker ដើម្បីអនុវត្ត Preset/LUT និង Watermark ជ្រុង កណ្ដាល ឬលំនាំទ្រេតព្រមគ្នា។"
                     else
-                        "Fixed MediaStore IS_PENDING cleanup & legacy MediaScanner handling, transparent dark gesture bar & cutout safe insets across screens/modals, and Predictive Back while keeping Android 7+ support."
+                        "Pick up to 20 photos via Android Photo Picker to batch apply presets, 3D LUTs, and corner, badge, signature, or diagonal tiled watermarks."
+                )
+
+                WhatsNewItem(
+                    icon = Icons.Default.TouchApp,
+                    iconTint = AccentPink,
+                    title = if (isKhmer) "Studio UI 3.0 Darkroom, Zen Focus & កាយវិការ" else "Studio UI 3.0 Darkroom & Multi-Touch Gestures",
+                    description = if (isKhmer)
+                        "របារបញ្ជាអណ្តែតថ្លា ទម្រង់ផ្តោត Zen បង្រួមផ្ទាំងឧបករណ៍ ចុចម្រាម ២ Undo ចុចម្រាម ៣ Redo និងសង្កត់លើរូបដើម្បីប្រៀបធៀប។"
+                    else
+                        "Translucent floating Darkroom bar, collapsible tool dock, Zen Focus mode, 2-finger Undo, 3-finger Redo, and hold-on-canvas compare."
                 )
             }
 
@@ -337,6 +349,13 @@ fun WhatsNewModal(
                 Column {
                     Spacer(modifier = Modifier.height(10.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        WhatsNewItem(
+                            icon = Icons.Default.Speed,
+                            iconTint = AccentCyan,
+                            title = "v2.12.4: Speed, Memory & Android 10–16 Polish",
+                            description = "1080p interactive proxy scrubbing with instant full-res save promotion, zero-JNI HSV & 1024-LUT pipelines, subsampled import, Android 10+ Scoped Storage fixes, cutouts & predictive back while preserving Android 7+ support."
+                        )
+
                         WhatsNewItem(
                             icon = Icons.Default.Palette,
                             iconTint = AccentCyan,

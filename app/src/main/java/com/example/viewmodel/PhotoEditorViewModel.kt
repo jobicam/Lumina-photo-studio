@@ -9,11 +9,14 @@ import android.media.ExifInterface
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.BuildConfig
 import com.example.R
+import com.example.data.ProjectRepository
 import com.example.model.AdjustCategory
 import com.example.model.AdjustmentState
 import com.example.model.ApkDownloadState
 import com.example.model.AppLanguage
+import com.example.model.BatchExportState
 import com.example.model.ColorGradePreset
 import com.example.model.ColorGradeState
 import com.example.model.ColorGradeTone
@@ -36,12 +39,17 @@ import com.example.model.HslColorChannel
 import com.example.model.HslState
 import com.example.model.Lut3D
 import com.example.model.MotionBlurTarget
+import com.example.model.ProjectRecipe
 import com.example.model.RetouchStroke
 import com.example.model.RetouchToolSettings
 import com.example.model.RetouchType
 import com.example.model.SavedImageInfo
+import com.example.model.SavedProject
 import com.example.model.SculptMode
 import com.example.model.SingleCurve
+import com.example.model.SmartEnhanceMode
+import com.example.model.SmartEnhanceState
+import com.example.model.SmartSceneAnalysisResult
 import com.example.model.StampInkColor
 import com.example.model.StampPosition
 import com.example.model.StampPreset
@@ -51,12 +59,15 @@ import com.example.model.StudioStampStyle
 import com.example.model.TransformState
 import com.example.model.UpdateStatus
 import com.example.model.UserSettings
+import com.example.model.WatermarkState
 import com.example.processing.AppUpdateChecker
+import com.example.processing.BatchExportProcessor
 import com.example.processing.BitmapProcessor
 import com.example.processing.BuiltInLuts
 import com.example.processing.ImageExporter
 import com.example.processing.PresetLutImportResult
 import com.example.processing.PresetLutRepository
+import com.example.processing.SmartSceneAnalyzer
 import com.example.util.AppStrings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -111,6 +122,8 @@ data class EditorHistorySnapshot(
     val transform: TransformState,
     val activeFrame: FrameStyle = FrameStyle.NONE,
     val stamp: StudioStampState = StudioStampState(),
+    val watermark: WatermarkState = WatermarkState(),
+    val smartEnhance: SmartEnhanceState = SmartEnhanceState(),
     val hasRetouchEdits: Boolean = false,
     val hasGeometryEdits: Boolean = false,
     val isMagicEnhanced: Boolean = false
@@ -179,7 +192,18 @@ data class EditorUiState(
     val apkDownloadState: ApkDownloadState = ApkDownloadState.Idle,
     val lastUpdateCheckMillis: Long = 0L,
     val showUpdateDialog: Boolean = false,
-    val upgradedFromVersion: String? = null
+    val upgradedFromVersion: String? = null,
+    // Major Update v3.0.0-beta.1: Projects Library, Offline Smart Enhance, Watermark, Batch Export & Darkroom Focus
+    val currentProjectId: String? = null,
+    val currentProjectTitle: String = "",
+    val savedProjects: List<SavedProject> = emptyList(),
+    val smartEnhance: SmartEnhanceState = SmartEnhanceState(),
+    val lastSceneAnalysis: SmartSceneAnalysisResult? = null,
+    val watermark: WatermarkState = WatermarkState(),
+    val batchExport: BatchExportState = BatchExportState(),
+    val showBatchExportModal: Boolean = false,
+    val isZenFocusMode: Boolean = false,
+    val isToolDockCollapsed: Boolean = false
 )
 
 class PhotoEditorViewModel(application: Application) : AndroidViewModel(application) {
@@ -212,6 +236,10 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
     private var previewWorkingSource: Bitmap? = null
     private var updateCheckJob: Job? = null
     private var apkDownloadJob: Job? = null
+    private var batchJob: Job? = null
+    private var autoDraftJob: Job? = null
+    private var sceneAnalyzeJob: Job? = null
+    private val projectRepository = ProjectRepository(application)
     private val bitmapMutex = Mutex()
     private var continuousEditSnapshotted = false
     private val retouchToolSettings = mutableMapOf<RetouchType, RetouchToolSettings>()
@@ -220,6 +248,11 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
         // Pre-load default sample photo and saved custom presets/LUTs immediately
         loadSamplePhoto(isPortrait = true, autoNavigate = false)
         loadPresetsAndLuts()
+        viewModelScope.launch {
+            projectRepository.projectsFlow.collect { projects ->
+                _uiState.update { it.copy(savedProjects = projects) }
+            }
+        }
         // Stagger non-critical startup work so initial UI frame and sample decode stay responsive
         viewModelScope.launch {
             delay(450L)
@@ -826,6 +859,13 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
                             ?: StudioStampState.DEFAULT_STAMP_LABEL
                     )
                 },
+                watermark = WatermarkState(),
+                smartEnhance = SmartEnhanceState(),
+                lastSceneAnalysis = null,
+                currentProjectId = null,
+                currentProjectTitle = "",
+                isZenFocusMode = false,
+                isToolDockCollapsed = false,
                 hasRetouchEdits = false,
                 hasGeometryEdits = false,
                 isMagicEnhanced = false,
@@ -844,6 +884,7 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
         if (initialTab == EditorTab.CURVES) {
             refreshCurvesHistogramIfNeeded()
         }
+        analyzeCurrentSceneAsync(bitmap)
     }
 
     fun beginContinuousEdit() {
@@ -876,6 +917,8 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
             transform = state.transform,
             activeFrame = state.activeFrame,
             stamp = state.stamp,
+            watermark = state.watermark,
+            smartEnhance = state.smartEnhance,
             hasRetouchEdits = state.hasRetouchEdits,
             hasGeometryEdits = state.hasGeometryEdits,
             isMagicEnhanced = state.isMagicEnhanced
@@ -927,6 +970,8 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
             transform = currentState.transform,
             activeFrame = currentState.activeFrame,
             stamp = currentState.stamp,
+            watermark = currentState.watermark,
+            smartEnhance = currentState.smartEnhance,
             hasRetouchEdits = currentState.hasRetouchEdits,
             hasGeometryEdits = currentState.hasGeometryEdits,
             isMagicEnhanced = currentState.isMagicEnhanced
@@ -958,6 +1003,8 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
                 pendingStraightenDegrees = 0f,
                 activeFrame = previous.activeFrame,
                 stamp = previous.stamp,
+                watermark = previous.watermark,
+                smartEnhance = previous.smartEnhance,
                 hasRetouchEdits = previous.hasRetouchEdits,
                 hasGeometryEdits = previous.hasGeometryEdits,
                 isMagicEnhanced = previous.isMagicEnhanced,
@@ -990,6 +1037,8 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
             transform = currentState.transform,
             activeFrame = currentState.activeFrame,
             stamp = currentState.stamp,
+            watermark = currentState.watermark,
+            smartEnhance = currentState.smartEnhance,
             hasRetouchEdits = currentState.hasRetouchEdits,
             hasGeometryEdits = currentState.hasGeometryEdits,
             isMagicEnhanced = currentState.isMagicEnhanced
@@ -1021,6 +1070,8 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
                 pendingStraightenDegrees = 0f,
                 activeFrame = next.activeFrame,
                 stamp = next.stamp,
+                watermark = next.watermark,
+                smartEnhance = next.smartEnhance,
                 hasRetouchEdits = next.hasRetouchEdits,
                 hasGeometryEdits = next.hasGeometryEdits,
                 isMagicEnhanced = next.isMagicEnhanced,
@@ -1353,6 +1404,11 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
                         grain = it.adjustments.grain,
                         fade = it.adjustments.fade
                     ),
+                    smartEnhance = it.smartEnhance.copy(
+                        mode = SmartEnhanceMode.OFF,
+                        subjectPop = 0f,
+                        subjectSmooth = 0f
+                    ),
                     isMagicEnhanced = false,
                     isProcessing = false,
                     statusMessage = AppStrings.statusMagicEnhanceRemoved(lang)
@@ -1365,26 +1421,36 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
         enhanceJob = viewModelScope.launch {
             _uiState.update { it.copy(isProcessing = true) }
             try {
-                val enhanced = withContext(Dispatchers.Default) {
-                    BitmapProcessor.computeMagicEnhance(working)
+                val analysis = withContext(Dispatchers.Default) {
+                    SmartSceneAnalyzer.analyzeScene(working)
                 }
                 ensureActive()
                 pushHistory()
                 _uiState.update { current ->
+                    val rec = analysis.recommendedAdjustments
                     current.copy(
+                        lastSceneAnalysis = analysis,
                         adjustments = current.adjustments.copy(
-                            exposure = enhanced.exposure,
-                            contrast = enhanced.contrast,
-                            highlights = enhanced.highlights,
-                            shadows = enhanced.shadows,
-                            saturation = enhanced.saturation,
-                            vibrance = enhanced.vibrance,
-                            clarity = enhanced.clarity,
-                            sharpness = enhanced.sharpness
+                            exposure = rec.exposure,
+                            contrast = rec.contrast,
+                            highlights = rec.highlights,
+                            shadows = rec.shadows,
+                            temperature = rec.temperature,
+                            saturation = rec.saturation,
+                            vibrance = rec.vibrance,
+                            clarity = rec.clarity,
+                            sharpness = rec.sharpness,
+                            softGlow = rec.softGlow
+                        ),
+                        smartEnhance = current.smartEnhance.copy(
+                            mode = analysis.recommendedMode,
+                            detectedScene = analysis.detectedScene,
+                            subjectPop = analysis.recommendedSubjectPop,
+                            skinCoverageRatio = analysis.skinCoverageRatio
                         ),
                         isMagicEnhanced = true,
                         isProcessing = false,
-                        statusMessage = AppStrings.statusMagicEnhanceApplied(lang)
+                        statusMessage = AppStrings.statusSmartSceneApplied(analysis.detectedScene, lang)
                     )
                 }
                 triggerRender()
@@ -1396,6 +1462,491 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     fun autoEnhance() = magicEnhance()
+
+    // --- OFFLINE SMART ENHANCE & SUBJECT TOOLS (v3.0.0-beta.1) ---
+    private fun analyzeCurrentSceneAsync(bitmap: Bitmap) {
+        sceneAnalyzeJob?.cancel()
+        sceneAnalyzeJob = viewModelScope.launch {
+            val analysis = withContext(Dispatchers.Default) {
+                if (bitmap.isRecycled) null else SmartSceneAnalyzer.analyzeScene(bitmap)
+            } ?: return@launch
+            ensureActive()
+            _uiState.update {
+                it.copy(
+                    lastSceneAnalysis = analysis,
+                    smartEnhance = it.smartEnhance.copy(
+                        detectedScene = analysis.detectedScene,
+                        skinCoverageRatio = analysis.skinCoverageRatio
+                    )
+                )
+            }
+        }
+    }
+
+    fun applySmartEnhanceMode(mode: SmartEnhanceMode) {
+        val state = _uiState.value
+        val working = state.workingBitmap ?: return
+        val lang = state.settings.appLanguage
+        continuousEditSnapshotted = false
+        enhanceJob?.cancel()
+        enhanceJob = viewModelScope.launch {
+            val analysis = state.lastSceneAnalysis ?: withContext(Dispatchers.Default) {
+                SmartSceneAnalyzer.analyzeScene(working)
+            }
+            ensureActive()
+            pushHistory()
+            val nextAdjust = SmartSceneAnalyzer.buildAdjustmentsForMode(
+                analysis = analysis,
+                mode = mode,
+                baseAdjustments = state.adjustments
+            )
+            val defaultPop = when (mode) {
+                SmartEnhanceMode.OFF -> 0f
+                SmartEnhanceMode.PORTRAIT_GLOW -> 0.45f
+                SmartEnhanceMode.VIVID_LANDSCAPE -> 0.30f
+                SmartEnhanceMode.LOW_LIGHT_RECOVERY -> 0.28f
+                SmartEnhanceMode.AUTO_SCENE -> analysis.recommendedSubjectPop
+            }
+            val defaultSmooth = if (mode == SmartEnhanceMode.PORTRAIT_GLOW) 0.40f else 0f
+            _uiState.update {
+                it.copy(
+                    lastSceneAnalysis = analysis,
+                    adjustments = nextAdjust,
+                    smartEnhance = it.smartEnhance.copy(
+                        mode = mode,
+                        detectedScene = analysis.detectedScene,
+                        subjectPop = defaultPop,
+                        subjectSmooth = defaultSmooth,
+                        skinCoverageRatio = analysis.skinCoverageRatio
+                    ),
+                    isMagicEnhanced = mode != SmartEnhanceMode.OFF,
+                    statusMessage = if (mode == SmartEnhanceMode.OFF) {
+                        AppStrings.statusMagicEnhanceRemoved(lang)
+                    } else {
+                        AppStrings.statusSmartEnhanceModeApplied(mode, lang)
+                    }
+                )
+            }
+            triggerRender()
+        }
+    }
+
+    fun setSubjectPop(pop: Float) {
+        beginContinuousEdit()
+        _uiState.update {
+            it.copy(smartEnhance = it.smartEnhance.copy(subjectPop = pop.coerceIn(0f, 1f)))
+        }
+        triggerRender(coalesce = true)
+    }
+
+    fun setSubjectSmooth(smooth: Float) {
+        beginContinuousEdit()
+        _uiState.update {
+            it.copy(smartEnhance = it.smartEnhance.copy(subjectSmooth = smooth.coerceIn(0f, 1f)))
+        }
+        triggerRender(coalesce = true)
+    }
+
+    // --- CUSTOM WATERMARK & STUDIO UI 3.0 DARKROOM CONTROLS ---
+    fun toggleWatermark(enabled: Boolean) {
+        continuousEditSnapshotted = false
+        pushHistory()
+        _uiState.update {
+            it.copy(watermark = it.watermark.copy(enabled = enabled))
+        }
+        triggerRender()
+    }
+
+    fun updateWatermark(coalesce: Boolean = false, update: (WatermarkState) -> WatermarkState) {
+        if (coalesce) {
+            beginContinuousEdit()
+        } else {
+            continuousEditSnapshotted = false
+            pushHistory()
+        }
+        _uiState.update {
+            it.copy(watermark = update(it.watermark))
+        }
+        triggerRender(coalesce = coalesce)
+    }
+
+    fun resetWatermark() {
+        continuousEditSnapshotted = false
+        pushHistory()
+        _uiState.update { it.copy(watermark = WatermarkState()) }
+        triggerRender()
+    }
+
+    fun toggleZenFocusMode() {
+        _uiState.update { it.copy(isZenFocusMode = !it.isZenFocusMode) }
+    }
+
+    fun setZenFocusMode(enabled: Boolean) {
+        _uiState.update { it.copy(isZenFocusMode = enabled) }
+    }
+
+    fun toggleToolDockCollapsed() {
+        _uiState.update { it.copy(isToolDockCollapsed = !it.isToolDockCollapsed) }
+    }
+
+    fun setToolDockCollapsed(collapsed: Boolean) {
+        _uiState.update { it.copy(isToolDockCollapsed = collapsed) }
+    }
+
+    // --- SAVED EDITABLE PROJECTS & DRAFTS LIBRARY (Room + Local Storage) ---
+    fun buildCurrentProjectRecipe(state: EditorUiState = _uiState.value): ProjectRecipe {
+        return ProjectRecipe(
+            adjustments = state.adjustments,
+            filterId = state.activePreset.id,
+            filterIntensity = state.filterIntensity,
+            colorGrade = state.colorGrade,
+            curves = state.curves,
+            hsl = state.hsl,
+            lutId = state.activeLut?.id,
+            lutIntensity = state.lutIntensity,
+            activeFrame = state.activeFrame,
+            stamp = state.stamp,
+            watermark = state.watermark,
+            smartEnhance = state.smartEnhance,
+            hasRetouchEdits = state.hasRetouchEdits,
+            hasGeometryEdits = state.hasGeometryEdits,
+            isMagicEnhanced = state.isMagicEnhanced
+        )
+    }
+
+    private fun resolveActiveLookLabel(state: EditorUiState): String {
+        return state.activeLut?.name
+            ?: state.activePreset.takeIf { it != FilterPresets.NONE }?.name
+            ?: state.smartEnhance.mode.takeIf { it != SmartEnhanceMode.OFF }?.label
+            ?: if (state.hasRetouchEdits) "Retouched" else "Original"
+    }
+
+    private fun scheduleAutoDraftSave() {
+        val state = _uiState.value
+        if (!state.settings.autoSaveDrafts || !state.hasEnteredEditor) return
+        val orig = state.originalBitmap ?: return
+        val work = state.workingBitmap ?: return
+        val disp = state.displayBitmap ?: work
+        if (orig.isRecycled || work.isRecycled || disp.isRecycled) return
+
+        autoDraftJob?.cancel()
+        autoDraftJob = viewModelScope.launch {
+            delay(1600L)
+            val latest = _uiState.value
+            val lOrig = latest.originalBitmap ?: return@launch
+            val lWork = latest.workingBitmap ?: return@launch
+            val lDisp = latest.displayBitmap ?: lWork
+            if (lOrig.isRecycled || lWork.isRecycled || lDisp.isRecycled) return@launch
+            runCatching {
+                projectRepository.saveProject(
+                    projectId = latest.currentProjectId ?: ProjectRepository.AUTO_DRAFT_ID,
+                    title = latest.currentProjectTitle.ifBlank {
+                        AppStrings.sessionSourceLabel(latest.sessionSource, latest.settings.appLanguage)
+                    },
+                    sourceName = latest.sessionSource.name,
+                    originalBitmap = lOrig,
+                    workingBitmap = lWork,
+                    thumbnailBitmap = lDisp,
+                    activeLookLabel = resolveActiveLookLabel(latest),
+                    isAutoDraft = latest.currentProjectId == null,
+                    recipe = buildCurrentProjectRecipe(latest)
+                )
+            }
+        }
+    }
+
+    fun saveCurrentProject(customTitle: String? = null) {
+        val state = _uiState.value
+        val orig = state.originalBitmap ?: return
+        val work = state.workingBitmap ?: return
+        val disp = state.displayBitmap ?: work
+        val lang = state.settings.appLanguage
+        val title = customTitle?.trim()?.takeIf { it.isNotEmpty() }
+            ?: state.currentProjectTitle.ifBlank {
+                "${AppStrings.sessionSourceLabel(state.sessionSource, lang)} Project"
+            }
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isProcessing = true) }
+            val result = runCatching {
+                projectRepository.saveProject(
+                    projectId = state.currentProjectId?.takeUnless { it == ProjectRepository.AUTO_DRAFT_ID },
+                    title = title,
+                    sourceName = state.sessionSource.name,
+                    originalBitmap = orig,
+                    workingBitmap = work,
+                    thumbnailBitmap = disp,
+                    activeLookLabel = resolveActiveLookLabel(state),
+                    isAutoDraft = false,
+                    recipe = buildCurrentProjectRecipe(state)
+                )
+            }
+            result.onSuccess { saved ->
+                _uiState.update {
+                    it.copy(
+                        isProcessing = false,
+                        currentProjectId = saved.id,
+                        currentProjectTitle = saved.title,
+                        statusMessage = AppStrings.statusProjectSaved(saved.title, lang)
+                    )
+                }
+            }.onFailure {
+                _uiState.update {
+                    it.copy(
+                        isProcessing = false,
+                        statusMessage = AppStrings.statusProjectSaveFailed(lang)
+                    )
+                }
+            }
+        }
+    }
+
+    fun openSavedProject(project: SavedProject) {
+        photoLoadJob?.cancel()
+        val lang = _uiState.value.settings.appLanguage
+        photoLoadJob = viewModelScope.launch {
+            _uiState.update { it.copy(isProcessing = true) }
+            try {
+                val bitmaps = projectRepository.loadProjectBitmaps(project)
+                if (bitmaps == null) {
+                    _uiState.update {
+                        it.copy(
+                            isProcessing = false,
+                            statusMessage = AppStrings.statusLoadFailed(lang)
+                        )
+                    }
+                    return@launch
+                }
+                val (orig, work) = bitmaps
+                val r = project.recipe
+                val preset = FilterPresets.ALL_PRESETS.firstOrNull { it.id == r.filterId } ?: FilterPresets.NONE
+                val lut = r.lutId?.let { id ->
+                    (_uiState.value.availableLuts + BuiltInLuts.ALL).firstOrNull { it.id == id }
+                }
+                val sessionSrc = PhotoSessionSource.values()
+                    .firstOrNull { it.name == project.sourceName } ?: PhotoSessionSource.GALLERY
+
+                renderJob?.cancel()
+                previewWorkingBitmap = null
+                previewWorkingSource = null
+                undoStack.clear()
+                redoStack.clear()
+                continuousEditSnapshotted = false
+
+                _uiState.update {
+                    it.copy(
+                        originalBitmap = orig,
+                        workingBitmap = work,
+                        displayBitmap = work,
+                        isDisplayProxy = false,
+                        adjustments = r.adjustments,
+                        activePreset = preset,
+                        filterIntensity = r.filterIntensity,
+                        colorGrade = r.colorGrade,
+                        curves = r.curves,
+                        hsl = r.hsl,
+                        activeLut = lut,
+                        lutIntensity = r.lutIntensity,
+                        activeFrame = r.activeFrame,
+                        stamp = r.stamp,
+                        watermark = r.watermark,
+                        smartEnhance = r.smartEnhance,
+                        hasRetouchEdits = r.hasRetouchEdits,
+                        hasGeometryEdits = r.hasGeometryEdits,
+                        isMagicEnhanced = r.isMagicEnhanced,
+                        transform = TransformState(),
+                        selectedCropRatio = CropAspectRatio.FREE,
+                        isCropRatioInverted = false,
+                        pendingCropRect = CropRect(),
+                        pendingStraightenDegrees = 0f,
+                        currentProjectId = if (project.isAutoDraft) null else project.id,
+                        currentProjectTitle = if (project.isAutoDraft) "" else project.title,
+                        sessionSource = sessionSrc,
+                        hasEnteredEditor = true,
+                        lastEditedAtMillis = project.updatedAtMillis,
+                        isZenFocusMode = false,
+                        isToolDockCollapsed = false,
+                        canUndo = false,
+                        canRedo = false,
+                        isProcessing = false,
+                        currentScreen = AppScreen.EDITOR,
+                        statusMessage = AppStrings.statusProjectLoaded(project.title, lang)
+                    )
+                }
+                triggerRender()
+                analyzeCurrentSceneAsync(work)
+            } catch (_: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isProcessing = false,
+                        statusMessage = AppStrings.statusLoadFailed(lang)
+                    )
+                }
+            }
+        }
+    }
+
+    fun renameSavedProject(projectId: String, newTitle: String) {
+        viewModelScope.launch {
+            projectRepository.renameProject(projectId, newTitle)
+            if (_uiState.value.currentProjectId == projectId) {
+                _uiState.update { it.copy(currentProjectTitle = newTitle.trim()) }
+            }
+        }
+    }
+
+    fun duplicateSavedProject(projectId: String) {
+        val lang = _uiState.value.settings.appLanguage
+        viewModelScope.launch {
+            val copy = projectRepository.duplicateProject(projectId)
+            if (copy != null) {
+                _uiState.update { it.copy(statusMessage = AppStrings.statusProjectDuplicated(copy.title, lang)) }
+            }
+        }
+    }
+
+    fun deleteSavedProject(projectId: String) {
+        val lang = _uiState.value.settings.appLanguage
+        viewModelScope.launch {
+            projectRepository.deleteProject(projectId)
+            _uiState.update { state ->
+                val clearedCurrent = state.currentProjectId == projectId
+                state.copy(
+                    currentProjectId = if (clearedCurrent) null else state.currentProjectId,
+                    currentProjectTitle = if (clearedCurrent) "" else state.currentProjectTitle,
+                    statusMessage = AppStrings.statusProjectDeleted(lang)
+                )
+            }
+        }
+    }
+
+    // --- BATCH FILTER EXPORT & WATERMARK QUEUE ---
+    fun openBatchExportModal(initialUris: List<Uri> = emptyList()) {
+        val current = _uiState.value
+        _uiState.update { state ->
+            state.copy(
+                showBatchExportModal = true,
+                batchExport = state.batchExport.copy(
+                    selectedUris = if (initialUris.isNotEmpty()) initialUris else state.batchExport.selectedUris,
+                    watermark = if (!state.batchExport.watermark.enabled && state.watermark.enabled) {
+                        state.watermark
+                    } else {
+                        state.batchExport.watermark
+                    },
+                    format = current.settings.exportFormat,
+                    quality = current.settings.jpegQuality,
+                    maxDimension = current.settings.maxResolution,
+                    lastSummary = null
+                )
+            )
+        }
+    }
+
+    fun closeBatchExportModal() {
+        _uiState.update { it.copy(showBatchExportModal = false) }
+    }
+
+    fun setBatchUris(uris: List<Uri>) {
+        _uiState.update {
+            it.copy(batchExport = it.batchExport.copy(selectedUris = uris.take(20), lastSummary = null))
+        }
+    }
+
+    fun updateBatchConfig(update: (BatchExportState) -> BatchExportState) {
+        _uiState.update { it.copy(batchExport = update(it.batchExport)) }
+    }
+
+    fun startBatchExport() {
+        val state = _uiState.value
+        val batch = state.batchExport
+        if (batch.isRunning || batch.selectedUris.isEmpty()) return
+        val lang = state.settings.appLanguage
+
+        batchJob?.cancel()
+        _uiState.update {
+            it.copy(
+                batchExport = batch.copy(
+                    isRunning = true,
+                    completedCount = 0,
+                    failedCount = 0,
+                    totalCount = batch.selectedUris.size,
+                    currentItemLabel = "",
+                    lastSummary = null
+                )
+            )
+        }
+
+        val currentRecipe = buildCurrentProjectRecipe(state)
+        batchJob = viewModelScope.launch {
+            try {
+                val res = BatchExportProcessor.runBatchExport(
+                    context = getApplication(),
+                    batchState = batch,
+                    currentRecipe = currentRecipe,
+                    allPresets = state.customPresets,
+                    allLuts = state.availableLuts
+                ) { completed, failed, total, label ->
+                    _uiState.update { cur ->
+                        cur.copy(
+                            batchExport = cur.batchExport.copy(
+                                completedCount = completed,
+                                failedCount = failed,
+                                totalCount = total,
+                                currentItemLabel = label
+                            )
+                        )
+                    }
+                }
+                val summary = AppStrings.batchExportSummary(res.succeededCount, res.failedCount, lang)
+                _uiState.update { cur ->
+                    cur.copy(
+                        batchExport = cur.batchExport.copy(
+                            isRunning = false,
+                            completedCount = res.succeededCount + res.failedCount,
+                            failedCount = res.failedCount,
+                            lastSummary = summary
+                        ),
+                        statusMessage = summary
+                    )
+                }
+            } catch (c: CancellationException) {
+                _uiState.update { cur ->
+                    cur.copy(
+                        batchExport = cur.batchExport.copy(
+                            isRunning = false,
+                            lastSummary = AppStrings.batchExportCancelled(lang)
+                        )
+                    )
+                }
+                throw c
+            } catch (e: Exception) {
+                val msg = e.localizedMessage ?: "Batch export failed"
+                _uiState.update { cur ->
+                    cur.copy(
+                        batchExport = cur.batchExport.copy(
+                            isRunning = false,
+                            lastSummary = msg
+                        ),
+                        statusMessage = msg
+                    )
+                }
+            }
+        }
+    }
+
+    fun cancelBatchExport() {
+        batchJob?.cancel()
+        batchJob = null
+        val lang = _uiState.value.settings.appLanguage
+        _uiState.update { cur ->
+            cur.copy(
+                batchExport = cur.batchExport.copy(
+                    isRunning = false,
+                    lastSummary = AppStrings.batchExportCancelled(lang)
+                )
+            )
+        }
+    }
 
     // --- CURVES ---
     fun selectCurveChannel(channel: CurveChannel) {
@@ -2084,6 +2635,8 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
                 pendingStraightenDegrees = 0f,
                 activeFrame = FrameStyle.NONE,
                 stamp = StudioStampState(style = StudioStampStyle.NONE, label = savedLabel),
+                watermark = WatermarkState(),
+                smartEnhance = SmartEnhanceState(),
                 hasRetouchEdits = false,
                 hasGeometryEdits = false,
                 isMagicEnhanced = false,
@@ -2199,7 +2752,9 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
                     colorGrade = state.colorGrade,
                     lut = state.activeLut,
                     lutIntensity = state.lutIntensity,
-                    stamp = state.stamp
+                    stamp = state.stamp,
+                    smartEnhance = state.smartEnhance,
+                    watermark = state.watermark
                 )
                 ensureActive()
                 r to isProxy
@@ -2213,6 +2768,9 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
             }
             if (state.activeTab == EditorTab.CURVES && working !== lastHistogramBitmap) {
                 refreshCurvesHistogramIfNeeded()
+            }
+            if (!coalesce) {
+                scheduleAutoDraftSave()
             }
         }
     }
@@ -2240,7 +2798,9 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
                 colorGrade = state.colorGrade,
                 lut = state.activeLut,
                 lutIntensity = state.lutIntensity,
-                stamp = state.stamp
+                stamp = state.stamp,
+                smartEnhance = state.smartEnhance,
+                watermark = state.watermark
             )
         }
         _uiState.update {

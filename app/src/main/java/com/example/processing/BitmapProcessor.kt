@@ -25,9 +25,11 @@ import com.example.model.HslState
 import com.example.model.Lut3D
 import com.example.model.RetouchStroke
 import com.example.model.RetouchType
+import com.example.model.SmartEnhanceState
 import com.example.model.StrokePoint
 import com.example.model.StudioStampState
 import com.example.model.TransformState
+import com.example.model.WatermarkState
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
@@ -90,7 +92,9 @@ object BitmapProcessor {
         colorGrade: ColorGradeState = ColorGradeState(),
         lut: Lut3D? = null,
         lutIntensity: Float = 1.0f,
-        stamp: StudioStampState = StudioStampState()
+        stamp: StudioStampState = StudioStampState(),
+        smartEnhance: SmartEnhanceState = SmartEnhanceState(),
+        watermark: WatermarkState = WatermarkState()
     ): Bitmap {
         if (source.isRecycled) return source
         val isFilterNoOp = preset == FilterPresets.NONE || filterIntensity <= 0.005f
@@ -102,7 +106,9 @@ object BitmapProcessor {
             !colorGrade.hasVisibleEffect &&
             isLutNoOp &&
             frameStyle == FrameStyle.NONE &&
-            !stamp.hasVisibleEffect
+            !stamp.hasVisibleEffect &&
+            !smartEnhance.hasVisibleEffect &&
+            !watermark.hasVisibleEffect
         ) {
             return source.copy(Bitmap.Config.ARGB_8888, false)
         }
@@ -132,6 +138,11 @@ object BitmapProcessor {
         // 2c. 3D LUT (.cube) trilinear transform
         if (lut != null && lutIntensity > 0.005f) {
             CubeLutParser.applyLut3DInPlace(output, lut, lutIntensity)
+        }
+
+        // 2d. Offline Subject Pop & Skin Polish
+        if (smartEnhance.subjectPop > 0.01f || smartEnhance.subjectSmooth > 0.01f) {
+            SmartSceneAnalyzer.applySubjectEnhancementInPlace(output, smartEnhance)
         }
 
         // 3. Sharpness
@@ -185,7 +196,7 @@ object BitmapProcessor {
 
         // 6b. Non-Destructive Studio Stamp (interior pass)
         val useFrameMargin = frameStyle != FrameStyle.NONE && stamp.placeInFrameMargin
-        val processedBase = if (!useFrameMargin && stamp.hasVisibleEffect) {
+        val stampedBase = if (!useFrameMargin && stamp.hasVisibleEffect) {
             val stamped = StampRenderer.applyStudioStamp(output, stamp)
             if (stamped !== output) {
                 output.recycle()
@@ -193,6 +204,17 @@ object BitmapProcessor {
             stamped
         } else {
             output
+        }
+
+        // 6c. Non-Destructive Custom Watermark (interior pass)
+        val processedBase = if (watermark.hasVisibleEffect) {
+            val wmOut = WatermarkRenderer.applyWatermark(stampedBase, watermark)
+            if (wmOut !== stampedBase) {
+                stampedBase.recycle()
+            }
+            wmOut
+        } else {
+            stampedBase
         }
 
         // 7. Studio Frame Overlay + optional Frame-Margin Stamp
