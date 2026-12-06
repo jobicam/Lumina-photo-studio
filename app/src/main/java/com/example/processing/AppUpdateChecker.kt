@@ -208,27 +208,72 @@ object AppUpdateChecker {
     }
 
     /**
-     * Compares two semantic version strings (e.g. "2.4.0" vs "2.3.1", "v2.10.0" vs "2.4.0").
+     * Compares two semantic version strings (e.g. "2.4.0" vs "2.3.1", "3.0.0-beta.2" vs "3.0.0-beta.1",
+     * "3.0.0" vs "3.0.0-beta.2").
      * Returns > 0 if candidate > current, < 0 if candidate < current, 0 if equal.
      */
     fun compareSemanticVersions(candidate: String, current: String): Int {
-        val a = parseVersionParts(candidate)
-        val b = parseVersionParts(current)
-        val maxLen = maxOf(a.size, b.size)
+        val (aCore, aPre) = splitVersionAndPreRelease(candidate)
+        val (bCore, bPre) = splitVersionAndPreRelease(current)
+        val maxLen = maxOf(aCore.size, bCore.size)
         for (i in 0 until maxLen) {
-            val av = a.getOrElse(i) { 0 }
-            val bv = b.getOrElse(i) { 0 }
+            val av = aCore.getOrElse(i) { 0 }
+            val bv = bCore.getOrElse(i) { 0 }
             if (av != bv) return av.compareTo(bv)
+        }
+        // Core versions equal: stable (empty pre-release) > pre-release
+        if (aPre.isEmpty() && bPre.isEmpty()) return 0
+        if (aPre.isEmpty()) return 1
+        if (bPre.isEmpty()) return -1
+
+        val preMax = maxOf(aPre.size, bPre.size)
+        for (i in 0 until preMax) {
+            val ap = aPre.getOrNull(i) ?: return -1
+            val bp = bPre.getOrNull(i) ?: return 1
+            val aNum = ap.toIntOrNull()
+            val bNum = bp.toIntOrNull()
+            val cmp = when {
+                aNum != null && bNum != null -> aNum.compareTo(bNum)
+                aNum != null -> -1 // SemVer 2.0: numeric identifiers have lower precedence than non-numeric
+                bNum != null -> 1
+                else -> preReleaseRank(ap).compareTo(preReleaseRank(bp)).let { rankCmp ->
+                    if (rankCmp != 0) rankCmp else ap.compareTo(bp, ignoreCase = true)
+                }
+            }
+            if (cmp != 0) return cmp
         }
         return 0
     }
 
-    private fun parseVersionParts(raw: String): List<Int> {
-        val numericSegment = Regex("""\d+(?:\.\d+)*""").find(raw.trim())?.value
-            ?: return listOf(0)
-        return numericSegment.split('.').map { part ->
-            part.toIntOrNull() ?: 0
+    private fun preReleaseRank(token: String): Int = when (token.lowercase()) {
+        "dev", "snapshot" -> 0
+        "alpha", "a" -> 1
+        "beta", "b" -> 2
+        "pre", "preview" -> 3
+        "rc" -> 4
+        else -> 2
+    }
+
+    private fun splitVersionAndPreRelease(raw: String): Pair<List<Int>, List<String>> {
+        val clean = raw.trim()
+            .removePrefix("v")
+            .removePrefix("V")
+            .substringBefore('+')
+        if (clean.isEmpty()) return listOf(0) to emptyList()
+
+        val match = Regex("""\d+(?:\.\d+)*""").find(clean)
+            ?: return listOf(0) to emptyList()
+
+        val coreParts = match.value.split('.').map { it.toIntOrNull() ?: 0 }
+        val remainder = clean.substring(match.range.last + 1)
+        val preRaw = if (remainder.startsWith("-")) remainder.substring(1) else ""
+
+        val preParts = if (preRaw.isBlank()) {
+            emptyList()
+        } else {
+            Regex("""[A-Za-z]+|\d+""").findAll(preRaw).map { it.value }.toList()
         }
+        return coreParts to preParts
     }
 
     fun isUpdateAvailable(
@@ -334,11 +379,20 @@ object AppUpdateChecker {
                     checkedAtMillis = now
                 )
             } else {
-                parseManifestJson(primaryResult.body)
+                val parsed = parseManifestJson(primaryResult.body)
                     ?: return UpdateStatus.Error(
                         message = "Invalid update manifest format",
                         checkedAtMillis = now
                     )
+                // If running a pre-release channel (e.g. 3.0.0-beta.1) and GitHub /releases/latest returned
+                // an older stable release (e.g. 2.12.4), also check recent releases so beta.2 is discovered.
+                if (currentName.contains('-') && !isUpdateAvailable(currentCode, currentName, parsed)) {
+                    tryGitHub404Fallback(trimmedUrl, currentName)?.takeIf {
+                        isUpdateAvailable(currentCode, currentName, it)
+                    } ?: parsed
+                } else {
+                    parsed
+                }
             }
 
             if (isUpdateAvailable(currentCode, currentName, resolvedManifest)) {

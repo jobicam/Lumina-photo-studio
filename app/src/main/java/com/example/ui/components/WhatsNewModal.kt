@@ -80,6 +80,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.BuildConfig
 import com.example.model.AppLanguage
+import com.example.model.BetaReleaseSchedule
+import com.example.processing.AppUpdateChecker
 import com.example.ui.theme.AccentAmber
 import com.example.ui.theme.AccentCyan
 import com.example.ui.theme.AccentPink
@@ -297,7 +299,20 @@ fun WhatsNewModal(
                 )
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(14.dp))
+
+            if (BetaReleaseSchedule.isScheduledAheadOf(
+                    currentVersionCode = versionCode.toLong(),
+                    currentVersionName = versionName,
+                    compareSemVer = AppUpdateChecker::compareSemanticVersions
+                )
+            ) {
+                Beta2ScheduleCard(
+                    lang = lang,
+                    onClick = onCheckUpdates
+                )
+                Spacer(modifier = Modifier.height(14.dp))
+            }
 
             // Expandable: PREVIOUS UPDATES
             val chevronRotation by animateFloatAsState(

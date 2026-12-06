@@ -40,6 +40,7 @@ import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.InstallMobile
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -72,6 +73,7 @@ import androidx.compose.ui.unit.sp
 import com.example.BuildConfig
 import com.example.model.ApkDownloadState
 import com.example.model.AppLanguage
+import com.example.model.BetaReleaseSchedule
 import com.example.model.UpdateStatus
 import com.example.processing.AppUpdateChecker
 import com.example.ui.theme.AccentAmber
@@ -742,6 +744,20 @@ fun UpdateCheckerModal(
                 }
             }
 
+            val showBeta2Schedule = updateStatus !is UpdateStatus.UpdateAvailable &&
+                BetaReleaseSchedule.isScheduledAheadOf(
+                    currentVersionCode = BuildConfig.VERSION_CODE.toLong(),
+                    currentVersionName = BuildConfig.VERSION_NAME,
+                    compareSemVer = AppUpdateChecker::compareSemanticVersions
+                )
+            if (showBeta2Schedule) {
+                Spacer(modifier = Modifier.height(12.dp))
+                Beta2ScheduleCard(
+                    lang = lang,
+                    onClick = if (updateStatus !is UpdateStatus.Checking) onCheckAgain else null
+                )
+            }
+
             Spacer(modifier = Modifier.height(16.dp))
 
             // Primary Bottom Actions
@@ -814,5 +830,92 @@ fun UpdateCheckerModal(
 
             Spacer(modifier = Modifier.height(8.dp))
         }
+    }
+}
+
+@Composable
+fun Beta2ScheduleCard(
+    lang: AppLanguage,
+    onClick: (() -> Unit)? = null,
+    modifier: Modifier = Modifier
+) {
+    val daysLeft = remember { BetaReleaseSchedule.daysUntilTarget() }
+    val badgeColor = if (daysLeft <= 0L) SuccessGreen else AccentAmber
+    val cardModifier = modifier
+        .fillMaxWidth()
+        .clip(RoundedCornerShape(12.dp))
+        .background(StudioCard)
+        .border(1.dp, badgeColor.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+        .let { base ->
+            if (onClick != null) {
+                base.bounceClickable(
+                    pressedScale = 0.98f,
+                    onClick = onClick
+                )
+            } else {
+                base
+            }
+        }
+        .padding(12.dp)
+        .testTag("beta2_schedule_card")
+
+    Column(
+        modifier = cardModifier,
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Schedule,
+                    contentDescription = null,
+                    tint = badgeColor,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Column {
+                    Text(
+                        text = AppStrings.beta2ScheduleTitle(lang),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = TextPrimary
+                    )
+                    Text(
+                        text = AppStrings.beta2ReleaseDateLabel(lang),
+                        fontSize = 11.sp,
+                        color = TextSecondary
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(badgeColor.copy(alpha = 0.16f))
+                    .border(1.dp, badgeColor.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
+            ) {
+                Text(
+                    text = AppStrings.beta2CountdownBadge(daysLeft, lang),
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = badgeColor,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+        }
+        Text(
+            text = AppStrings.beta2ScheduleSummary(lang),
+            fontSize = 11.sp,
+            color = TextSecondary,
+            lineHeight = 15.sp
+        )
     }
 }

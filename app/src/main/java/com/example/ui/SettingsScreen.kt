@@ -54,6 +54,7 @@ import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.PhotoSizeSelectLarge
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.SaveAlt
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Tune
@@ -87,11 +88,13 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.BuildConfig
 import com.example.model.AppLanguage
+import com.example.model.BetaReleaseSchedule
 import com.example.model.CropGridStyle
 import com.example.model.ExportFormat
 import com.example.model.StudioStampStyle
 import com.example.model.UpdateStatus
 import com.example.model.UserSettings
+import com.example.processing.AppUpdateChecker
 import com.example.ui.components.EditorTabOrderList
 import com.example.ui.components.ResetPreferencesConfirmDialog
 import com.example.ui.components.SettingsCategoryChip
@@ -1282,6 +1285,69 @@ fun SettingsScreen(
                             }
 
                             SettingsHairlineDivider()
+
+                            if (BetaReleaseSchedule.isScheduledAheadOf(
+                                    currentVersionCode = BuildConfig.VERSION_CODE.toLong(),
+                                    currentVersionName = BuildConfig.VERSION_NAME,
+                                    compareSemVer = AppUpdateChecker::compareSemanticVersions
+                                )
+                            ) {
+                                val daysLeft = remember { BetaReleaseSchedule.daysUntilTarget() }
+                                val schedColor = if (daysLeft <= 0L) SuccessGreen else AccentAmber
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .bounceClickable(pressedScale = 0.98f) {
+                                            viewModel.checkForUpdates(openDialog = true)
+                                        }
+                                        .padding(14.dp)
+                                        .testTag("settings_beta2_schedule_row"),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        SettingsIconBadge(icon = Icons.Default.Schedule, tint = schedColor)
+                                        Spacer(modifier = Modifier.width(12.dp))
+                                        Column {
+                                            Text(
+                                                text = AppStrings.beta2ScheduleTitle(lang),
+                                                fontSize = 14.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = TextPrimary
+                                            )
+                                            Text(
+                                                text = AppStrings.beta2ReleaseDateLabel(lang),
+                                                fontSize = 11.sp,
+                                                color = TextSecondary
+                                            )
+                                        }
+                                    }
+
+                                    Spacer(modifier = Modifier.width(8.dp))
+
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(schedColor.copy(alpha = 0.16f))
+                                            .border(1.dp, schedColor.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
+                                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                                    ) {
+                                        Text(
+                                            text = AppStrings.beta2CountdownBadge(daysLeft, lang),
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = schedColor,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    }
+                                }
+
+                                SettingsHairlineDivider()
+                            }
 
                             SettingsSwitchRow(
                                 icon = Icons.Default.SystemUpdate,

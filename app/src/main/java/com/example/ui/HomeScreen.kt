@@ -141,7 +141,6 @@ fun HomeScreen(
     var showCamera by remember { mutableStateOf(false) }
     var showWhatsNew by remember { mutableStateOf(false) }
     var showSaveProjectDialog by remember { mutableStateOf(false) }
-    var showSaveProjectDialog by remember { mutableStateOf(false) }
 
     // Automatically show What's New modal whenever the app is updated to a new version or build
     androidx.compose.runtime.LaunchedEffect(Unit) {

@@ -1,6 +1,9 @@
 name: Release Lumina Photo APK
 
 on:
+  schedule:
+    # Scheduled Beta 2 release window: December 11, 2026 at 02:00 UTC
+    - cron: '0 2 11 12 *'
   push:
     tags:
       - 'v*'
@@ -11,9 +14,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag (e.g. v2.12.3)'
+        description: 'Release tag (e.g. v3.0.0-beta.2)'
         required: true
-        default: 'v2.12.3'
+        default: 'v3.0.0-beta.2'
       apk_name:
         description: 'APK file name (e.g. LuminaPhoto.apk)'
         required: false
@@ -37,6 +40,7 @@ jobs:
       contents: read
     outputs:
       should_release: ${{ steps.check.outputs.should_release }}
+      scheduled_beta2: ${{ steps.check.outputs.scheduled_beta2 }}
     steps:
       - name: Checkout commit history
         uses: actions/checkout@v6
@@ -48,6 +52,27 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          echo "scheduled_beta2=false" >> "$GITHUB_OUTPUT"
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            TODAY_UTC=$(date -u +%Y-%m-%d)
+            if [ "$TODAY_UTC" != "2026-12-11" ]; then
+              echo "Skipping scheduled Beta 2 check: UTC date is $TODAY_UTC (target 2026-12-11)."
+              echo "should_release=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            if gh release view "v3.0.0-beta.2" >/dev/null 2>&1; then
+              echo "Skipping scheduled Beta 2 release: v3.0.0-beta.2 is already published."
+              echo "should_release=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "Triggering scheduled Beta 2 release (v3.0.0-beta.2) for 2026-12-11."
+            {
+              echo "should_release=true"
+              echo "scheduled_beta2=true"
+            } >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ "${{ github.ref_type }}" = "tag" ]; then
             echo "Triggering release: event=${{ github.event_name }}, ref_type=${{ github.ref_type }}, ref=${{ github.ref_name }}"
             echo "should_release=true" >> "$GITHUB_OUTPUT"
@@ -97,6 +122,14 @@ jobs:
         uses: actions/checkout@v6
         with:
           fetch-depth: 0
+
+      - name: Prepare scheduled Beta 2 version bump
+        if: needs.check-trigger.outputs.scheduled_beta2 == 'true'
+        run: |
+          sed -i 's/versionCode = [0-9]\+/versionCode = 25/' app/build.gradle.kts
+          sed -i 's/versionName = "[^"]*"/versionName = "3.0.0-beta.2"/' app/build.gradle.kts
+          jq '.versionCode = 25 | .versionName = "3.0.0-beta.2" | .releaseNotes = "Major Update 3.0 Beta 2 (v3.0.0-beta.2 — Dec 11, 2026): Pre-release SemVer update channel support, Studio UI 3.0 Darkroom & Batch Export polish, and stability fixes for Smart Enhance & Projects Library."' version.json > version.beta2.json
+          mv -f version.beta2.json version.json
 
       - name: Set up JDK 21
         uses: actions/setup-java@v5
@@ -276,19 +309,27 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           NOTES=$(jq -r '.releaseNotes // "Lumina Photo release"' version.json)
+          PRERELEASE_FLAG=""
+          case "${TAG_NAME,,}" in
+            *-alpha*|*-beta*|*-rc*|*-preview*)
+              PRERELEASE_FLAG="--prerelease"
+              ;;
+          esac
           if gh release view "$TAG_NAME" >/dev/null 2>&1; then
             gh release upload "$TAG_NAME" "$APK_NAME" version.json --clobber
-            gh release edit "$TAG_NAME" --title "$RELEASE_TITLE" --notes "$NOTES"
+            gh release edit "$TAG_NAME" --title "$RELEASE_TITLE" --notes "$NOTES" $PRERELEASE_FLAG
           else
             if [ "${{ github.ref_type }}" != "tag" ]; then
               gh release create "$TAG_NAME" "$APK_NAME" version.json \
                 --target "${{ github.sha }}" \
                 --title "$RELEASE_TITLE" \
-                --notes "$NOTES"
+                --notes "$NOTES" \
+                $PRERELEASE_FLAG
             else
               gh release create "$TAG_NAME" "$APK_NAME" version.json \
                 --title "$RELEASE_TITLE" \
-                --notes "$NOTES"
+                --notes "$NOTES" \
+                $PRERELEASE_FLAG
             fi
           fi || {
             echo "Failed to publish GitHub Release. Ensure Settings -> Actions -> General -> Workflow permissions is set to 'Read and write permissions'." >&2

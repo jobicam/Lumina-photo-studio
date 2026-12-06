@@ -670,4 +670,24 @@ object AppStrings {
     fun batchWatermarkBannerDesc(lang: AppLanguage) = if (isKhmer(lang)) "អនុវត្ត Preset/LUT និងត្រា Watermark ព្រមគ្នារហូតដល់ ២០ រូបភាពតាម Photo Picker។" else "Apply presets, 3D LUTs & corner or tiled watermarks across up to 20 photos at once."
     fun darkroomBannerTitle(lang: AppLanguage) = if (isKhmer(lang)) "Studio UI 3.0 Darkroom & កាយវិការ" else "Studio UI 3.0 Darkroom & Gestures"
     fun darkroomBannerDesc(lang: AppLanguage) = if (isKhmer(lang)) "របារអណ្តែតថ្លា ទម្រង់ផ្តោត Zen បង្រួមផ្ទាំងឧបករណ៍ និងចុចម្រាម ២/៣ ដើម្បី Undo/Redo។" else "Floating glass command bar, Zen focus canvas, collapsible dock & 2/3-finger Undo/Redo."
+
+    // --- Scheduled Beta 2 Release (11/12/2026) ---
+    fun beta2ScheduleTitle(lang: AppLanguage) =
+        if (isKhmer(lang)) "កំណែបន្ទាប់៖ v3.0.0-beta.2" else "Scheduled: v3.0.0-beta.2"
+
+    fun beta2ReleaseDateLabel(lang: AppLanguage) =
+        if (isKhmer(lang)) "ថ្ងៃទី ១១ ធ្នូ ២០២៦ (11/12/2026)" else "Dec 11, 2026 (11/12/2026)"
+
+    fun beta2CountdownBadge(daysLeft: Long, lang: AppLanguage): String = when {
+        daysLeft > 1L -> if (isKhmer(lang)) "ក្នុង $daysLeft ថ្ងៃ" else "In $daysLeft days"
+        daysLeft == 1L -> if (isKhmer(lang)) "ថ្ងៃស្អែក" else "Tomorrow"
+        daysLeft == 0L -> if (isKhmer(lang)) "ថ្ងៃអាប់ដេត" else "Release Day"
+        else -> if (isKhmer(lang)) "ពិនិត្យឥឡូវ" else "Check Now"
+    }
+
+    fun beta2ScheduleSummary(lang: AppLanguage) = if (isKhmer(lang)) {
+        "កំណែ Beta 2 គ្រោងអាប់ដេតនៅ 11/12/2026៖ គាំទ្រការពិនិត្យកំណែ Pre-release ស្វ័យប្រវត្តិ និងកែលម្អ Darkroom, Smart Enhance និង Batch Export។"
+    } else {
+        "Beta 2 rollout scheduled for 11/12/2026 — automated pre-release OTA detection, Darkroom & Batch Export polish, and Smart Enhance refinements."
+    }
 }

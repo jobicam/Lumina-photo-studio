@@ -1203,4 +1203,88 @@ class PhotoEditorUnitTest {
             assertTrue(kmStr.isNotBlank())
         }
     }
+
+    @Test
+    fun testBeta2_preReleaseSemVerComparisonAndScheduleCountdown() {
+        // 1. Pre-release SemVer ordering (-alpha < -beta.1 < -beta.2 < -rc.1 < stable)
+        assertTrue(com.example.processing.AppUpdateChecker.compareSemanticVersions("3.0.0-beta.2", "3.0.0-beta.1") > 0)
+        assertTrue(com.example.processing.AppUpdateChecker.compareSemanticVersions("3.0.0-beta.1", "3.0.0-beta.2") < 0)
+        assertTrue(com.example.processing.AppUpdateChecker.compareSemanticVersions("3.0.0-beta.1", "3.0.0-alpha.9") > 0)
+        assertTrue(com.example.processing.AppUpdateChecker.compareSemanticVersions("3.0.0-rc.1", "3.0.0-beta.2") > 0)
+        assertTrue(com.example.processing.AppUpdateChecker.compareSemanticVersions("3.0.0", "3.0.0-beta.2") > 0)
+        assertEquals(0, com.example.processing.AppUpdateChecker.compareSemanticVersions("v3.0.0-beta.2", "3.0.0-beta.2"))
+
+        // 2. GitHub Release tag without versionCode triggers OTA update from beta.1 -> beta.2
+        assertTrue(
+            com.example.processing.AppUpdateChecker.isUpdateAvailable(
+                currentVersionCode = 24L,
+                currentVersionName = "3.0.0-beta.1",
+                manifest = com.example.model.UpdateManifest(
+                    versionCode = 0L,
+                    versionName = "3.0.0-beta.2"
+                )
+            )
+        )
+        assertFalse(
+            com.example.processing.AppUpdateChecker.isUpdateAvailable(
+                currentVersionCode = 24L,
+                currentVersionName = "3.0.0-beta.1",
+                manifest = com.example.model.UpdateManifest(
+                    versionCode = 23L,
+                    versionName = "2.12.4"
+                )
+            )
+        )
+
+        // 3. Schedule visibility and Dec 11, 2026 countdown math
+        assertTrue(
+            com.example.model.BetaReleaseSchedule.isScheduledAheadOf(
+                24L,
+                "3.0.0-beta.1",
+                com.example.processing.AppUpdateChecker::compareSemanticVersions
+            )
+        )
+        assertFalse(
+            com.example.model.BetaReleaseSchedule.isScheduledAheadOf(
+                25L,
+                "3.0.0-beta.2",
+                com.example.processing.AppUpdateChecker::compareSemanticVersions
+            )
+        )
+        assertFalse(
+            com.example.model.BetaReleaseSchedule.isScheduledAheadOf(
+                26L,
+                "3.0.0",
+                com.example.processing.AppUpdateChecker::compareSemanticVersions
+            )
+        )
+
+        fun dayMillis(dayOfMonth: Int): Long {
+            val cal = java.util.Calendar.getInstance()
+            cal.set(2026, 11, dayOfMonth, 14, 30, 0) // December is 11 (0-based)
+            cal.set(java.util.Calendar.MILLISECOND, 0)
+            return cal.timeInMillis
+        }
+        assertEquals(6L, com.example.model.BetaReleaseSchedule.daysUntilTarget(dayMillis(5)))
+        assertEquals(1L, com.example.model.BetaReleaseSchedule.daysUntilTarget(dayMillis(10)))
+        assertEquals(0L, com.example.model.BetaReleaseSchedule.daysUntilTarget(dayMillis(11)))
+        assertEquals(-1L, com.example.model.BetaReleaseSchedule.daysUntilTarget(dayMillis(12)))
+
+        // 4. Bilingual EN/KH schedule strings
+        val en = com.example.model.AppLanguage.ENGLISH
+        val km = com.example.model.AppLanguage.KHMER
+        listOf(
+            com.example.util.AppStrings.beta2ScheduleTitle(en) to com.example.util.AppStrings.beta2ScheduleTitle(km),
+            com.example.util.AppStrings.beta2ReleaseDateLabel(en) to com.example.util.AppStrings.beta2ReleaseDateLabel(km),
+            com.example.util.AppStrings.beta2ScheduleSummary(en) to com.example.util.AppStrings.beta2ScheduleSummary(km),
+            com.example.util.AppStrings.beta2CountdownBadge(6L, en) to com.example.util.AppStrings.beta2CountdownBadge(6L, km),
+            com.example.util.AppStrings.beta2CountdownBadge(1L, en) to com.example.util.AppStrings.beta2CountdownBadge(1L, km),
+            com.example.util.AppStrings.beta2CountdownBadge(0L, en) to com.example.util.AppStrings.beta2CountdownBadge(0L, km),
+            com.example.util.AppStrings.beta2CountdownBadge(-1L, en) to com.example.util.AppStrings.beta2CountdownBadge(-1L, km)
+        ).forEach { (enStr, kmStr) ->
+            assertTrue(enStr.isNotBlank())
+            assertTrue(kmStr.isNotBlank())
+        }
+        assertTrue(com.example.util.AppStrings.beta2CountdownBadge(6L, en).contains("6"))
+    }
 }
