@@ -1237,6 +1237,53 @@ fun PhotoEditorScreen(
             )
         }
 
+        // Smart Enhance Sheet (Offline Scene & Subject Tools)
+        if (showSmartEnhanceSheet) {
+            SmartEnhanceSheet(
+                smartEnhance = uiState.smartEnhance,
+                lang = lang,
+                hapticFeedback = uiState.settings.hapticFeedback,
+                onSelectMode = { viewModel.applySmartEnhanceMode(it) },
+                onSubjectPopChanged = { viewModel.setSubjectPop(it) },
+                onSubjectSmoothChanged = { viewModel.setSubjectSmooth(it) },
+                onEditFinished = { viewModel.finishContinuousEdit() },
+                onDismiss = { showSmartEnhanceSheet = false }
+            )
+        }
+
+        // Save Editable Project Dialog
+        if (showSaveProjectDialog) {
+            val defaultProjectName = uiState.currentProjectTitle.ifBlank {
+                "${AppStrings.sessionSourceLabel(uiState.sessionSource, lang)} Project"
+            }
+            SaveProjectDialog(
+                dialogTitle = AppStrings.saveProjectDialogTitle(lang),
+                initialTitle = defaultProjectName,
+                confirmLabel = AppStrings.save(lang),
+                lang = lang,
+                onConfirm = { title ->
+                    showSaveProjectDialog = false
+                    viewModel.saveCurrentProject(title)
+                },
+                onDismiss = { showSaveProjectDialog = false }
+            )
+        }
+
+        // Batch Filter & Watermark Export Modal
+        if (uiState.showBatchExportModal) {
+            BatchExportModal(
+                batchState = uiState.batchExport,
+                customPresets = uiState.customPresets,
+                availableLuts = uiState.availableLuts,
+                lang = lang,
+                onPickPhotos = { viewModel.setBatchUris(it) },
+                onUpdateConfig = { viewModel.updateBatchConfig(it) },
+                onStartExport = { viewModel.startBatchExport() },
+                onCancelExport = { viewModel.cancelBatchExport() },
+                onDismiss = { viewModel.closeBatchExportModal() }
+            )
+        }
+
         // Save Success Modal
         if (uiState.showSaveSuccessModal && uiState.savedImageInfo != null) {
             SaveSuccessModal(

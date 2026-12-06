@@ -141,6 +141,7 @@ fun HomeScreen(
     var showCamera by remember { mutableStateOf(false) }
     var showWhatsNew by remember { mutableStateOf(false) }
     var showSaveProjectDialog by remember { mutableStateOf(false) }
+    var showSaveProjectDialog by remember { mutableStateOf(false) }
 
     // Automatically show What's New modal whenever the app is updated to a new version or build
     androidx.compose.runtime.LaunchedEffect(Unit) {
@@ -1334,6 +1335,25 @@ private fun ActiveSessionCard(
                             contentDescription = null,
                             tint = Color.Black,
                             modifier = Modifier.size(15.dp)
+                        )
+                    }
+
+                    // Save Editable Project to Library
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(StudioBackground.copy(alpha = 0.72f))
+                            .border(1.dp, StudioBorder, RoundedCornerShape(12.dp))
+                            .bounceClickable(pressedScale = 0.90f, onClick = onSaveProject)
+                            .testTag("home_active_session_save_project"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.BookmarkAdd,
+                            contentDescription = com.example.util.AppStrings.saveProjectBtn(lang),
+                            tint = AccentAmber,
+                            modifier = Modifier.size(18.dp)
                         )
                     }
 
