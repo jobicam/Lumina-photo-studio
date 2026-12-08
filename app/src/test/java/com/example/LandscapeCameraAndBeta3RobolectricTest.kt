@@ -178,4 +178,51 @@ class LandscapeCameraAndBeta3RobolectricTest {
         composeTestRule.onNodeWithTag("camera_use_photo_button").assertIsDisplayed().performClick()
         assertTrue(usePhotoClicked)
     }
+
+    @Test
+    fun introLoadingScreen_landscapeDisplaysElementsAndSkipTriggersCallback() {
+        var finished = false
+        composeTestRule.setContent {
+            LuminaTheme {
+                com.example.ui.components.IntroLoadingScreen(
+                    isWorkspaceReady = true,
+                    lang = AppLanguage.ENGLISH,
+                    autoDismiss = false,
+                    onFinished = { finished = true }
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithTag("intro_loading_screen").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("intro_beta3_badge").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("intro_brand_title").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("intro_status_text").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("intro_progress_bar").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("intro_skip_button").assertIsDisplayed().performClick()
+        assertTrue(finished)
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w400dp-h800dp-port")
+    fun introLoadingScreen_portraitDisplaysElementsAndSkipTriggersCallback() {
+        var finished = false
+        composeTestRule.setContent {
+            LuminaTheme {
+                com.example.ui.components.IntroLoadingScreen(
+                    isWorkspaceReady = false,
+                    lang = AppLanguage.KHMER,
+                    autoDismiss = false,
+                    onFinished = { finished = true }
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithTag("intro_loading_screen").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("intro_beta3_badge").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("intro_brand_title").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("intro_status_text").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("intro_progress_bar").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("intro_skip_button").assertIsDisplayed().performClick()
+        assertTrue(finished)
+    }
 }

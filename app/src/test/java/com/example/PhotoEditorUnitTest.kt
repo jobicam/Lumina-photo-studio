@@ -1380,5 +1380,19 @@ class PhotoEditorUnitTest {
         }
         assertTrue(com.example.util.AppStrings.beta3ScheduleTitle(en).contains("3.0.0-beta.3"))
         assertTrue(com.example.util.AppStrings.beta3ReleaseDateLabel(en).contains("26"))
+        assertTrue(com.example.util.AppStrings.beta3ScheduleSummary(en).contains("Intro"))
+
+        // 6. Bilingual EN/KH Beta 3 Intro First Loading Screen strings
+        listOf(
+            com.example.util.AppStrings.introBrandSubtitle(en) to com.example.util.AppStrings.introBrandSubtitle(km),
+            com.example.util.AppStrings.introLoadingPresets(en) to com.example.util.AppStrings.introLoadingPresets(km),
+            com.example.util.AppStrings.introWarmingEngine(en) to com.example.util.AppStrings.introWarmingEngine(km),
+            com.example.util.AppStrings.introWorkspaceReady(en) to com.example.util.AppStrings.introWorkspaceReady(km),
+            com.example.util.AppStrings.introSkipButton(en) to com.example.util.AppStrings.introSkipButton(km),
+            com.example.util.AppStrings.introBeta3Badge(en) to com.example.util.AppStrings.introBeta3Badge(km)
+        ).forEach { (enStr, kmStr) ->
+            assertTrue(enStr.isNotBlank())
+            assertTrue(kmStr.isNotBlank())
+        }
     }
 }

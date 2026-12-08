@@ -699,9 +699,9 @@ object AppStrings {
     }
 
     fun beta3ScheduleSummary(lang: AppLanguage) = if (isKhmer(lang)) {
-        "កំណែ Beta 3 គ្រោងចេញផ្សាយដោយស្វ័យប្រវត្តិនៅថ្ងៃទី ២៦ ធ្នូ ២០២៦ (26/12/2026)។"
+        "កំណែ Beta 3 (26/12/2026)៖ បន្ថែមអេក្រង់ Intro First Loading ពេលបើកកម្មវិធីដំបូង គាំទ្រ Android 17 កាមេរ៉ា Landscape និងប្រព័ន្ធចេញផ្សាយស្វ័យប្រវត្តិ។"
     } else {
-        "Beta 3 milestone scheduled for December 26, 2026 — automated pre-release build & delivery pipeline."
+        "Beta 3 milestone (Dec 26, 2026) — Intro First Loading Screen on launch, Android 17 adaptive upgrade, Landscape Camera Studio & automated release pipeline."
     }
 
     fun betaMilestoneTitle(milestone: com.example.model.BetaMilestone, lang: AppLanguage): String =
@@ -712,4 +712,23 @@ object AppStrings {
 
     fun betaMilestoneSummary(milestone: com.example.model.BetaMilestone, lang: AppLanguage): String =
         if (milestone.id == "beta3") beta3ScheduleSummary(lang) else beta2ScheduleSummary(lang)
+
+    // --- Beta 3 Intro First Loading Screen ---
+    fun introBrandSubtitle(lang: AppLanguage) =
+        if (isKhmer(lang)) "ស្ទូឌីយោកែរូបភាព និងកាមេរ៉ា Darkroom 3.0" else "Darkroom Photo & Camera Studio 3.0"
+
+    fun introLoadingPresets(lang: AppLanguage) =
+        if (isKhmer(lang)) "កំពុងផ្ទុក 3D LUTs និងតម្រងពណ៌..." else "Loading 3D LUTs & film presets..."
+
+    fun introWarmingEngine(lang: AppLanguage) =
+        if (isKhmer(lang)) "កំពុងរៀបចំម៉ាស៊ីន Darkroom..." else "Warming Darkroom GPU & bitmap engine..."
+
+    fun introWorkspaceReady(lang: AppLanguage) =
+        if (isKhmer(lang)) "រួចរាល់សម្រាប់ការបង្កើតស្នាដៃ" else "Studio workspace ready"
+
+    fun introSkipButton(lang: AppLanguage) =
+        if (isKhmer(lang)) "រំលង" else "Skip"
+
+    fun introBeta3Badge(lang: AppLanguage) =
+        if (isKhmer(lang)) "កំណែថ្មី Beta 3 • Intro" else "Beta 3 • Studio Intro"
 }

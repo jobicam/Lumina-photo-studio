@@ -71,7 +71,7 @@ jobs:
               TARGET_TAG="v3.0.0-beta.3"
               TARGET_VER_NAME="3.0.0-beta.3"
               TARGET_VER_CODE="26"
-              TARGET_NOTES="Major Update 3.0 Beta 3 (v3.0.0-beta.3 — Dec 26, 2026): Scheduled Beta 3 preview release milestone."
+              TARGET_NOTES="Major Update 3.0 Beta 3 (v3.0.0-beta.3 — Dec 26, 2026): Intro First Loading Screen on launch, Android 17 adaptive multi-window compliance, and Landscape Camera Studio UI/UX fixes."
             else
               echo "Skipping scheduled beta check: UTC date is $TODAY_UTC (targets 2026-12-11 and 2026-12-26)."
               echo "should_release=false" >> "$GITHUB_OUTPUT"

@@ -8,6 +8,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -45,6 +46,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,6 +62,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ui.HomeScreen
 import com.example.ui.PhotoEditorScreen
 import com.example.ui.SettingsScreen
+import com.example.ui.components.IntroLoadingScreen
 import com.example.ui.components.StudioMotion
 import com.example.ui.theme.AccentCyan
 import com.example.ui.theme.StudioBorder
@@ -82,6 +85,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             LuminaTheme {
                 val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+                var showIntroLoading by rememberSaveable { mutableStateOf(true) }
                 var visibleStatus by remember { mutableStateOf<String?>(null) }
 
                 LaunchedEffect(uiState.statusMessage) {
@@ -95,34 +99,49 @@ class MainActivity : ComponentActivity() {
                 }
 
                 Box(modifier = Modifier.fillMaxSize()) {
-                    AnimatedContent(
-                        targetState = uiState.currentScreen,
-                        transitionSpec = {
-                            val forward = targetState != AppScreen.HOME
-                            val slideIn = slideInHorizontally(
-                                animationSpec = StudioMotion.SlideSpring
-                            ) { fullWidth -> if (forward) fullWidth / 10 else -fullWidth / 10 }
-                            val slideOut = slideOutHorizontally(
-                                animationSpec = tween(StudioMotion.FADE_OUT_MS)
-                            ) { fullWidth -> if (forward) -fullWidth / 12 else fullWidth / 12 }
-                            (fadeIn(tween(220)) + slideIn) togetherWith (fadeOut(tween(StudioMotion.FADE_OUT_MS)) + slideOut)
-                        },
-                        modifier = Modifier.fillMaxSize(),
-                        label = "screen_animated_transition"
-                    ) { screen ->
-                        when (screen) {
-                            AppScreen.HOME -> HomeScreen(
-                                viewModel = viewModel,
+                    Crossfade(
+                        targetState = showIntroLoading,
+                        animationSpec = tween(durationMillis = 320),
+                        label = "intro_to_studio_crossfade"
+                    ) { showingIntro ->
+                        if (showingIntro) {
+                            IntroLoadingScreen(
+                                isWorkspaceReady = uiState.workingBitmap != null && uiState.availableLuts.isNotEmpty(),
+                                lang = uiState.settings.appLanguage,
+                                onFinished = { showIntroLoading = false },
                                 modifier = Modifier.fillMaxSize()
                             )
-                            AppScreen.EDITOR -> PhotoEditorScreen(
-                                viewModel = viewModel,
-                                modifier = Modifier.fillMaxSize()
-                            )
-                            AppScreen.SETTINGS -> SettingsScreen(
-                                viewModel = viewModel,
-                                modifier = Modifier.fillMaxSize()
-                            )
+                        } else {
+                            AnimatedContent(
+                                targetState = uiState.currentScreen,
+                                transitionSpec = {
+                                    val forward = targetState != AppScreen.HOME
+                                    val slideIn = slideInHorizontally(
+                                        animationSpec = StudioMotion.SlideSpring
+                                    ) { fullWidth -> if (forward) fullWidth / 10 else -fullWidth / 10 }
+                                    val slideOut = slideOutHorizontally(
+                                        animationSpec = tween(StudioMotion.FADE_OUT_MS)
+                                    ) { fullWidth -> if (forward) -fullWidth / 12 else fullWidth / 12 }
+                                    (fadeIn(tween(220)) + slideIn) togetherWith (fadeOut(tween(StudioMotion.FADE_OUT_MS)) + slideOut)
+                                },
+                                modifier = Modifier.fillMaxSize(),
+                                label = "screen_animated_transition"
+                            ) { screen ->
+                                when (screen) {
+                                    AppScreen.HOME -> HomeScreen(
+                                        viewModel = viewModel,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                    AppScreen.EDITOR -> PhotoEditorScreen(
+                                        viewModel = viewModel,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                    AppScreen.SETTINGS -> SettingsScreen(
+                                        viewModel = viewModel,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                }
+                            }
                         }
                     }
 
