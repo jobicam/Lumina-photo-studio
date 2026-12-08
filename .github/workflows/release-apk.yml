@@ -4,6 +4,8 @@ on:
   schedule:
     # Scheduled Beta 2 release window: December 11, 2026 at 02:00 UTC
     - cron: '0 2 11 12 *'
+    # Scheduled Beta 3 release window: December 26, 2026 at 02:00 UTC
+    - cron: '0 2 26 12 *'
   push:
     tags:
       - 'v*'
@@ -41,6 +43,10 @@ jobs:
     outputs:
       should_release: ${{ steps.check.outputs.should_release }}
       scheduled_beta2: ${{ steps.check.outputs.scheduled_beta2 }}
+      scheduled_beta: ${{ steps.check.outputs.scheduled_beta }}
+      scheduled_version_name: ${{ steps.check.outputs.scheduled_version_name }}
+      scheduled_version_code: ${{ steps.check.outputs.scheduled_version_code }}
+      scheduled_release_notes: ${{ steps.check.outputs.scheduled_release_notes }}
     steps:
       - name: Checkout commit history
         uses: actions/checkout@v6
@@ -53,22 +59,39 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           echo "scheduled_beta2=false" >> "$GITHUB_OUTPUT"
+          echo "scheduled_beta=false" >> "$GITHUB_OUTPUT"
           if [ "${{ github.event_name }}" = "schedule" ]; then
             TODAY_UTC=$(date -u +%Y-%m-%d)
-            if [ "$TODAY_UTC" != "2026-12-11" ]; then
-              echo "Skipping scheduled Beta 2 check: UTC date is $TODAY_UTC (target 2026-12-11)."
+            if [ "$TODAY_UTC" = "2026-12-11" ]; then
+              TARGET_TAG="v3.0.0-beta.2"
+              TARGET_VER_NAME="3.0.0-beta.2"
+              TARGET_VER_CODE="25"
+              TARGET_NOTES="Major Update 3.0 Beta 2 (v3.0.0-beta.2 — Dec 11, 2026): Pre-release SemVer update channel support, Studio UI 3.0 Darkroom & Batch Export polish, and stability fixes for Smart Enhance & Projects Library."
+            elif [ "$TODAY_UTC" = "2026-12-26" ]; then
+              TARGET_TAG="v3.0.0-beta.3"
+              TARGET_VER_NAME="3.0.0-beta.3"
+              TARGET_VER_CODE="26"
+              TARGET_NOTES="Major Update 3.0 Beta 3 (v3.0.0-beta.3 — Dec 26, 2026): Scheduled Beta 3 preview release milestone."
+            else
+              echo "Skipping scheduled beta check: UTC date is $TODAY_UTC (targets 2026-12-11 and 2026-12-26)."
               echo "should_release=false" >> "$GITHUB_OUTPUT"
               exit 0
             fi
-            if gh release view "v3.0.0-beta.2" >/dev/null 2>&1; then
-              echo "Skipping scheduled Beta 2 release: v3.0.0-beta.2 is already published."
+            if gh release view "$TARGET_TAG" >/dev/null 2>&1; then
+              echo "Skipping scheduled release: $TARGET_TAG is already published."
               echo "should_release=false" >> "$GITHUB_OUTPUT"
               exit 0
             fi
-            echo "Triggering scheduled Beta 2 release (v3.0.0-beta.2) for 2026-12-11."
+            echo "Triggering scheduled release ($TARGET_TAG) for $TODAY_UTC."
             {
               echo "should_release=true"
-              echo "scheduled_beta2=true"
+              echo "scheduled_beta=true"
+              if [ "$TARGET_VER_NAME" = "3.0.0-beta.2" ]; then
+                echo "scheduled_beta2=true"
+              fi
+              echo "scheduled_version_name=$TARGET_VER_NAME"
+              echo "scheduled_version_code=$TARGET_VER_CODE"
+              echo "scheduled_release_notes=$TARGET_NOTES"
             } >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -123,13 +146,19 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Prepare scheduled Beta 2 version bump
-        if: needs.check-trigger.outputs.scheduled_beta2 == 'true'
+      - name: Prepare scheduled beta version bump
+        if: needs.check-trigger.outputs.scheduled_beta == 'true'
+        env:
+          NEXT_VER_NAME: ${{ needs.check-trigger.outputs.scheduled_version_name }}
+          NEXT_VER_CODE: ${{ needs.check-trigger.outputs.scheduled_version_code }}
+          NEXT_NOTES: ${{ needs.check-trigger.outputs.scheduled_release_notes }}
         run: |
-          sed -i 's/versionCode = [0-9]\+/versionCode = 25/' app/build.gradle.kts
-          sed -i 's/versionName = "[^"]*"/versionName = "3.0.0-beta.2"/' app/build.gradle.kts
-          jq '.versionCode = 25 | .versionName = "3.0.0-beta.2" | .releaseNotes = "Major Update 3.0 Beta 2 (v3.0.0-beta.2 — Dec 11, 2026): Pre-release SemVer update channel support, Studio UI 3.0 Darkroom & Batch Export polish, and stability fixes for Smart Enhance & Projects Library."' version.json > version.beta2.json
-          mv -f version.beta2.json version.json
+          sed -i "s/versionCode = [0-9]\+/versionCode = ${NEXT_VER_CODE}/" app/build.gradle.kts
+          sed -i "s/versionName = \"[^\"]*\"/versionName = \"${NEXT_VER_NAME}\"/" app/build.gradle.kts
+          jq --argjson code "$NEXT_VER_CODE" --arg name "$NEXT_VER_NAME" --arg notes "$NEXT_NOTES" \
+            '.versionCode = $code | .versionName = $name | .releaseNotes = $notes' \
+            version.json > version.scheduled.json
+          mv -f version.scheduled.json version.json
 
       - name: Set up JDK 21
         uses: actions/setup-java@v5

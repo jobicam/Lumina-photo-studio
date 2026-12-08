@@ -1,0 +1,181 @@
+package com.example
+
+import android.Manifest
+import android.app.Application
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Color
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.test.core.app.ApplicationProvider
+import com.example.model.AppLanguage
+import com.example.model.CameraAspectRatio
+import com.example.model.CameraFocusPoint
+import com.example.model.CameraGridMode
+import com.example.model.CameraTimerMode
+import com.example.model.StudioStampState
+import com.example.model.UpdateStatus
+import com.example.ui.components.CameraCaptureView
+import com.example.ui.components.CameraProControlDrawer
+import com.example.ui.components.CameraQuickReviewOverlay
+import com.example.ui.components.FocusReticleOverlay
+import com.example.ui.components.UpdateCheckerModal
+import com.example.ui.theme.LuminaTheme
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "w800dp-h400dp-land")
+class LandscapeCameraAndBeta3RobolectricTest {
+
+    @get:Rule
+    val composeTestRule = createComposeRule()
+
+    @Test
+    fun updateCheckerModal_displaysBothBeta2AndBeta3ScheduleCards() {
+        composeTestRule.setContent {
+            LuminaTheme {
+                UpdateCheckerModal(
+                    updateStatus = UpdateStatus.UpToDate(
+                        currentVersionName = BuildConfig.VERSION_NAME,
+                        currentVersionCode = BuildConfig.VERSION_CODE.toLong(),
+                        checkedAtMillis = System.currentTimeMillis(),
+                        sourceLabel = "GitHub"
+                    ),
+                    lastCheckedMillis = System.currentTimeMillis(),
+                    lang = AppLanguage.ENGLISH,
+                    onCheckAgain = {},
+                    onOpenWhatsNew = {},
+                    onDismiss = {}
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithTag("beta2_schedule_card").assertExists()
+        composeTestRule.onNodeWithTag("beta3_schedule_card").assertExists()
+    }
+
+    @Test
+    fun cameraCaptureView_landscapeCockpit_showsSideRailsAndDrawersWithoutClipping() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        Shadows.shadowOf(app).grantPermissions(Manifest.permission.CAMERA)
+        assertTrue(
+            app.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+        )
+
+        composeTestRule.setContent {
+            LuminaTheme {
+                CameraCaptureView(
+                    lang = AppLanguage.ENGLISH,
+                    onPhotoCaptured = { _, _, _, _ -> },
+                    onOpenGallery = {},
+                    onClose = {}
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithTag("camera_capture_screen").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("camera_landscape_left_rail").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("camera_landscape_right_rail").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("close_camera_button").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("camera_shutter_button").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("switch_camera_lens_button").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("toggle_camera_pro_button").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("toggle_camera_filters_button").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("toggle_camera_stamp_button").assertIsDisplayed()
+
+        composeTestRule.onNodeWithTag("toggle_camera_pro_button").performClick()
+        composeTestRule.onNodeWithTag("camera_pro_drawer").assertIsDisplayed()
+
+        composeTestRule.onNodeWithTag("toggle_camera_stamp_button").performClick()
+        composeTestRule.onNodeWithTag("camera_stamp_drawer").assertIsDisplayed()
+    }
+
+    @Test
+    fun cameraCaptureView_landscapePermissionDenied_showsScrollableFallbackCleanly() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        Shadows.shadowOf(app).denyPermissions(Manifest.permission.CAMERA)
+
+        composeTestRule.setContent {
+            LuminaTheme {
+                CameraCaptureView(
+                    lang = AppLanguage.ENGLISH,
+                    onPhotoCaptured = { _, _, _, _ -> },
+                    onClose = {}
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithTag("grant_camera_permission_button").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("cancel_camera_button").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun cameraQuickReviewAndFocusReticle_landscapeAdaptsAndClampsBounds() {
+        val bmp = Bitmap.createBitmap(160, 90, Bitmap.Config.ARGB_8888).apply {
+            eraseColor(Color.rgb(40, 90, 140))
+        }
+        var usePhotoClicked = false
+
+        composeTestRule.setContent {
+            LuminaTheme {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    FocusReticleOverlay(
+                        focusPoint = CameraFocusPoint(
+                            x = 99999f,
+                            y = 99999f,
+                            locked = true,
+                            timestampMs = 1L
+                        )
+                    )
+                    CameraProControlDrawer(
+                        visible = true,
+                        aspectRatio = CameraAspectRatio.RATIO_16_9,
+                        timerMode = CameraTimerMode.SEC_3,
+                        gridMode = CameraGridMode.RULE_OF_THIRDS,
+                        exposureSupported = true,
+                        exposureIndex = 0,
+                        exposureMin = -6,
+                        exposureMax = 6,
+                        exposureStep = 0.33f,
+                        mirrorFrontCamera = true,
+                        quickReviewEnabled = true,
+                        lang = AppLanguage.ENGLISH,
+                        onSelectAspectRatio = {},
+                        onSelectTimerMode = {},
+                        onSelectGridMode = {},
+                        onExposureChange = {},
+                        onToggleMirrorFront = {},
+                        onToggleQuickReview = {}
+                    )
+                    CameraQuickReviewOverlay(
+                        bitmap = bmp,
+                        colorFilter = null,
+                        aspectRatio = CameraAspectRatio.RATIO_16_9,
+                        stamp = StudioStampState.defaultCameraShotOnStamp(enabled = true),
+                        lang = AppLanguage.ENGLISH,
+                        onRetake = {},
+                        onUsePhoto = { usePhotoClicked = true }
+                    )
+                }
+            }
+        }
+
+        composeTestRule.onNodeWithTag("camera_focus_reticle").assertExists()
+        composeTestRule.onNodeWithTag("camera_quick_review").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("camera_retake_button").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("camera_use_photo_button").assertIsDisplayed().performClick()
+        assertTrue(usePhotoClicked)
+    }
+}

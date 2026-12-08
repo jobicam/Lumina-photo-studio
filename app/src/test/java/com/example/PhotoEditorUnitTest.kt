@@ -1307,4 +1307,78 @@ class PhotoEditorUnitTest {
         }
         assertTrue(com.example.util.AppStrings.beta2CountdownBadge(6L, en).contains("6"))
     }
+
+    @Test
+    fun testBeta3_december26ScheduleDualMilestonesAndSemVer() {
+        // 1. Beta 3 SemVer ordering vs Beta 1, Beta 2, RC, and Stable
+        assertTrue(com.example.processing.AppUpdateChecker.compareSemanticVersions("3.0.0-beta.3", "3.0.0-beta.2") > 0)
+        assertTrue(com.example.processing.AppUpdateChecker.compareSemanticVersions("3.0.0-beta.3", "3.0.0-beta.1") > 0)
+        assertTrue(com.example.processing.AppUpdateChecker.compareSemanticVersions("3.0.0-rc.1", "3.0.0-beta.3") > 0)
+        assertTrue(com.example.processing.AppUpdateChecker.compareSemanticVersions("3.0.0", "3.0.0-beta.3") > 0)
+
+        // 2. BetaReleaseSchedule keeps BOTH Beta 2 (Dec 11) and Beta 3 (Dec 26) milestones
+        val beta2 = com.example.model.BetaReleaseSchedule.BETA_2
+        val beta3 = com.example.model.BetaReleaseSchedule.BETA_3
+        assertEquals("beta2", beta2.id)
+        assertEquals("3.0.0-beta.2", beta2.versionName)
+        assertEquals(25L, beta2.versionCode)
+        assertEquals("2026-12-11", beta2.targetDateIso)
+
+        assertEquals("beta3", beta3.id)
+        assertEquals("3.0.0-beta.3", beta3.versionName)
+        assertEquals(26L, beta3.versionCode)
+        assertEquals("2026-12-26", beta3.targetDateIso)
+        assertEquals(listOf(beta2, beta3), com.example.model.BetaReleaseSchedule.MILESTONES)
+
+        // 3. upcomingMilestones filters accurately based on installed SemVer
+        val upcomingFromBeta1 = com.example.model.BetaReleaseSchedule.upcomingMilestones(
+            24L,
+            "3.0.0-beta.1",
+            com.example.processing.AppUpdateChecker::compareSemanticVersions
+        )
+        assertEquals(listOf(beta2, beta3), upcomingFromBeta1)
+
+        val upcomingFromBeta2 = com.example.model.BetaReleaseSchedule.upcomingMilestones(
+            25L,
+            "3.0.0-beta.2",
+            com.example.processing.AppUpdateChecker::compareSemanticVersions
+        )
+        assertEquals(listOf(beta3), upcomingFromBeta2)
+
+        val upcomingFromBeta3 = com.example.model.BetaReleaseSchedule.upcomingMilestones(
+            26L,
+            "3.0.0-beta.3",
+            com.example.processing.AppUpdateChecker::compareSemanticVersions
+        )
+        assertTrue(upcomingFromBeta3.isEmpty())
+
+        // 4. Countdown days calculation for Beta 3 (Dec 26, 2026)
+        fun decDayMillis(dayOfMonth: Int): Long {
+            val cal = java.util.Calendar.getInstance()
+            cal.set(2026, 11, dayOfMonth, 9, 15, 0)
+            cal.set(java.util.Calendar.MILLISECOND, 0)
+            return cal.timeInMillis
+        }
+        assertEquals(15L, com.example.model.BetaReleaseSchedule.daysUntil(beta3, decDayMillis(11)))
+        assertEquals(1L, com.example.model.BetaReleaseSchedule.daysUntil(beta3, decDayMillis(25)))
+        assertEquals(0L, com.example.model.BetaReleaseSchedule.daysUntil(beta3, decDayMillis(26)))
+        assertEquals(-1L, com.example.model.BetaReleaseSchedule.daysUntil(beta3, decDayMillis(27)))
+
+        // 5. Bilingual EN/KH Beta 3 strings and dispatch helpers
+        val en = com.example.model.AppLanguage.ENGLISH
+        val km = com.example.model.AppLanguage.KHMER
+        listOf(
+            com.example.util.AppStrings.beta3ScheduleTitle(en) to com.example.util.AppStrings.beta3ScheduleTitle(km),
+            com.example.util.AppStrings.beta3ReleaseDateLabel(en) to com.example.util.AppStrings.beta3ReleaseDateLabel(km),
+            com.example.util.AppStrings.beta3ScheduleSummary(en) to com.example.util.AppStrings.beta3ScheduleSummary(km),
+            com.example.util.AppStrings.betaMilestoneTitle(beta3, en) to com.example.util.AppStrings.betaMilestoneTitle(beta3, km),
+            com.example.util.AppStrings.betaMilestoneDateLabel(beta3, en) to com.example.util.AppStrings.betaMilestoneDateLabel(beta3, km),
+            com.example.util.AppStrings.betaMilestoneSummary(beta3, en) to com.example.util.AppStrings.betaMilestoneSummary(beta3, km)
+        ).forEach { (enStr, kmStr) ->
+            assertTrue(enStr.isNotBlank())
+            assertTrue(kmStr.isNotBlank())
+        }
+        assertTrue(com.example.util.AppStrings.beta3ScheduleTitle(en).contains("3.0.0-beta.3"))
+        assertTrue(com.example.util.AppStrings.beta3ReleaseDateLabel(en).contains("26"))
+    }
 }

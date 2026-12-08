@@ -1286,14 +1286,20 @@ fun SettingsScreen(
 
                             SettingsHairlineDivider()
 
-                            if (BetaReleaseSchedule.isScheduledAheadOf(
+                            val upcomingMilestones = remember {
+                                BetaReleaseSchedule.upcomingMilestones(
                                     currentVersionCode = BuildConfig.VERSION_CODE.toLong(),
                                     currentVersionName = BuildConfig.VERSION_NAME,
                                     compareSemVer = AppUpdateChecker::compareSemanticVersions
                                 )
-                            ) {
-                                val daysLeft = remember { BetaReleaseSchedule.daysUntilTarget() }
-                                val schedColor = if (daysLeft <= 0L) SuccessGreen else AccentAmber
+                            }
+                            upcomingMilestones.forEach { milestone ->
+                                val daysLeft = remember(milestone.id) { BetaReleaseSchedule.daysUntil(milestone) }
+                                val schedColor = when {
+                                    daysLeft <= 0L -> SuccessGreen
+                                    milestone.id == "beta3" -> AccentCyan
+                                    else -> AccentAmber
+                                }
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -1301,7 +1307,7 @@ fun SettingsScreen(
                                             viewModel.checkForUpdates(openDialog = true)
                                         }
                                         .padding(14.dp)
-                                        .testTag("settings_beta2_schedule_row"),
+                                        .testTag("settings_${milestone.id}_schedule_row"),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -1313,13 +1319,13 @@ fun SettingsScreen(
                                         Spacer(modifier = Modifier.width(12.dp))
                                         Column {
                                             Text(
-                                                text = AppStrings.beta2ScheduleTitle(lang),
+                                                text = AppStrings.betaMilestoneTitle(milestone, lang),
                                                 fontSize = 14.sp,
                                                 fontWeight = FontWeight.SemiBold,
                                                 color = TextPrimary
                                             )
                                             Text(
-                                                text = AppStrings.beta2ReleaseDateLabel(lang),
+                                                text = AppStrings.betaMilestoneDateLabel(milestone, lang),
                                                 fontSize = 11.sp,
                                                 color = TextSecondary
                                             )

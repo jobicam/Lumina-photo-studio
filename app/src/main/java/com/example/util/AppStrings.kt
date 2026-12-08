@@ -672,12 +672,18 @@ object AppStrings {
     fun darkroomBannerTitle(lang: AppLanguage) = if (isKhmer(lang)) "Studio UI 3.0 Darkroom & កាយវិការ" else "Studio UI 3.0 Darkroom & Gestures"
     fun darkroomBannerDesc(lang: AppLanguage) = if (isKhmer(lang)) "របារអណ្តែតថ្លា ទម្រង់ផ្តោត Zen បង្រួមផ្ទាំងឧបករណ៍ និងចុចម្រាម ២/៣ ដើម្បី Undo/Redo។" else "Floating glass command bar, Zen focus canvas, collapsible dock & 2/3-finger Undo/Redo."
 
-    // --- Scheduled Beta 2 Release (11/12/2026) ---
+    // --- Scheduled Beta 2 (11/12/2026) & Beta 3 (26/12/2026) Releases ---
     fun beta2ScheduleTitle(lang: AppLanguage) =
         if (isKhmer(lang)) "កំណែបន្ទាប់៖ v3.0.0-beta.2" else "Scheduled: v3.0.0-beta.2"
 
     fun beta2ReleaseDateLabel(lang: AppLanguage) =
         if (isKhmer(lang)) "ថ្ងៃទី ១១ ធ្នូ ២០២៦ (11/12/2026)" else "Dec 11, 2026 (11/12/2026)"
+
+    fun beta3ScheduleTitle(lang: AppLanguage) =
+        if (isKhmer(lang)) "កំណែគ្រោងទុក៖ v3.0.0-beta.3" else "Scheduled: v3.0.0-beta.3"
+
+    fun beta3ReleaseDateLabel(lang: AppLanguage) =
+        if (isKhmer(lang)) "ថ្ងៃទី ២៦ ធ្នូ ២០២៦ (26/12/2026)" else "Dec 26, 2026 (26/12/2026)"
 
     fun beta2CountdownBadge(daysLeft: Long, lang: AppLanguage): String = when {
         daysLeft > 1L -> if (isKhmer(lang)) "ក្នុង $daysLeft ថ្ងៃ" else "In $daysLeft days"
@@ -691,4 +697,19 @@ object AppStrings {
     } else {
         "Beta 2 rollout scheduled for 11/12/2026 — automated pre-release OTA detection, Darkroom & Batch Export polish, and Smart Enhance refinements."
     }
+
+    fun beta3ScheduleSummary(lang: AppLanguage) = if (isKhmer(lang)) {
+        "កំណែ Beta 3 គ្រោងចេញផ្សាយដោយស្វ័យប្រវត្តិនៅថ្ងៃទី ២៦ ធ្នូ ២០២៦ (26/12/2026)។"
+    } else {
+        "Beta 3 milestone scheduled for December 26, 2026 — automated pre-release build & delivery pipeline."
+    }
+
+    fun betaMilestoneTitle(milestone: com.example.model.BetaMilestone, lang: AppLanguage): String =
+        if (milestone.id == "beta3") beta3ScheduleTitle(lang) else beta2ScheduleTitle(lang)
+
+    fun betaMilestoneDateLabel(milestone: com.example.model.BetaMilestone, lang: AppLanguage): String =
+        if (milestone.id == "beta3") beta3ReleaseDateLabel(lang) else beta2ReleaseDateLabel(lang)
+
+    fun betaMilestoneSummary(milestone: com.example.model.BetaMilestone, lang: AppLanguage): String =
+        if (milestone.id == "beta3") beta3ScheduleSummary(lang) else beta2ScheduleSummary(lang)
 }

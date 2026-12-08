@@ -301,16 +301,23 @@ fun WhatsNewModal(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            if (BetaReleaseSchedule.isScheduledAheadOf(
+            val upcomingMilestones = remember(versionCode, versionName) {
+                BetaReleaseSchedule.upcomingMilestones(
                     currentVersionCode = versionCode.toLong(),
                     currentVersionName = versionName,
                     compareSemVer = AppUpdateChecker::compareSemanticVersions
                 )
-            ) {
-                Beta2ScheduleCard(
-                    lang = lang,
-                    onClick = onCheckUpdates
-                )
+            }
+            if (upcomingMilestones.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    upcomingMilestones.forEach { milestone ->
+                        BetaMilestoneCard(
+                            milestone = milestone,
+                            lang = lang,
+                            onClick = onCheckUpdates
+                        )
+                    }
+                }
                 Spacer(modifier = Modifier.height(14.dp))
             }
 

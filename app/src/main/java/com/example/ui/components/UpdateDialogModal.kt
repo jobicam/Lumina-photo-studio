@@ -73,6 +73,7 @@ import androidx.compose.ui.unit.sp
 import com.example.BuildConfig
 import com.example.model.ApkDownloadState
 import com.example.model.AppLanguage
+import com.example.model.BetaMilestone
 import com.example.model.BetaReleaseSchedule
 import com.example.model.UpdateStatus
 import com.example.processing.AppUpdateChecker
@@ -777,18 +778,28 @@ fun UpdateCheckerModal(
                 }
             }
 
-            val showBeta2Schedule = updateStatus !is UpdateStatus.UpdateAvailable &&
-                BetaReleaseSchedule.isScheduledAheadOf(
-                    currentVersionCode = BuildConfig.VERSION_CODE.toLong(),
-                    currentVersionName = BuildConfig.VERSION_NAME,
-                    compareSemVer = AppUpdateChecker::compareSemanticVersions
-                )
-            if (showBeta2Schedule) {
+            val upcomingMilestones = remember(updateStatus) {
+                if (updateStatus is UpdateStatus.UpdateAvailable) {
+                    emptyList()
+                } else {
+                    BetaReleaseSchedule.upcomingMilestones(
+                        currentVersionCode = BuildConfig.VERSION_CODE.toLong(),
+                        currentVersionName = BuildConfig.VERSION_NAME,
+                        compareSemVer = AppUpdateChecker::compareSemanticVersions
+                    )
+                }
+            }
+            if (upcomingMilestones.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(12.dp))
-                Beta2ScheduleCard(
-                    lang = lang,
-                    onClick = if (updateStatus !is UpdateStatus.Checking) onCheckAgain else null
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    upcomingMilestones.forEach { milestone ->
+                        BetaMilestoneCard(
+                            milestone = milestone,
+                            lang = lang,
+                            onClick = if (updateStatus !is UpdateStatus.Checking) onCheckAgain else null
+                        )
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -872,8 +883,27 @@ fun Beta2ScheduleCard(
     onClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    val daysLeft = remember { BetaReleaseSchedule.daysUntilTarget() }
-    val badgeColor = if (daysLeft <= 0L) SuccessGreen else AccentAmber
+    BetaMilestoneCard(
+        milestone = BetaReleaseSchedule.BETA_2,
+        lang = lang,
+        onClick = onClick,
+        modifier = modifier
+    )
+}
+
+@Composable
+fun BetaMilestoneCard(
+    milestone: BetaMilestone,
+    lang: AppLanguage,
+    onClick: (() -> Unit)? = null,
+    modifier: Modifier = Modifier
+) {
+    val daysLeft = remember(milestone.id) { BetaReleaseSchedule.daysUntil(milestone) }
+    val badgeColor = when {
+        daysLeft <= 0L -> SuccessGreen
+        milestone.id == "beta3" -> AccentCyan
+        else -> AccentAmber
+    }
     val cardModifier = modifier
         .fillMaxWidth()
         .clip(RoundedCornerShape(12.dp))
@@ -890,7 +920,7 @@ fun Beta2ScheduleCard(
             }
         }
         .padding(12.dp)
-        .testTag("beta2_schedule_card")
+        .testTag("${milestone.id}_schedule_card")
 
     Column(
         modifier = cardModifier,
@@ -914,13 +944,13 @@ fun Beta2ScheduleCard(
                 Spacer(modifier = Modifier.width(6.dp))
                 Column {
                     Text(
-                        text = AppStrings.beta2ScheduleTitle(lang),
+                        text = AppStrings.betaMilestoneTitle(milestone, lang),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary
                     )
                     Text(
-                        text = AppStrings.beta2ReleaseDateLabel(lang),
+                        text = AppStrings.betaMilestoneDateLabel(milestone, lang),
                         fontSize = 11.sp,
                         color = TextSecondary
                     )
@@ -945,7 +975,7 @@ fun Beta2ScheduleCard(
             }
         }
         Text(
-            text = AppStrings.beta2ScheduleSummary(lang),
+            text = AppStrings.betaMilestoneSummary(milestone, lang),
             fontSize = 11.sp,
             color = TextSecondary,
             lineHeight = 15.sp
