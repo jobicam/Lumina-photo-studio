@@ -230,7 +230,7 @@ fun WhatsNewModal(
                 }
             }
 
-            // Section 1: CURRENT VERSION HIGHLIGHT (v3.0.0-beta.1)
+            // Section 1: CURRENT VERSION HIGHLIGHT
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -248,7 +248,19 @@ fun WhatsNewModal(
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = if (isKhmer) "កំណែថ្មី v$versionName (Build $versionCode) — Major Updates 3.0 Preview" else "What's New in v$versionName — Studio UI 3.0 Preview",
+                    text = if (isKhmer) {
+                        if (versionName.contains("beta.3", ignoreCase = true)) {
+                            "កំណែថ្មី v$versionName (Build $versionCode) — កំណែសាកល្បង Beta 3"
+                        } else {
+                            "កំណែថ្មី v$versionName (Build $versionCode) — Major Updates 3.0 Preview"
+                        }
+                    } else {
+                        if (versionName.contains("beta.3", ignoreCase = true)) {
+                            "What's New in v$versionName — Beta 3 Preview"
+                        } else {
+                            "What's New in v$versionName — Studio UI 3.0 Preview"
+                        }
+                    },
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     color = AccentCyan
@@ -258,6 +270,36 @@ fun WhatsNewModal(
             Spacer(modifier = Modifier.height(10.dp))
 
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                WhatsNewItem(
+                    icon = Icons.Default.AutoAwesome,
+                    iconTint = AccentCyan,
+                    title = if (isKhmer) "អេក្រង់ចាប់ផ្តើម Intro First Loading (Beta 3)" else "Intro First Loading Screen (Beta 3)",
+                    description = if (isKhmer)
+                        "អេក្រង់ស្វាគមន៍មានចលនាកញ្ចក់កាមេរ៉ា វឌ្ឍនភាពផ្ទុកស្ទូឌីយោពីរភាសា (ខ្មែរ/អង់គ្លេស) គាំទ្រទាំងទម្រង់បញ្ឈរ និងផ្តេក ព្រមទាំងប៊ូតុងរំលងរហ័ស។"
+                    else
+                        "Animated orbital lens emblem with bilingual engine warm-up progress, adaptive portrait & landscape layouts, and instant Skip control."
+                )
+
+                WhatsNewItem(
+                    icon = Icons.Default.PhotoCamera,
+                    iconTint = AccentPurple,
+                    title = if (isKhmer) "កាមេរ៉ាទម្រង់ផ្តេក Cockpit & កែបញ្ហាបង្វិល CameraX" else "3-Zone Landscape Camera Cockpit & Rotation Fixes",
+                    description = if (isKhmer)
+                        "របារបញ្ជាឆ្វេង-ស្តាំសម្រាប់ទម្រង់ផ្តេក Viewfinder ១៦:៩ ពេញអេក្រង់ និងការកំណត់ទិសដៅរូបថត CameraX ត្រឹមត្រូវ។"
+                    else
+                        "Ergonomic left/right landscape rails, unobstructed viewfinder, live filter strip, and CameraX display rotation sync fixes."
+                )
+
+                WhatsNewItem(
+                    icon = Icons.Default.Verified,
+                    iconTint = AccentAmber,
+                    title = if (isKhmer) "គាំទ្រ Android 17 Adaptive Multi-Window & តំណអាប់ដេត" else "Android 17 Adaptive Support & Update Channels",
+                    description = if (isKhmer)
+                        "រចនាសម្ព័ន្ធសម្របខ្លួនតាមទំហំអេក្រង់ ចែកអេក្រង់ Multi-Window Edge-to-Edge និងបើកតំណអាប់ដេតឡើងវិញក្នុង Beta 3។"
+                    else
+                        "Full multi-window resizability compliance, edge-to-edge WindowInsets polish, and re-enabled custom update feed links."
+                )
+
                 WhatsNewItem(
                     icon = Icons.Default.AutoFixHigh,
                     iconTint = AccentCyan,

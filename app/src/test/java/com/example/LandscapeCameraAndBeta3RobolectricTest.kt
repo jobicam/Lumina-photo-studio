@@ -64,6 +64,7 @@ class LandscapeCameraAndBeta3RobolectricTest {
 
         composeTestRule.onNodeWithTag("beta2_schedule_card").assertExists()
         composeTestRule.onNodeWithTag("beta3_schedule_card").assertExists()
+        composeTestRule.onNodeWithTag("update_checker_modal").assertExists()
     }
 
     @Test

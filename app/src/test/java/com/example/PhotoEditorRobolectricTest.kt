@@ -232,6 +232,22 @@ class PhotoEditorRobolectricTest {
             "https://custom.example.com/version.json"
         )
         assertTrue("Custom feed URL should be disabled in Beta 1", customFeedRejected is com.example.model.UpdateStatus.Error)
+        assertFalse(com.example.processing.AppUpdateChecker.isCustomLinkEnabled("3.0.0-beta.1"))
+        assertTrue(com.example.processing.AppUpdateChecker.isCustomLinkEnabled("3.0.0-beta.3"))
+        assertEquals(
+            com.example.processing.AppUpdateChecker.DEFAULT_UPDATE_FEED_URL,
+            com.example.processing.AppUpdateChecker.resolveEffectiveFeedUrl(
+                "https://custom.example.com/version.json",
+                "3.0.0-beta.1"
+            )
+        )
+        assertEquals(
+            "https://custom.example.com/version.json",
+            com.example.processing.AppUpdateChecker.resolveEffectiveFeedUrl(
+                "https://custom.example.com/version.json",
+                "3.0.0-beta.3"
+            )
+        )
 
         assertEquals(
             "https://api.github.com/repos/jobicam/Lumina-photo-studio/releases/latest",

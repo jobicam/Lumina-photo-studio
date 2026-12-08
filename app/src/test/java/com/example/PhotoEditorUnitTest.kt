@@ -369,11 +369,19 @@ class PhotoEditorUnitTest {
         assertTrue(com.example.util.AppStrings.externalLinksDisabledInBeta1Note(en).isNotBlank())
         assertTrue(com.example.util.AppStrings.externalLinksDisabledInBeta1Note(km).isNotBlank())
         assertFalse(com.example.processing.AppUpdateChecker.isCustomLinkEnabled("3.0.0-beta.1"))
+        assertTrue(com.example.processing.AppUpdateChecker.isCustomLinkEnabled("3.0.0-beta.3"))
         assertEquals(
             com.example.processing.AppUpdateChecker.DEFAULT_UPDATE_FEED_URL,
             com.example.processing.AppUpdateChecker.resolveEffectiveFeedUrl(
                 "https://custom.example.com/version.json",
                 "3.0.0-beta.1"
+            )
+        )
+        assertEquals(
+            "https://custom.example.com/version.json",
+            com.example.processing.AppUpdateChecker.resolveEffectiveFeedUrl(
+                "https://custom.example.com/version.json",
+                "3.0.0-beta.3"
             )
         )
         assertTrue(

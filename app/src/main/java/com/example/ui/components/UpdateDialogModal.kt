@@ -375,13 +375,16 @@ fun UpdateCheckerModal(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = AppStrings.customLinkDisabledNote(lang),
-                    fontSize = 10.sp,
-                    color = TextSecondary,
-                    lineHeight = 14.sp
-                )
+                val customLinkEnabled = AppUpdateChecker.isCustomLinkEnabled()
+                if (!customLinkEnabled) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = AppStrings.customLinkDisabledNote(lang),
+                        fontSize = 10.sp,
+                        color = TextSecondary,
+                        lineHeight = 14.sp
+                    )
+                }
             }
 
             val customLinkEnabled = AppUpdateChecker.isCustomLinkEnabled()
