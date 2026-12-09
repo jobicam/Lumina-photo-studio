@@ -8,6 +8,17 @@ plugins {
   alias(libs.plugins.google.services)
 }
 
+val robolectricJarsDir = layout.buildDirectory.dir("robolectric-jars")
+val robolectricSdk by configurations.creating {
+  isCanBeConsumed = false
+  isCanBeResolved = true
+  isTransitive = false
+}
+val prepareRobolectricJars by tasks.registering(Sync::class) {
+  from(robolectricSdk)
+  into(robolectricJarsDir)
+}
+
 android {
   namespace = "com.example"
   compileSdk { version = release(36) { minorApiLevel = 1 } }
@@ -67,6 +78,12 @@ android {
     unitTests {
       isIncludeAndroidResources = true
       isReturnDefaultValues = true
+      all {
+        it.dependsOn(prepareRobolectricJars)
+        it.maxHeapSize = "1024m"
+        it.systemProperty("robolectric.offline", "true")
+        it.systemProperty("robolectric.dependency.dir", robolectricJarsDir.get().asFile.absolutePath)
+      }
     }
   }
   dependenciesInfo {
@@ -137,6 +154,7 @@ dependencies {
   testImplementation(libs.junit)
   testImplementation(libs.kotlinx.coroutines.test)
   testImplementation(libs.robolectric)
+  robolectricSdk(libs.robolectric.android.all.instrumented)
   androidTestImplementation(platform(libs.androidx.compose.bom))
   androidTestImplementation(libs.androidx.compose.ui.test.junit4)
   androidTestImplementation(libs.androidx.espresso.core)

@@ -1,0 +1,266 @@
+2026-12-09T06:27:57.4883227Z ##[group]Run if command -v gradle >/dev/null 2>&1; then
+2026-12-09T06:27:57.4883966Z [36;1mif command -v gradle >/dev/null 2>&1; then[0m
+2026-12-09T06:27:57.4884453Z [36;1m  GRADLE_CMD="gradle"[0m
+2026-12-09T06:27:57.4884972Z [36;1melse[0m
+2026-12-09T06:27:57.4885316Z [36;1m  chmod +x gradlew[0m
+2026-12-09T06:27:57.4885714Z [36;1m  GRADLE_CMD="./gradlew"[0m
+2026-12-09T06:27:57.4886165Z [36;1mfi[0m
+2026-12-09T06:27:57.4886687Z [36;1m"$GRADLE_CMD" :app:testDebugUnitTest :app:assembleDebug \[0m
+2026-12-09T06:27:57.4887189Z [36;1m  --no-daemon \[0m
+2026-12-09T06:27:57.4887657Z [36;1m  --stacktrace \[0m
+2026-12-09T06:27:57.4888443Z [36;1m  -Dorg.gradle.jvmargs="-Xmx2560m -Dfile.encoding=UTF-8" \[0m
+2026-12-09T06:27:57.4888991Z [36;1m  -Dorg.gradle.workers.max=2[0m
+2026-12-09T06:27:57.4915568Z shell: /usr/bin/bash -e {0}
+2026-12-09T06:27:57.4916198Z env:
+2026-12-09T06:27:57.4916726Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+2026-12-09T06:27:57.4917475Z   JAVA_HOME_21_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+2026-12-09T06:27:57.4918450Z   MAVEN_ARGS: -ntp
+2026-12-09T06:27:57.4918883Z   ANDROID_HOME: /usr/local/lib/android/sdk
+2026-12-09T06:27:57.4919361Z   ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+2026-12-09T06:27:57.4919885Z   GRADLE_ACTION_ID: gradle/actions/setup-gradle
+2026-12-09T06:27:57.4920426Z   GRADLE_USER_HOME: /home/runner/.gradle
+2026-12-09T06:27:57.4920885Z   GRADLE_BUILD_ACTION_SETUP_COMPLETED: true
+2026-12-09T06:27:57.4921529Z   DEVELOCITY_INJECTION_INIT_SCRIPT_NAME: gradle-actions.inject-develocity.init.gradle
+2026-12-09T06:27:57.4922234Z   DEVELOCITY_INJECTION_CUSTOM_VALUE: gradle-actions
+2026-12-09T06:27:57.4922701Z   GITHUB_DEPENDENCY_GRAPH_ENABLED: false
+2026-12-09T06:27:57.4923120Z ##[endgroup]
+2026-12-09T06:27:58.0060292Z To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.9.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+2026-12-09T06:27:58.9055690Z Daemon will be stopped at the end of the build 
+2026-12-09T06:28:00.1070101Z Calculating task graph as no cached configuration is available for tasks: :app:testDebugUnitTest :app:assembleDebug
+2026-12-09T06:28:07.5109623Z > Task :app:preBuild UP-TO-DATE
+2026-12-09T06:28:07.5121900Z > Task :app:preDebugBuild UP-TO-DATE
+2026-12-09T06:28:07.6077559Z > Task :app:processDebugGoogleServices FROM-CACHE
+2026-12-09T06:28:07.6091120Z > Task :app:generateDebugBuildConfig FROM-CACHE
+2026-12-09T06:28:07.6112233Z > Task :app:generateDebugResources FROM-CACHE
+2026-12-09T06:28:07.7060022Z > Task :app:packageDebugResources FROM-CACHE
+2026-12-09T06:28:09.3079993Z > Task :app:processDebugNavigationResources FROM-CACHE
+2026-12-09T06:28:09.7069904Z > Task :app:parseDebugLocalResources FROM-CACHE
+2026-12-09T06:28:09.7099861Z > Task :app:generateDebugRFile FROM-CACHE
+2026-12-09T06:28:09.7100892Z > Task :app:javaPreCompileDebug FROM-CACHE
+2026-12-09T06:28:09.9099505Z > Task :app:checkDebugAarMetadata
+2026-12-09T06:28:09.9122593Z > Task :app:mapDebugSourceSetPaths
+2026-12-09T06:28:09.9145019Z > Task :app:compileDebugNavigationResources FROM-CACHE
+2026-12-09T06:28:10.1052985Z > Task :app:mergeDebugResources FROM-CACHE
+2026-12-09T06:28:10.1056067Z > Task :app:createDebugCompatibleScreenManifests
+2026-12-09T06:28:10.1057289Z > Task :app:extractDeepLinksDebug FROM-CACHE
+2026-12-09T06:28:10.2055669Z > Task :app:processDebugMainManifest FROM-CACHE
+2026-12-09T06:28:10.2069303Z > Task :app:processDebugManifest FROM-CACHE
+2026-12-09T06:28:10.3061070Z > Task :app:processDebugManifestForPackage FROM-CACHE
+2026-12-09T06:28:10.5053423Z > Task :app:processDebugResources FROM-CACHE
+2026-12-09T06:28:10.5055870Z > Task :app:preDebugUnitTestBuild UP-TO-DATE
+2026-12-09T06:28:10.5056343Z > Task :app:javaPreCompileDebugUnitTest FROM-CACHE
+2026-12-09T06:28:10.5056922Z > Task :app:generateDebugAssets UP-TO-DATE
+2026-12-09T06:28:10.6079640Z > Task :app:mergeDebugAssets
+2026-12-09T06:28:10.9063031Z > Task :app:packageDebugUnitTestForUnitTest
+2026-12-09T06:28:11.2060304Z > Task :app:processDebugUnitTestManifest
+2026-12-09T06:28:11.2079535Z > Task :app:generateDebugUnitTestConfig
+2026-12-09T06:28:11.2089128Z > Task :app:mergeDebugNativeDebugMetadata NO-SOURCE
+2026-12-09T06:28:11.2119132Z > Task :app:compressDebugAssets FROM-CACHE
+2026-12-09T06:28:11.6060495Z > Task :app:checkDebugDuplicateClasses
+2026-12-09T06:28:11.6099861Z > Task :app:desugarDebugFileDependencies FROM-CACHE
+2026-12-09T06:28:12.2063229Z > Task :app:mergeExtDexDebug FROM-CACHE
+2026-12-09T06:28:12.2069352Z > Task :app:mergeLibDexDebug FROM-CACHE
+2026-12-09T06:28:12.2097744Z > Task :app:mergeDebugJniLibFolders
+2026-12-09T06:28:12.3054862Z > Task :app:mergeDebugNativeLibs
+2026-12-09T06:28:12.4058311Z 
+2026-12-09T06:28:12.4090150Z > Task :app:stripDebugDebugSymbols
+2026-12-09T06:28:12.4119629Z Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so, libdatastore_shared_counter.so, libimage_processing_util_jni.so, libsurface_util_jni.so. Run with --info option to learn more.
+2026-12-09T06:28:12.4148328Z 
+2026-12-09T06:28:12.4179073Z > Task :app:validateSigningDebug
+2026-12-09T06:28:12.4179880Z > Task :app:writeDebugAppMetadata
+2026-12-09T06:28:12.4208902Z > Task :app:writeDebugSigningConfigVersions
+2026-12-09T06:28:16.4054072Z > Task :app:kspDebugKotlin
+2026-12-09T06:28:46.4072464Z > Task :app:compileDebugKotlin
+2026-12-09T06:28:49.9082052Z > Task :app:processDebugJavaRes
+2026-12-09T06:28:51.8069101Z > Task :app:mergeDebugJavaResource
+2026-12-09T06:28:52.5059797Z > Task :app:compileDebugJavaWithJavac
+2026-12-09T06:28:52.5089299Z > Task :app:bundleDebugClassesToRuntimeJar
+2026-12-09T06:28:52.6055690Z > Task :app:bundleDebugClassesToCompileJar
+2026-12-09T06:29:04.8122722Z > Task :app:kspDebugUnitTestKotlin
+2026-12-09T06:29:05.8062074Z > Task :app:dexBuilderDebug
+2026-12-09T06:29:07.1069808Z > Task :app:mergeProjectDexDebug
+2026-12-09T06:29:08.2078809Z > Task :app:packageDebug
+2026-12-09T06:29:08.2089831Z > Task :app:createDebugApkListingFileRedirect
+2026-12-09T06:29:08.2090710Z > Task :app:assembleDebug
+2026-12-09T06:29:15.2079804Z > Task :app:compileDebugUnitTestKotlin
+2026-12-09T06:29:15.3062316Z > Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
+2026-12-09T06:29:15.3063401Z > Task :app:processDebugUnitTestJavaRes
+2026-12-09T06:29:16.8050903Z 
+2026-12-09T06:29:16.8054839Z 
+2026-12-09T06:29:16.8055802Z > Task :app:testDebugUnitTest FAILED
+2026-12-09T06:29:16.8056872Z 37 tests completed, 2 failed
+2026-12-09T06:29:16.8057183Z 
+2026-12-09T06:29:16.8057657Z LandscapeCameraAndBeta3RobolectricTest > classMethod FAILED
+2026-12-09T06:29:16.8058973Z     java.lang.AssertionError at MavenArtifactFetcher.java:129
+2026-12-09T06:29:16.8059888Z         Caused by: java.util.concurrent.ExecutionException at AbstractFuture.java:292
+2026-12-09T06:29:16.8060760Z             Caused by: java.io.IOException at HttpURLConnection.java:2034
+2026-12-09T06:29:16.8063741Z 
+2026-12-09T06:29:16.8064508Z PhotoEditorRobolectricTest > classMethod FAILED
+2026-12-09T06:29:16.8065633Z     java.lang.AssertionError at MavenArtifactFetcher.java:129
+2026-12-09T06:29:16.8066529Z         Caused by: java.util.concurrent.ExecutionException at AbstractFuture.java:292
+2026-12-09T06:29:16.8067449Z             Caused by: java.io.IOException at HttpURLConnection.java:2034
+2026-12-09T06:29:16.9052306Z gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1796797680809.json
+2026-12-09T06:29:16.9070318Z 
+2026-12-09T06:29:16.9100065Z 
+2026-12-09T06:29:16.9101444Z [Incubating] Problems report is available at: file:///home/runner/work/Lumina-photo-studio/Lumina-photo-studio/build/reports/problems/problems-report.html
+2026-12-09T06:29:16.9102108Z 
+2026-12-09T06:29:16.9102426Z Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+2026-12-09T06:29:16.9102927Z 
+2026-12-09T06:29:16.9103487Z You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+2026-12-09T06:29:16.9104487Z 
+2026-12-09T06:29:16.9105060Z For more on this, please refer to https://docs.gradle.org/9.9.1/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+2026-12-09T06:29:16.9105909Z 49 actionable tasks: 29 executed, 20 from cache
+2026-12-09T06:29:16.9106498Z FAILURE: Build failed with an exception.
+2026-12-09T06:29:16.9106819Z 
+2026-12-09T06:29:16.9106972Z * What went wrong:
+2026-12-09T06:29:16.9107363Z Execution failed for task ':app:testDebugUnitTest'.
+2026-12-09T06:29:16.9108293Z > There were failing tests. See the report at: file:///home/runner/work/Lumina-photo-studio/Lumina-photo-studio/app/build/reports/tests/testDebugUnitTest/index.html
+2026-12-09T06:29:16.9108851Z 
+2026-12-09T06:29:16.9108981Z * Try:
+2026-12-09T06:29:16.9109362Z > Run with --scan to get full insights from a Build Scan (powered by Develocity).
+2026-12-09T06:29:16.9109648Z 
+2026-12-09T06:29:16.9109809Z * Exception is:
+2026-12-09T06:29:16.9110265Z org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:testDebugUnitTest'.
+2026-12-09T06:29:16.9111045Z 	at org.gradle.api.internal.tasks.execution.DefaultTaskNodeExecutor.lambda$doExecute$1(DefaultTaskNodeExecutor.java:367)
+2026-12-09T06:29:16.9111723Z 	at org.gradle.internal.Try$Failure.ifSuccessfulOrElse(Try.java:288)
+2026-12-09T06:29:16.9112352Z 	at org.gradle.api.internal.tasks.execution.DefaultTaskNodeExecutor.doExecute(DefaultTaskNodeExecutor.java:365)
+2026-12-09T06:29:16.9113196Z 	at org.gradle.api.internal.tasks.execution.DefaultTaskNodeExecutor.executeTrackingTaskIdentity(DefaultTaskNodeExecutor.java:332)
+2026-12-09T06:29:16.9114141Z 	at org.gradle.api.internal.tasks.execution.DefaultTaskNodeExecutor.executeFinalizingProperties(DefaultTaskNodeExecutor.java:318)
+2026-12-09T06:29:16.9115024Z 	at org.gradle.api.internal.tasks.execution.DefaultTaskNodeExecutor.executeSkippingWithNoActions(DefaultTaskNodeExecutor.java:289)
+2026-12-09T06:29:16.9115993Z 	at org.gradle.api.internal.tasks.execution.DefaultTaskNodeExecutor.executeSkippingOnlyIf(DefaultTaskNodeExecutor.java:272)
+2026-12-09T06:29:16.9116851Z 	at org.gradle.api.internal.tasks.execution.DefaultTaskNodeExecutor.executeCatchingFailures(DefaultTaskNodeExecutor.java:228)
+2026-12-09T06:29:16.9117749Z 	at org.gradle.api.internal.tasks.execution.DefaultTaskNodeExecutor.executeWithFallbackOperationId(DefaultTaskNodeExecutor.java:197)
+2026-12-09T06:29:16.9118823Z 	at org.gradle.api.internal.tasks.execution.DefaultTaskNodeExecutor.executeWithLifecycle(DefaultTaskNodeExecutor.java:171)
+2026-12-09T06:29:16.9119775Z 	at org.gradle.api.internal.tasks.execution.DefaultTaskNodeExecutor.access$000(DefaultTaskNodeExecutor.java:67)
+2026-12-09T06:29:16.9120796Z 	at org.gradle.api.internal.tasks.execution.DefaultTaskNodeExecutor$1.run(DefaultTaskNodeExecutor.java:136)
+2026-12-09T06:29:16.9121826Z 	at org.gradle.internal.operations.DefaultBuildOperationRunner$1.execute(DefaultBuildOperationRunner.java:30)
+2026-12-09T06:29:16.9123013Z 	at org.gradle.internal.operations.DefaultBuildOperationRunner$1.execute(DefaultBuildOperationRunner.java:27)
+2026-12-09T06:29:16.9124145Z 	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:67)
+2026-12-09T06:29:16.9125141Z 	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:60)
+2026-12-09T06:29:16.9126517Z 	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:167)
+2026-12-09T06:29:16.9127472Z 	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:60)
+2026-12-09T06:29:16.9128662Z 	at org.gradle.internal.operations.DefaultBuildOperationRunner.run(DefaultBuildOperationRunner.java:48)
+2026-12-09T06:29:16.9129686Z 	at org.gradle.api.internal.tasks.execution.DefaultTaskNodeExecutor.execute(DefaultTaskNodeExecutor.java:133)
+2026-12-09T06:29:16.9130594Z 	at org.gradle.execution.plan.LocalTaskNode.execute(LocalTaskNode.java:229)
+2026-12-09T06:29:16.9131693Z 	at org.gradle.execution.DefaultBuildWorkExecutor.lambda$executePlan$0(DefaultBuildWorkExecutor.java:153)
+2026-12-09T06:29:16.9132703Z 	at org.gradle.execution.plan.DefaultPlanExecutor$ExecutorWorker.lambda$execute$0(DefaultPlanExecutor.java:476)
+2026-12-09T06:29:16.9133609Z 	at org.gradle.internal.operations.CurrentBuildOperationRef.with(CurrentBuildOperationRef.java:85)
+2026-12-09T06:29:16.9134547Z 	at org.gradle.execution.plan.DefaultPlanExecutor$ExecutorWorker.execute(DefaultPlanExecutor.java:475)
+2026-12-09T06:29:16.9135456Z 	at org.gradle.execution.plan.DefaultPlanExecutor$ExecutorWorker.run(DefaultPlanExecutor.java:392)
+2026-12-09T06:29:16.9136290Z 	at org.gradle.internal.concurrent.ExecutorPolicy$CatchAndRecordFailures.onExecute(ExecutorPolicy.java:65)
+2026-12-09T06:29:16.9137004Z 	at org.gradle.internal.concurrent.AbstractManagedExecutor$1.run(AbstractManagedExecutor.java:47)
+2026-12-09T06:29:16.9138271Z Caused by: org.gradle.api.internal.exceptions.MarkedVerificationException: There were failing tests. See the report at: file:///home/runner/work/Lumina-photo-studio/Lumina-photo-studio/app/build/reports/tests/testDebugUnitTest/index.html
+2026-12-09T06:29:16.9139746Z 	at org.gradle.api.tasks.testing.AbstractTestTask.executeTests(AbstractTestTask.java:637)
+2026-12-09T06:29:16.9140620Z 	at org.gradle.api.tasks.testing.Test.executeTests(Test.java:778)
+2026-12-09T06:29:16.9141401Z 	at com.android.build.gradle.tasks.factory.AndroidUnitTest.executeTests(AndroidUnitTest.java:172)
+2026-12-09T06:29:16.9142218Z 	at org.gradle.internal.reflect.JavaMethod.invoke(JavaMethod.java:125)
+2026-12-09T06:29:16.9143019Z 	at org.gradle.api.internal.project.taskfactory.StandardTaskAction.doExecute(StandardTaskAction.java:58)
+2026-12-09T06:29:16.9143964Z 	at org.gradle.api.internal.project.taskfactory.StandardTaskAction.execute(StandardTaskAction.java:51)
+2026-12-09T06:29:16.9145025Z 	at org.gradle.api.internal.project.taskfactory.StandardTaskAction.execute(StandardTaskAction.java:29)
+2026-12-09T06:29:16.9145955Z 	at org.gradle.api.internal.tasks.execution.TaskExecution$3.run(TaskExecution.java:268)
+2026-12-09T06:29:16.9147005Z 	at org.gradle.internal.operations.DefaultBuildOperationRunner$1.execute(DefaultBuildOperationRunner.java:30)
+2026-12-09T06:29:16.9148207Z 	at org.gradle.internal.operations.DefaultBuildOperationRunner$1.execute(DefaultBuildOperationRunner.java:27)
+2026-12-09T06:29:16.9149184Z 	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:67)
+2026-12-09T06:29:16.9150286Z 	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:60)
+2026-12-09T06:29:16.9151319Z 	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:167)
+2026-12-09T06:29:16.9152421Z 	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:60)
+2026-12-09T06:29:16.9153401Z 	at org.gradle.internal.operations.DefaultBuildOperationRunner.run(DefaultBuildOperationRunner.java:48)
+2026-12-09T06:29:16.9154326Z 	at org.gradle.api.internal.tasks.execution.TaskExecution.executeAction(TaskExecution.java:253)
+2026-12-09T06:29:16.9155270Z 	at org.gradle.api.internal.tasks.execution.TaskExecution.executeActions(TaskExecution.java:236)
+2026-12-09T06:29:16.9156214Z 	at org.gradle.api.internal.tasks.execution.TaskExecution.executeWithPreviousOutputFiles(TaskExecution.java:219)
+2026-12-09T06:29:16.9157830Z 	at org.gradle.api.internal.tasks.execution.TaskExecution.execute(TaskExecution.java:185)
+2026-12-09T06:29:16.9159052Z 	at org.gradle.internal.execution.steps.ExecuteStep.executeInternal(ExecuteStep.java:167)
+2026-12-09T06:29:16.9159817Z 	at org.gradle.internal.execution.steps.ExecuteStep.access$000(ExecuteStep.java:47)
+2026-12-09T06:29:16.9160499Z 	at org.gradle.internal.execution.steps.ExecuteStep$1.call(ExecuteStep.java:137)
+2026-12-09T06:29:16.9161245Z 	at org.gradle.internal.execution.steps.ExecuteStep$1.call(ExecuteStep.java:134)
+2026-12-09T06:29:16.9162371Z 	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:210)
+2026-12-09T06:29:16.9163517Z 	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:205)
+2026-12-09T06:29:16.9164498Z 	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:67)
+2026-12-09T06:29:16.9165483Z 	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:60)
+2026-12-09T06:29:16.9166500Z 	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:167)
+2026-12-09T06:29:16.9167519Z 	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:60)
+2026-12-09T06:29:16.9168665Z 	at org.gradle.internal.operations.DefaultBuildOperationRunner.call(DefaultBuildOperationRunner.java:54)
+2026-12-09T06:29:16.9169613Z 	at org.gradle.internal.execution.steps.ExecuteStep.execute(ExecuteStep.java:134)
+2026-12-09T06:29:16.9170395Z 	at org.gradle.internal.execution.steps.ExecuteStep$Mutable.execute(ExecuteStep.java:80)
+2026-12-09T06:29:16.9171268Z 	at org.gradle.internal.execution.steps.CancelExecutionStep.execute(CancelExecutionStep.java:42)
+2026-12-09T06:29:16.9198732Z 	at org.gradle.internal.execution.steps.TimeoutStep.executeWithoutTimeout(TimeoutStep.java:75)
+2026-12-09T06:29:16.9200020Z 	at org.gradle.internal.execution.steps.TimeoutStep.execute(TimeoutStep.java:55)
+2026-12-09T06:29:16.9201063Z 	at org.gradle.internal.execution.steps.PreCreateOutputParentsStep.execute(PreCreateOutputParentsStep.java:51)
+2026-12-09T06:29:16.9202058Z 	at org.gradle.internal.execution.steps.PreCreateOutputParentsStep.execute(PreCreateOutputParentsStep.java:29)
+2026-12-09T06:29:16.9203210Z 	at org.gradle.internal.execution.steps.RemovePreviousOutputsStep.executeMutable(RemovePreviousOutputsStep.java:67)
+2026-12-09T06:29:16.9204399Z 	at org.gradle.internal.execution.steps.RemovePreviousOutputsStep.executeMutable(RemovePreviousOutputsStep.java:39)
+2026-12-09T06:29:16.9205352Z 	at org.gradle.internal.execution.steps.MutableStep.execute(MutableStep.java:26)
+2026-12-09T06:29:16.9206175Z 	at org.gradle.internal.execution.steps.BroadcastChangingOutputsStep.execute(BroadcastChangingOutputsStep.java:42)
+2026-12-09T06:29:16.9207086Z 	at org.gradle.internal.execution.steps.BroadcastChangingOutputsStep.execute(BroadcastChangingOutputsStep.java:24)
+2026-12-09T06:29:16.9208247Z 	at org.gradle.internal.execution.steps.CaptureOutputsAfterExecutionStep.execute(CaptureOutputsAfterExecutionStep.java:69)
+2026-12-09T06:29:16.9209289Z 	at org.gradle.internal.execution.steps.CaptureOutputsAfterExecutionStep.execute(CaptureOutputsAfterExecutionStep.java:46)
+2026-12-09T06:29:16.9210231Z 	at org.gradle.internal.execution.steps.ResolveInputChangesStep.executeMutable(ResolveInputChangesStep.java:39)
+2026-12-09T06:29:16.9211100Z 	at org.gradle.internal.execution.steps.ResolveInputChangesStep.executeMutable(ResolveInputChangesStep.java:28)
+2026-12-09T06:29:16.9211922Z 	at org.gradle.internal.execution.steps.MutableStep.execute(MutableStep.java:26)
+2026-12-09T06:29:16.9212648Z 	at org.gradle.internal.execution.steps.BuildCacheStep.executeWithoutCache(BuildCacheStep.java:189)
+2026-12-09T06:29:16.9213715Z 	at org.gradle.internal.execution.steps.BuildCacheStep.executeAndStoreInCache(BuildCacheStep.java:145)
+2026-12-09T06:29:16.9214495Z 	at org.gradle.internal.execution.steps.BuildCacheStep.lambda$executeWithCache$3(BuildCacheStep.java:104)
+2026-12-09T06:29:16.9215332Z 	at org.gradle.internal.execution.steps.BuildCacheStep.lambda$executeWithCache$1(BuildCacheStep.java:104)
+2026-12-09T06:29:16.9215983Z 	at org.gradle.internal.Try$Success.map(Try.java:170)
+2026-12-09T06:29:16.9216581Z 	at org.gradle.internal.execution.steps.BuildCacheStep.executeWithCache(BuildCacheStep.java:88)
+2026-12-09T06:29:16.9217336Z 	at org.gradle.internal.execution.steps.BuildCacheStep.lambda$execute$0(BuildCacheStep.java:75)
+2026-12-09T06:29:16.9218322Z 	at org.gradle.internal.Either$Left.fold(Either.java:116)
+2026-12-09T06:29:16.9218921Z 	at org.gradle.internal.execution.caching.CachingState.fold(CachingState.java:62)
+2026-12-09T06:29:16.9219592Z 	at org.gradle.internal.execution.steps.BuildCacheStep.execute(BuildCacheStep.java:74)
+2026-12-09T06:29:16.9220346Z 	at org.gradle.internal.execution.steps.BuildCacheStep.execute(BuildCacheStep.java:49)
+2026-12-09T06:29:16.9221112Z 	at org.gradle.internal.execution.steps.StoreExecutionStateStep.executeMutable(StoreExecutionStateStep.java:46)
+2026-12-09T06:29:16.9222024Z 	at org.gradle.internal.execution.steps.StoreExecutionStateStep.executeMutable(StoreExecutionStateStep.java:35)
+2026-12-09T06:29:16.9222761Z 	at org.gradle.internal.execution.steps.MutableStep.execute(MutableStep.java:26)
+2026-12-09T06:29:16.9223512Z 	at org.gradle.internal.execution.steps.SkipUpToDateStep.executeBecause(SkipUpToDateStep.java:75)
+2026-12-09T06:29:16.9224305Z 	at org.gradle.internal.execution.steps.SkipUpToDateStep.lambda$execute$2(SkipUpToDateStep.java:53)
+2026-12-09T06:29:16.9225067Z 	at org.gradle.internal.execution.steps.SkipUpToDateStep.execute(SkipUpToDateStep.java:53)
+2026-12-09T06:29:16.9225800Z 	at org.gradle.internal.execution.steps.SkipUpToDateStep.execute(SkipUpToDateStep.java:35)
+2026-12-09T06:29:16.9226717Z 	at org.gradle.internal.execution.steps.legacy.MarkSnapshottingInputsFinishedStep.execute(MarkSnapshottingInputsFinishedStep.java:37)
+2026-12-09T06:29:16.9227759Z 	at org.gradle.internal.execution.steps.legacy.MarkSnapshottingInputsFinishedStep.execute(MarkSnapshottingInputsFinishedStep.java:27)
+2026-12-09T06:29:16.9242476Z 	at org.gradle.internal.execution.steps.ResolveMutableCachingStateStep.executeDelegate(ResolveMutableCachingStateStep.java:70)
+2026-12-09T06:29:16.9243725Z 	at org.gradle.internal.execution.steps.ResolveMutableCachingStateStep.executeDelegate(ResolveMutableCachingStateStep.java:32)
+2026-12-09T06:29:16.9244780Z 	at org.gradle.internal.execution.steps.AbstractResolveCachingStateStep.execute(AbstractResolveCachingStateStep.java:69)
+2026-12-09T06:29:16.9246140Z 	at org.gradle.internal.execution.steps.AbstractResolveCachingStateStep.execute(AbstractResolveCachingStateStep.java:37)
+2026-12-09T06:29:16.9247233Z 	at org.gradle.internal.execution.steps.ResolveChangesStep.executeMutable(ResolveChangesStep.java:63)
+2026-12-09T06:29:16.9248402Z 	at org.gradle.internal.execution.steps.ResolveChangesStep.executeMutable(ResolveChangesStep.java:34)
+2026-12-09T06:29:16.9249308Z 	at org.gradle.internal.execution.steps.MutableStep.execute(MutableStep.java:26)
+2026-12-09T06:29:16.9250201Z 	at org.gradle.internal.execution.steps.ValidateStep$Mutable.executeDelegate(ValidateStep.java:78)
+2026-12-09T06:29:16.9251213Z 	at org.gradle.internal.execution.steps.ValidateStep$Mutable.executeDelegate(ValidateStep.java:64)
+2026-12-09T06:29:16.9252269Z 	at org.gradle.internal.execution.steps.ValidateStep.execute(ValidateStep.java:104)
+2026-12-09T06:29:16.9253238Z 	at org.gradle.internal.execution.steps.ValidateStep$Mutable.execute(ValidateStep.java:64)
+2026-12-09T06:29:16.9254407Z 	at org.gradle.internal.execution.steps.CaptureMutableStateBeforeExecutionStep.executeMutable(CaptureMutableStateBeforeExecutionStep.java:86)
+2026-12-09T06:29:16.9255843Z 	at org.gradle.internal.execution.steps.CaptureMutableStateBeforeExecutionStep.execute(CaptureMutableStateBeforeExecutionStep.java:65)
+2026-12-09T06:29:16.9257365Z 	at org.gradle.internal.execution.steps.CaptureMutableStateBeforeExecutionStep.execute(CaptureMutableStateBeforeExecutionStep.java:45)
+2026-12-09T06:29:16.9258902Z 	at org.gradle.internal.execution.steps.SkipEmptyMutableWorkStep.executeWithNonEmptySources(SkipEmptyMutableWorkStep.java:210)
+2026-12-09T06:29:16.9260309Z 	at org.gradle.internal.execution.steps.SkipEmptyMutableWorkStep.executeMutable(SkipEmptyMutableWorkStep.java:90)
+2026-12-09T06:29:16.9261427Z 	at org.gradle.internal.execution.steps.SkipEmptyMutableWorkStep.executeMutable(SkipEmptyMutableWorkStep.java:53)
+2026-12-09T06:29:16.9289688Z 	at org.gradle.internal.execution.steps.MutableStep.execute(MutableStep.java:26)
+2026-12-09T06:29:16.9290548Z 	at org.gradle.internal.execution.steps.legacy.MarkSnapshottingInputsStartedStep.execute(MarkSnapshottingInputsStartedStep.java:38)
+2026-12-09T06:29:16.9291549Z 	at org.gradle.internal.execution.steps.LoadPreviousExecutionStateStep.executeMutable(LoadPreviousExecutionStateStep.java:36)
+2026-12-09T06:29:16.9292588Z 	at org.gradle.internal.execution.steps.LoadPreviousExecutionStateStep.executeMutable(LoadPreviousExecutionStateStep.java:23)
+2026-12-09T06:29:16.9293418Z 	at org.gradle.internal.execution.steps.MutableStep.execute(MutableStep.java:26)
+2026-12-09T06:29:16.9294140Z 	at org.gradle.internal.execution.steps.HandleStaleOutputsStep.executeMutable(HandleStaleOutputsStep.java:77)
+2026-12-09T06:29:16.9295017Z 	at org.gradle.internal.execution.steps.HandleStaleOutputsStep.executeMutable(HandleStaleOutputsStep.java:43)
+2026-12-09T06:29:16.9295716Z 	at org.gradle.internal.execution.steps.MutableStep.execute(MutableStep.java:26)
+2026-12-09T06:29:16.9296582Z 	at org.gradle.internal.execution.steps.AssignMutableWorkspaceStep.lambda$executeMutable$0(AssignMutableWorkspaceStep.java:34)
+2026-12-09T06:29:16.9297397Z 	at org.gradle.api.internal.tasks.execution.TaskExecution$4.withWorkspace(TaskExecution.java:314)
+2026-12-09T06:29:16.9298511Z 	at org.gradle.internal.execution.steps.AssignMutableWorkspaceStep.executeMutable(AssignMutableWorkspaceStep.java:30)
+2026-12-09T06:29:16.9299504Z 	at org.gradle.internal.execution.steps.AssignMutableWorkspaceStep.executeMutable(AssignMutableWorkspaceStep.java:21)
+2026-12-09T06:29:16.9300275Z 	at org.gradle.internal.execution.steps.MutableStep.execute(MutableStep.java:26)
+2026-12-09T06:29:16.9301006Z 	at org.gradle.internal.execution.steps.ChoosePipelineStep.execute(ChoosePipelineStep.java:40)
+2026-12-09T06:29:16.9301740Z 	at org.gradle.internal.execution.steps.ChoosePipelineStep.execute(ChoosePipelineStep.java:23)
+2026-12-09T06:29:16.9302664Z 	at org.gradle.internal.execution.steps.ExecuteWorkBuildOperationFiringStep.lambda$execute$2(ExecuteWorkBuildOperationFiringStep.java:67)
+2026-12-09T06:29:16.9303698Z 	at org.gradle.internal.execution.steps.ExecuteWorkBuildOperationFiringStep.execute(ExecuteWorkBuildOperationFiringStep.java:67)
+2026-12-09T06:29:16.9304725Z 	at org.gradle.internal.execution.steps.ExecuteWorkBuildOperationFiringStep.execute(ExecuteWorkBuildOperationFiringStep.java:39)
+2026-12-09T06:29:16.9305686Z 	at org.gradle.internal.execution.steps.IdentityCacheStep.execute(IdentityCacheStep.java:46)
+2026-12-09T06:29:16.9306603Z 	at org.gradle.internal.execution.steps.IdentityCacheStep.execute(IdentityCacheStep.java:34)
+2026-12-09T06:29:16.9307448Z 	at org.gradle.internal.execution.steps.IdentifyStep.execute(IdentifyStep.java:56)
+2026-12-09T06:29:16.9308468Z 	at org.gradle.internal.execution.steps.IdentifyStep.execute(IdentifyStep.java:38)
+2026-12-09T06:29:16.9309414Z 	at org.gradle.internal.execution.impl.DefaultExecutionEngine$1.execute(DefaultExecutionEngine.java:68)
+2026-12-09T06:29:16.9310417Z 	at org.gradle.api.internal.tasks.execution.DefaultTaskNodeExecutor.doExecute(DefaultTaskNodeExecutor.java:364)
+2026-12-09T06:29:16.9311106Z 	... 25 more
+2026-12-09T06:29:16.9311308Z 
+2026-12-09T06:29:16.9311319Z 
+2026-12-09T06:29:16.9311491Z BUILD FAILED in 1m 19s
+2026-12-09T06:29:17.0019730Z Configuration cache entry stored.
+2026-12-09T06:29:17.1497686Z ##[error]Process completed with exit code 1.
