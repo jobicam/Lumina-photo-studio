@@ -332,8 +332,10 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
         val camStampPos = StampPosition.values().firstOrNull { it.name == camStampPosName } ?: StampPosition.BOTTOM_LEFT
         val camStampColorName = prefs.getString("camera_stamp_color", StampInkColor.WHITE.name)
         val camStampColor = StampInkColor.values().firstOrNull { it.name == camStampColorName } ?: StampInkColor.WHITE
-        val camStampLabel = prefs.getString("camera_stamp_label", null)
-            ?.takeIf { it.isNotBlank() } ?: StudioStampState.deviceShotOnLabel()
+        val camStampLabel = StudioStampState.resolveCameraStampLabel(
+            existingLabel = prefs.getString("camera_stamp_label", null),
+            context = getApplication()
+        )
         val camStampIncludeDate = prefs.getBoolean("camera_stamp_include_date", true)
         val storedFeedUrl = prefs.getString("update_feed_url", null)?.takeIf { it.isNotBlank() }
         val resolvedFeedUrl = AppUpdateChecker.resolveEffectiveFeedUrl(
@@ -452,7 +454,12 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     fun resetAllSettingsToDefaults() {
-        val defaults = UserSettings()
+        val defaults = UserSettings(
+            cameraStamp = StudioStampState.defaultCameraShotOnStamp(
+                enabled = false,
+                context = getApplication()
+            )
+        )
         persistSettings(defaults)
         _uiState.update {
             it.copy(

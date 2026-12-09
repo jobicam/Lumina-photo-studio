@@ -53,6 +53,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
@@ -107,9 +108,10 @@ fun StampPanel(
     hapticFeedback: Boolean = true,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val focusManager = LocalFocusManager.current
     val haptics = LocalHapticFeedback.current
-    val deviceLabel = remember { StudioStampState.deviceShotOnLabel() }
+    val deviceLabel = remember(context) { StudioStampState.deviceShotOnLabel(context) }
     val enabled = stamp.hasVisibleEffect
 
     var showWatermarkTab by remember { mutableStateOf(false) }

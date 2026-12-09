@@ -50,6 +50,8 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AspectRatio
@@ -59,6 +61,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Exposure
 import androidx.compose.material.icons.filled.Flip
 import androidx.compose.material.icons.filled.GridOn
+import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Verified
@@ -66,7 +69,10 @@ import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
@@ -83,10 +89,13 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -105,6 +114,7 @@ import com.example.ui.theme.AccentAmber
 import com.example.ui.theme.AccentCyan
 import com.example.ui.theme.AccentPurple
 import com.example.ui.theme.StudioBorder
+import com.example.ui.theme.TextDisabled
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import com.example.util.AppStrings
@@ -939,7 +949,12 @@ fun CameraShotOnStampDrawer(
     onStampChange: (StudioStampState) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val deviceLabel = remember { StudioStampState.deviceShotOnLabel() }
+    val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
+    val deviceLabel = remember(context) { StudioStampState.deviceShotOnLabel(context) }
+    val effectiveLabel = remember(stamp.label, deviceLabel) {
+        StudioStampState.resolveCameraStampLabel(stamp.label, context)
+    }
     val cornerPositions = remember {
         listOf(
             StampPosition.BOTTOM_LEFT,
@@ -949,13 +964,16 @@ fun CameraShotOnStampDrawer(
         )
     }
     val enabled = stamp.hasVisibleEffect
-    val previewText = remember(deviceLabel, stamp.includeDate) {
+    val previewText = remember(stamp.label, effectiveLabel, stamp.includeDate) {
         StudioStampState(
             style = StudioStampStyle.EXIF_BADGE,
-            label = deviceLabel,
+            label = if (stamp.label.isBlank()) StudioStampState.DEFAULT_STAMP_LABEL else effectiveLabel,
             includeDate = stamp.includeDate
         ).resolvedStampLabel()
     }
+    val preserveLabel = stamp.label.takeIf { it.isNotBlank() }?.let {
+        StudioStampState.resolveCameraStampLabel(it, context)
+    } ?: effectiveLabel
 
     AnimatedVisibility(
         visible = visible,
@@ -1020,7 +1038,7 @@ fun CameraShotOnStampDrawer(
                                 onStampChange(
                                     stamp.copy(
                                         style = StudioStampStyle.EXIF_BADGE,
-                                        label = deviceLabel,
+                                        label = preserveLabel,
                                         includeDate = !stamp.includeDate
                                     )
                                 )
@@ -1055,7 +1073,7 @@ fun CameraShotOnStampDrawer(
                             onStampChange(
                                 stamp.copy(
                                     style = nextStyle,
-                                    label = deviceLabel
+                                    label = preserveLabel
                                 )
                             )
                         },
@@ -1105,7 +1123,7 @@ fun CameraShotOnStampDrawer(
                                 onStampChange(
                                     stamp.copy(
                                         style = StudioStampStyle.EXIF_BADGE,
-                                        label = deviceLabel,
+                                        label = preserveLabel,
                                         position = pos
                                     )
                                 )
@@ -1113,6 +1131,115 @@ fun CameraShotOnStampDrawer(
                             modifier = Modifier.testTag("camera_stamp_pos_${pos.shortCode.lowercase()}")
                         )
                     }
+                }
+            }
+
+            // Row 3: Custom Shot-On Label Input + 1-Tap Device Name Shortcut
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                OutlinedTextField(
+                    value = stamp.label,
+                    onValueChange = { raw ->
+                        val clipped = raw.take(32)
+                        onStampChange(
+                            stamp.copy(
+                                style = if (clipped.isNotBlank()) StudioStampStyle.EXIF_BADGE else stamp.style,
+                                label = clipped
+                            )
+                        )
+                    },
+                    singleLine = true,
+                    placeholder = {
+                        Text(
+                            text = AppStrings.cameraShotOnHint(lang),
+                            color = TextDisabled,
+                            fontSize = 11.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
+                    trailingIcon = {
+                        if (stamp.label.isNotEmpty()) {
+                            IconButton(
+                                onClick = {
+                                    onStampChange(stamp.copy(label = ""))
+                                },
+                                modifier = Modifier.size(32.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = AppStrings.clear(lang),
+                                    tint = TextSecondary,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            }
+                        }
+                    },
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = AccentCyan,
+                        unfocusedBorderColor = Color.White.copy(alpha = 0.18f),
+                        focusedTextColor = TextPrimary,
+                        unfocusedTextColor = TextPrimary,
+                        focusedContainerColor = Color.Black.copy(alpha = 0.32f),
+                        unfocusedContainerColor = Color.Black.copy(alpha = 0.24f)
+                    ),
+                    shape = RoundedCornerShape(10.dp),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(
+                        onDone = { focusManager.clearFocus() }
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 44.dp)
+                        .testTag("camera_stamp_label_input")
+                )
+
+                val isDeviceSelected = stamp.label.equals(deviceLabel, ignoreCase = true)
+                Row(
+                    modifier = Modifier
+                        .heightIn(min = 44.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(
+                            if (isDeviceSelected) AccentCyan.copy(alpha = 0.20f)
+                            else Color.White.copy(alpha = 0.08f)
+                        )
+                        .border(
+                            width = 1.dp,
+                            color = if (isDeviceSelected) AccentCyan else Color.White.copy(alpha = 0.18f),
+                            shape = RoundedCornerShape(10.dp)
+                        )
+                        .clickable {
+                            focusManager.clearFocus()
+                            onStampChange(
+                                stamp.copy(
+                                    style = StudioStampStyle.EXIF_BADGE,
+                                    label = deviceLabel
+                                )
+                            )
+                        }
+                        .padding(horizontal = 10.dp, vertical = 8.dp)
+                        .semantics(mergeDescendants = true) {}
+                        .testTag("camera_stamp_device_chip"),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.PhoneAndroid,
+                        contentDescription = null,
+                        tint = if (isDeviceSelected) AccentCyan else TextSecondary,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Spacer(modifier = Modifier.width(5.dp))
+                    Text(
+                        text = AppStrings.stampDeviceChip(lang),
+                        color = if (isDeviceSelected) AccentCyan else TextPrimary,
+                        fontSize = 11.sp,
+                        fontWeight = if (isDeviceSelected) FontWeight.Bold else FontWeight.SemiBold,
+                        maxLines = 1,
+                        softWrap = false
+                    )
                 }
             }
         }

@@ -81,6 +81,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -138,6 +139,7 @@ fun SettingsScreen(
     viewModel: PhotoEditorViewModel,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val settings = uiState.settings
     val lang = settings.appLanguage
@@ -779,8 +781,10 @@ fun SettingsScreen(
                                 onCheckedChange = { checked ->
                                     viewModel.updateSettings { s ->
                                         val nextStyle = if (checked) StudioStampStyle.EXIF_BADGE else StudioStampStyle.NONE
-                                        val nextLabel = s.cameraStamp.label.takeIf { it.isNotBlank() }
-                                            ?: com.example.model.StudioStampState.deviceShotOnLabel()
+                                        val nextLabel = com.example.model.StudioStampState.resolveCameraStampLabel(
+                                            existingLabel = s.cameraStamp.label,
+                                            context = context
+                                        )
                                         s.copy(
                                             cameraStamp = s.cameraStamp.copy(
                                                 style = nextStyle,

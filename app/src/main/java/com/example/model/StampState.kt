@@ -1,6 +1,9 @@
 package com.example.model
 
+import android.content.Context
 import android.graphics.Color
+import android.os.Build
+import android.provider.Settings
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -58,6 +61,8 @@ data class StudioStampState(
 
     companion object {
         const val DEFAULT_STAMP_LABEL = "SHOT ON LUMINA"
+        private const val MAX_DEVICE_NAME_CHARS = 20
+
         val QUICK_LABELS = listOf(
             "SHOT ON LUMINA",
             "35MM FILM",
@@ -67,8 +72,158 @@ data class StudioStampState(
             "PORTRAIT"
         )
 
-        fun deviceShotOnLabel(): String {
-            val rawModel = android.os.Build.MODEL?.trim().orEmpty()
+        private val GENERIC_TOKENS = setOf(
+            "unknown",
+            "android",
+            "generic",
+            "localhost",
+            "null",
+            "none",
+            "n/a",
+            "phone",
+            "device",
+            "aosp",
+            "qti",
+            "qualcomm",
+            "mediatek",
+            "mtk"
+        )
+
+        private val SELF_BRANDED_PREFIXES = listOf(
+            "pixel",
+            "galaxy",
+            "redmi",
+            "poco",
+            "oneplus",
+            "xiaomi",
+            "oppo",
+            "vivo",
+            "realme",
+            "iqoo",
+            "nothing",
+            "xperia",
+            "moto",
+            "motorola",
+            "rog",
+            "zenfone",
+            "honor",
+            "huawei",
+            "nokia",
+            "fairphone",
+            "tecno",
+            "infinix",
+            "nexus",
+            "iphone",
+            "ipad",
+            "robolectric"
+        )
+
+        private fun cleanToken(raw: String?): String {
+            return raw?.trim()
+                ?.replace('_', ' ')
+                ?.replace(Regex("\\s+"), " ")
+                ?.trim()
+                .orEmpty()
+        }
+
+        private fun isUsableToken(token: String): Boolean {
+            if (token.isBlank()) return false
+            val lower = token.lowercase(Locale.US)
+            if (lower in GENERIC_TOKENS) return false
+            if (lower.startsWith("sdk gphone") ||
+                lower.startsWith("android sdk") ||
+                lower.startsWith("aosp on") ||
+                lower.startsWith("emulator")
+            ) {
+                return false
+            }
+            return true
+        }
+
+        private fun isLikelyOpaqueModelCode(model: String): Boolean {
+            val trimmed = model.trim()
+            if (trimmed.isEmpty()) return false
+            if (!trimmed.contains(' ') && (trimmed.contains('-') || trimmed.any { it.isDigit() })) {
+                val lower = trimmed.lowercase(Locale.US)
+                if (SELF_BRANDED_PREFIXES.none { lower.startsWith(it) }) {
+                    return true
+                }
+            }
+            return false
+        }
+
+        private fun startsWithSelfBrandedName(value: String): Boolean {
+            val lower = value.lowercase(Locale.US)
+            return SELF_BRANDED_PREFIXES.any { prefix ->
+                lower == prefix || lower.startsWith("$prefix ")
+            }
+        }
+
+        fun formatDeviceShotOnLabel(
+            deviceName: String?,
+            brand: String?,
+            manufacturer: String?,
+            model: String?
+        ): String {
+            val cleanDeviceName = cleanToken(deviceName).takeIf { isUsableToken(it) }
+            val cleanBrand = cleanToken(brand).takeIf { isUsableToken(it) }
+            val cleanManufacturer = cleanToken(manufacturer).takeIf { isUsableToken(it) }
+            val cleanModel = cleanToken(model).takeIf { isUsableToken(it) }
+
+            val maker = when {
+                cleanBrand != null && cleanManufacturer != null -> {
+                    if (cleanBrand.equals(cleanManufacturer, ignoreCase = true)) {
+                        cleanManufacturer
+                    } else if (cleanBrand.equals("google", ignoreCase = true)) {
+                        cleanBrand
+                    } else {
+                        // Prefer distinct sub-brand like Redmi / POCO / iQOO over parent maker
+                        cleanBrand
+                    }
+                }
+                cleanBrand != null -> cleanBrand
+                else -> cleanManufacturer
+            }
+
+            // 1. Prefer user-facing Settings.Global.DEVICE_NAME when it isn't just a bare hardware model code
+            val candidate = when {
+                cleanDeviceName != null && !isLikelyOpaqueModelCode(cleanDeviceName) -> cleanDeviceName
+                cleanModel != null -> {
+                    val alreadyHasMaker = maker != null &&
+                        cleanModel.lowercase(Locale.US).contains(maker.lowercase(Locale.US))
+                    val selfBranded = startsWithSelfBrandedName(cleanModel)
+                    if (maker != null && !alreadyHasMaker && (!selfBranded || isLikelyOpaqueModelCode(cleanModel))) {
+                        "$maker $cleanModel"
+                    } else {
+                        cleanModel
+                    }
+                }
+                cleanDeviceName != null -> {
+                    if (maker != null && !cleanDeviceName.lowercase(Locale.US).contains(maker.lowercase(Locale.US))) {
+                        "$maker $cleanDeviceName"
+                    } else {
+                        cleanDeviceName
+                    }
+                }
+                maker != null -> maker
+                else -> return DEFAULT_STAMP_LABEL
+            }
+
+            val normalized = candidate
+                .replace(Regex("\\s+"), " ")
+                .trim()
+                .uppercase(Locale.US)
+                .take(MAX_DEVICE_NAME_CHARS)
+                .trimEnd()
+            return if (normalized.isNotEmpty()) {
+                "SHOT ON $normalized"
+            } else {
+                DEFAULT_STAMP_LABEL
+            }
+        }
+
+        fun legacyModelOnlyShotOnLabel(): String {
+            val rawModel = Build.MODEL?.trim().orEmpty()
             val valid = rawModel.isNotEmpty() &&
                 !rawModel.equals("unknown", ignoreCase = true) &&
                 !rawModel.equals("android", ignoreCase = true)
@@ -79,9 +234,42 @@ data class StudioStampState(
             }
         }
 
-        fun defaultCameraShotOnStamp(enabled: Boolean = false): StudioStampState = StudioStampState(
+        fun deviceShotOnLabel(context: Context? = null): String {
+            val globalDeviceName = if (context != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N_MR1) {
+                runCatching {
+                    Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME)
+                }.getOrNull()
+            } else {
+                null
+            }
+            return formatDeviceShotOnLabel(
+                deviceName = globalDeviceName,
+                brand = Build.BRAND,
+                manufacturer = Build.MANUFACTURER,
+                model = Build.MODEL
+            )
+        }
+
+        fun resolveCameraStampLabel(existingLabel: String?, context: Context? = null): String {
+            val detected = deviceShotOnLabel(context)
+            val trimmed = existingLabel?.trim().orEmpty()
+            if (trimmed.isEmpty()) return detected
+            val legacy = legacyModelOnlyShotOnLabel()
+            if ((trimmed.equals(DEFAULT_STAMP_LABEL, ignoreCase = true) ||
+                    trimmed.equals(legacy, ignoreCase = true)) &&
+                detected != DEFAULT_STAMP_LABEL
+            ) {
+                return detected
+            }
+            return trimmed
+        }
+
+        fun defaultCameraShotOnStamp(
+            enabled: Boolean = false,
+            context: Context? = null
+        ): StudioStampState = StudioStampState(
             style = if (enabled) StudioStampStyle.EXIF_BADGE else StudioStampStyle.NONE,
-            label = deviceShotOnLabel(),
+            label = deviceShotOnLabel(context),
             position = StampPosition.BOTTOM_LEFT,
             color = StampInkColor.WHITE,
             includeDate = true

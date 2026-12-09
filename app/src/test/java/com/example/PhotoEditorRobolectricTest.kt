@@ -2047,4 +2047,82 @@ class PhotoEditorRobolectricTest {
         vm.closeBatchExportModal()
         assertFalse(vm.uiState.value.showBatchExportModal)
     }
+
+    @Test
+    fun testShotOnDeviceName_settingsGlobalResolutionAndNarrowCanvasRendering() {
+        val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
+        val prefs = app.getSharedPreferences("lumina_settings_prefs", android.content.Context.MODE_PRIVATE)
+        val previousDeviceName = android.provider.Settings.Global.getString(
+            app.contentResolver,
+            android.provider.Settings.Global.DEVICE_NAME
+        )
+        try {
+            android.provider.Settings.Global.putString(
+                app.contentResolver,
+                android.provider.Settings.Global.DEVICE_NAME,
+                "Galaxy S24 Ultra"
+            )
+            assertEquals("SHOT ON GALAXY S24 ULTRA", com.example.model.StudioStampState.deviceShotOnLabel(app))
+
+            // 1. Legacy stored model-only label upgrades automatically to friendly DEVICE_NAME
+            prefs.edit()
+                .putString("camera_stamp_label", com.example.model.StudioStampState.legacyModelOnlyShotOnLabel())
+                .commit()
+            val upgradedVm = com.example.viewmodel.PhotoEditorViewModel(app)
+            assertEquals("SHOT ON GALAXY S24 ULTRA", upgradedVm.uiState.value.settings.cameraStamp.label)
+
+            // 2. Explicit custom label is never clobbered on reload
+            prefs.edit()
+                .putString("camera_stamp_label", "SHOT ON MY LEICA M11")
+                .commit()
+            val customVm = com.example.viewmodel.PhotoEditorViewModel(app)
+            assertEquals("SHOT ON MY LEICA M11", customVm.uiState.value.settings.cameraStamp.label)
+
+            // 3. Reset to defaults restores friendly DEVICE_NAME
+            customVm.resetAllSettingsToDefaults()
+            assertEquals("SHOT ON GALAXY S24 ULTRA", customVm.uiState.value.settings.cameraStamp.label)
+
+            // 4. All stamp styles render cleanly on a narrow portrait canvas with a 28-char label + date
+            val narrowBase = Bitmap.createBitmap(360, 640, Bitmap.Config.ARGB_8888).apply {
+                eraseColor(Color.rgb(20, 24, 34))
+            }
+            com.example.model.StudioStampStyle.values()
+                .filter { it != com.example.model.StudioStampStyle.NONE }
+                .forEach { style ->
+                    val longStamp = com.example.model.StudioStampState(
+                        style = style,
+                        label = "SHOT ON SAMSUNG GALAXY S24 U",
+                        position = com.example.model.StampPosition.BOTTOM_LEFT,
+                        color = com.example.model.StampInkColor.WHITE,
+                        includeDate = true
+                    )
+                    val overlay = com.example.processing.StampRenderer.createStampOverlayBitmap(
+                        width = 360,
+                        height = 640,
+                        stamp = longStamp,
+                        dateOverride = "2026.12.26"
+                    )
+                    assertTrue("Overlay for $style should render", overlay != null)
+                    assertEquals(360, overlay!!.width)
+                    assertEquals(640, overlay.height)
+                    overlay.recycle()
+
+                    val rendered = com.example.processing.StampRenderer.applyStudioStamp(
+                        source = narrowBase,
+                        stamp = longStamp
+                    )
+                    assertEquals(360, rendered.width)
+                    assertEquals(640, rendered.height)
+                    if (rendered !== narrowBase) rendered.recycle()
+                }
+            narrowBase.recycle()
+        } finally {
+            android.provider.Settings.Global.putString(
+                app.contentResolver,
+                android.provider.Settings.Global.DEVICE_NAME,
+                previousDeviceName
+            )
+            prefs.edit().remove("camera_stamp_label").commit()
+        }
+    }
 }

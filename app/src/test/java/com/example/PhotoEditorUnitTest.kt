@@ -1403,4 +1403,89 @@ class PhotoEditorUnitTest {
             assertTrue(kmStr.isNotBlank())
         }
     }
+
+    @Test
+    fun testShotOnDeviceNameFormatting_smartBrandModelAndEmulatorFiltering() {
+        // 1. User-facing DEVICE_NAME preferred when friendly
+        assertEquals(
+            "SHOT ON GALAXY S24 ULTRA",
+            com.example.model.StudioStampState.formatDeviceShotOnLabel(
+                deviceName = "Galaxy S24 Ultra",
+                brand = "samsung",
+                manufacturer = "samsung",
+                model = "SM-S928B"
+            )
+        )
+
+        // 2. Opaque DEVICE_NAME falls back to brand + model
+        assertEquals(
+            "SHOT ON SAMSUNG SM-S928B",
+            com.example.model.StudioStampState.formatDeviceShotOnLabel(
+                deviceName = "SM-S928B",
+                brand = "samsung",
+                manufacturer = "samsung",
+                model = "SM-S928B"
+            )
+        )
+
+        // 3. Distinct sub-brand (Redmi over Xiaomi) combined with opaque hardware code
+        assertEquals(
+            "SHOT ON REDMI 23117RA68G",
+            com.example.model.StudioStampState.formatDeviceShotOnLabel(
+                deviceName = null,
+                brand = "Redmi",
+                manufacturer = "Xiaomi",
+                model = "23117RA68G"
+            )
+        )
+
+        // 4. Avoids duplicate maker prefix on Pixel / Xiaomi self-branded names
+        assertEquals(
+            "SHOT ON PIXEL 8 PRO",
+            com.example.model.StudioStampState.formatDeviceShotOnLabel(
+                deviceName = null,
+                brand = "google",
+                manufacturer = "Google",
+                model = "Pixel 8 Pro"
+            )
+        )
+        assertEquals(
+            "SHOT ON XIAOMI 14 ULTRA",
+            com.example.model.StudioStampState.formatDeviceShotOnLabel(
+                deviceName = null,
+                brand = "Xiaomi",
+                manufacturer = "Xiaomi",
+                model = "Xiaomi 14 Ultra"
+            )
+        )
+
+        // 5. Emulator / generic hardware tokens safely fall back to DEFAULT_STAMP_LABEL
+        assertEquals(
+            com.example.model.StudioStampState.DEFAULT_STAMP_LABEL,
+            com.example.model.StudioStampState.formatDeviceShotOnLabel(
+                deviceName = "Android SDK built for arm64",
+                brand = "generic",
+                manufacturer = "unknown",
+                model = "sdk_gphone64_arm64"
+            )
+        )
+
+        // 6. Length is cleanly capped at 28 chars ("SHOT ON " + 20 chars max)
+        val longName = com.example.model.StudioStampState.formatDeviceShotOnLabel(
+            deviceName = "My Extremely Long Photography Phone Edition",
+            brand = "Brand",
+            manufacturer = "Brand",
+            model = "Model"
+        )
+        assertTrue(longName.startsWith("SHOT ON "))
+        assertTrue(longName.length <= 28)
+
+        // 7. resolveCameraStampLabel upgrades legacy/default label while keeping custom text intact
+        val detected = com.example.model.StudioStampState.deviceShotOnLabel()
+        val legacy = com.example.model.StudioStampState.legacyModelOnlyShotOnLabel()
+        assertEquals(detected, com.example.model.StudioStampState.resolveCameraStampLabel(null))
+        assertEquals(detected, com.example.model.StudioStampState.resolveCameraStampLabel(com.example.model.StudioStampState.DEFAULT_STAMP_LABEL))
+        assertEquals(detected, com.example.model.StudioStampState.resolveCameraStampLabel(legacy))
+        assertEquals("SHOT ON LEICA Q3", com.example.model.StudioStampState.resolveCameraStampLabel("SHOT ON LEICA Q3"))
+    }
 }

@@ -306,7 +306,13 @@ fun CameraCaptureView(
     // Pro Controls & Shot-On Stamp State
     var showProDrawer by remember { mutableStateOf(false) }
     var showStampDrawer by remember { mutableStateOf(false) }
-    var cameraStamp by remember(defaultCameraStamp) { mutableStateOf(defaultCameraStamp) }
+    var cameraStamp by remember(defaultCameraStamp, context) {
+        mutableStateOf(
+            defaultCameraStamp.copy(
+                label = StudioStampState.resolveCameraStampLabel(defaultCameraStamp.label, context)
+            )
+        )
+    }
     var aspectRatio by rememberSaveable { mutableStateOf(CameraAspectRatio.FULL) }
     var timerMode by rememberSaveable { mutableStateOf(CameraTimerMode.OFF) }
     var gridMode by rememberSaveable { mutableStateOf(CameraGridMode.OFF) }
@@ -942,7 +948,7 @@ fun CameraCaptureView(
             if (!cameraStamp.hasVisibleEffect) {
                 val enabledStamp = cameraStamp.copy(
                     style = StudioStampStyle.EXIF_BADGE,
-                    label = StudioStampState.deviceShotOnLabel()
+                    label = StudioStampState.resolveCameraStampLabel(cameraStamp.label, context)
                 )
                 cameraStamp = enabledStamp
                 onCameraStampChanged?.invoke(enabledStamp)

@@ -7,12 +7,17 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
 import com.example.model.AppLanguage
 import com.example.model.CameraAspectRatio
@@ -225,5 +230,70 @@ class LandscapeCameraAndBeta3RobolectricTest {
         composeTestRule.onNodeWithTag("intro_progress_bar").assertIsDisplayed()
         composeTestRule.onNodeWithTag("intro_skip_button").assertIsDisplayed().performClick()
         assertTrue(finished)
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w400dp-h800dp-port")
+    fun cameraShotOnStampDrawer_preservesCustomLabelAndResetsToDeviceName() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val previousDeviceName = android.provider.Settings.Global.getString(
+            app.contentResolver,
+            android.provider.Settings.Global.DEVICE_NAME
+        )
+        android.provider.Settings.Global.putString(
+            app.contentResolver,
+            android.provider.Settings.Global.DEVICE_NAME,
+            "Pixel 9 Pro"
+        )
+        try {
+            var latestStamp = StudioStampState.defaultCameraShotOnStamp(enabled = true, context = app)
+            composeTestRule.setContent {
+                LuminaTheme {
+                    var stampState by remember {
+                        mutableStateOf(latestStamp)
+                    }
+                    com.example.ui.components.CameraShotOnStampDrawer(
+                        visible = true,
+                        stamp = stampState,
+                        lang = AppLanguage.ENGLISH,
+                        onStampChange = { updated ->
+                            stampState = updated
+                            latestStamp = updated
+                        }
+                    )
+                }
+            }
+
+            composeTestRule.onNodeWithTag("camera_stamp_drawer").assertIsDisplayed()
+            assertTrue(latestStamp.label == "SHOT ON PIXEL 9 PRO")
+
+            val input = composeTestRule.onNodeWithTag("camera_stamp_label_input")
+            input.performClick()
+            input.performTextReplacement("SHOT ON LEICA Q3")
+            assertTrue(latestStamp.label == "SHOT ON LEICA Q3")
+
+            // Toggling date, corner position, and enable state must NOT clobber custom label
+            composeTestRule.onNodeWithTag("camera_stamp_date_toggle").performClick()
+            assertTrue(latestStamp.label == "SHOT ON LEICA Q3")
+
+            composeTestRule.onNodeWithTag("camera_stamp_pos_tr").performClick()
+            assertTrue(latestStamp.label == "SHOT ON LEICA Q3")
+            assertTrue(latestStamp.position == com.example.model.StampPosition.TOP_RIGHT)
+
+            composeTestRule.onNodeWithTag("camera_stamp_enable_toggle").performClick()
+            assertTrue(!latestStamp.hasVisibleEffect)
+            assertTrue(latestStamp.label == "SHOT ON LEICA Q3")
+
+            // 1-tap Device chip restores detected device name and re-enables EXIF_BADGE
+            composeTestRule.onNodeWithTag("camera_stamp_device_chip").performClick()
+            assertTrue(latestStamp.hasVisibleEffect)
+            assertTrue(latestStamp.label == "SHOT ON PIXEL 9 PRO")
+        } finally {
+            android.provider.Settings.Global.putString(
+                app.contentResolver,
+                android.provider.Settings.Global.DEVICE_NAME,
+                previousDeviceName
+            )
+        }
     }
 }

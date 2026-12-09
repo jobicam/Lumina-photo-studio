@@ -252,7 +252,7 @@ object StampRenderer {
                 strokeWidth = (diameter * 0.022f).coerceAtLeast(1f)
             })
 
-            val shortText = label.take(14)
+            val shortText = label.take(28)
             val mainTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = ink
                 textSize = (diameter * 0.145f).coerceAtLeast(8f)
@@ -292,21 +292,32 @@ object StampRenderer {
         scale: Float,
         tiltDegrees: Float
     ) {
-        val textSize = (minDim * 0.026f * scale).coerceAtLeast(9.5f)
+        val baseTextSize = (minDim * 0.026f * scale).coerceAtLeast(9.5f)
+        val margin = (minDim * 0.042f).coerceAtLeast(10f)
         val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = withAlpha(colorPreset.argb, alphaInt)
-            this.textSize = textSize
+            this.textSize = baseTextSize
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
             letterSpacing = 0.06f
         }
+        val maxPillW = (w - margin * 2f).coerceAtLeast(60f)
+        // Overhead outside textW scales roughly with 3.7x textSize; reserve proportion cleanly
+        val approxOverhead = (baseTextSize * 3.8f).coerceAtLeast(32f)
+        fitTextToMaxWidth(
+            paint = textPaint,
+            text = label,
+            maxTextWidth = (maxPillW - approxOverhead).coerceAtLeast(24f),
+            minTextSize = 6.5f
+        )
+        val textSize = textPaint.textSize
         val textW = textPaint.measureText(label)
-        val padH = (textSize * 0.72f).coerceAtLeast(8f)
-        val padV = (textSize * 0.48f).coerceAtLeast(5f)
-        val lensR = (textSize * 0.42f).coerceAtLeast(4.5f)
+        val padH = (textSize * 0.72f).coerceAtLeast(6f)
+        val padV = (textSize * 0.48f).coerceAtLeast(4f)
+        val lensR = (textSize * 0.42f).coerceAtLeast(4f)
         val gap = lensR * 1.1f
         val dividerW = (textSize * 0.1f).coerceAtLeast(1f)
 
-        val pillW = padH + lensR * 2f + gap * 1.4f + dividerW + textW + padH
+        val pillW = (padH + lensR * 2f + gap * 1.4f + dividerW + textW + padH).coerceAtMost(maxPillW)
         val pillH = textSize + padV * 2f
         val origin = anchorBoxOrigin(w, h, minDim, pillW, pillH, position)
         val rect = RectF(origin.first, origin.second, origin.first + pillW, origin.second + pillH)
@@ -368,17 +379,21 @@ object StampRenderer {
         scale: Float,
         tiltDegrees: Float
     ) {
-        val textSize = (minDim * 0.028f * scale).coerceAtLeast(10f)
+        val baseTextSize = (minDim * 0.028f * scale).coerceAtLeast(10f)
+        val margin = (minDim * 0.042f).coerceAtLeast(10f)
         val effColor = if (colorPreset == StampInkColor.WHITE) StampInkColor.FILM_AMBER.argb else colorPreset.argb
         val ink = withAlpha(effColor, alphaInt)
         val displayCode = "▸ EXP 24 · $label"
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = ink
-            this.textSize = textSize
+            this.textSize = baseTextSize
             typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
             letterSpacing = 0.10f
-            setShadowLayer(textSize * 0.22f, 0f, 0f, Color.argb((alphaInt * 0.65f).roundToInt(), 0, 0, 0))
         }
+        val maxContentW = (w - margin * 2f).coerceAtLeast(60f)
+        fitTextToMaxWidth(paint, displayCode, maxContentW, minTextSize = 6.5f)
+        val textSize = paint.textSize
+        paint.setShadowLayer(textSize * 0.22f, 0f, 0f, Color.argb((alphaInt * 0.65f).roundToInt(), 0, 0, 0))
         val textW = paint.measureText(displayCode)
         val sprocketH = (textSize * 0.34f).coerceAtLeast(3.5f)
         val sprocketGap = (textSize * 0.35f).coerceAtLeast(4f)
@@ -420,18 +435,22 @@ object StampRenderer {
         scale: Float,
         tiltDegrees: Float
     ) {
-        val textSize = (minDim * 0.027f * scale).coerceAtLeast(10f)
+        val baseTextSize = (minDim * 0.027f * scale).coerceAtLeast(10f)
+        val margin = (minDim * 0.042f).coerceAtLeast(10f)
         val ink = withAlpha(colorPreset.argb, alphaInt)
         val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = ink
-            this.textSize = textSize
+            this.textSize = baseTextSize
             typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
             letterSpacing = 0.14f
         }
+        val maxBoxW = (w - margin * 2f).coerceAtLeast(60f)
+        fitTextToMaxWidth(textPaint, label, (maxBoxW - baseTextSize * 1.7f).coerceAtLeast(24f), minTextSize = 6.5f)
+        val textSize = textPaint.textSize
         val textW = textPaint.measureText(label)
-        val padH = (textSize * 0.85f).coerceAtLeast(10f)
-        val padV = (textSize * 0.55f).coerceAtLeast(6f)
-        val boxW = textW + padH * 2f
+        val padH = (textSize * 0.85f).coerceAtLeast(8f)
+        val padV = (textSize * 0.55f).coerceAtLeast(5f)
+        val boxW = (textW + padH * 2f).coerceAtMost(maxBoxW)
         val boxH = textSize + padV * 2f
         val origin = anchorBoxOrigin(w, h, minDim, boxW, boxH, position)
         val outer = RectF(origin.first, origin.second, origin.first + boxW, origin.second + boxH)
@@ -480,24 +499,28 @@ object StampRenderer {
         scale: Float,
         tiltDegrees: Float
     ) {
-        val textSize = (minDim * 0.027f * scale).coerceAtLeast(10f)
+        val baseTextSize = (minDim * 0.027f * scale).coerceAtLeast(10f)
+        val margin = (minDim * 0.042f).coerceAtLeast(10f)
         val accentRgb = if (colorPreset == StampInkColor.WHITE) Color.rgb(0, 229, 255) else colorPreset.argb
         val ink = withAlpha(colorPreset.argb, alphaInt)
         val accentInk = withAlpha(accentRgb, alphaInt)
 
         val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = ink
-            this.textSize = textSize
+            this.textSize = baseTextSize
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
             letterSpacing = 0.08f
         }
+        val maxPillW = (w - margin * 2f).coerceAtLeast(60f)
+        fitTextToMaxWidth(textPaint, label, (maxPillW - baseTextSize * 3.1f).coerceAtLeast(24f), minTextSize = 6.5f)
+        val textSize = textPaint.textSize
         val textW = textPaint.measureText(label)
-        val padH = (textSize * 0.72f).coerceAtLeast(8f)
-        val padV = (textSize * 0.46f).coerceAtLeast(5f)
-        val badgeR = (textSize * 0.48f).coerceAtLeast(5f)
+        val padH = (textSize * 0.72f).coerceAtLeast(6f)
+        val padV = (textSize * 0.46f).coerceAtLeast(4f)
+        val badgeR = (textSize * 0.48f).coerceAtLeast(4f)
         val gap = badgeR * 0.75f
 
-        val pillW = padH + badgeR * 2f + gap + textW + padH
+        val pillW = (padH + badgeR * 2f + gap + textW + padH).coerceAtMost(maxPillW)
         val pillH = textSize + padV * 2f
         val origin = anchorBoxOrigin(w, h, minDim, pillW, pillH, position)
         val rect = RectF(origin.first, origin.second, origin.first + pillW, origin.second + pillH)
@@ -574,6 +597,18 @@ object StampRenderer {
             StampPosition.BOTTOM_LEFT, StampPosition.BOTTOM_CENTER, StampPosition.BOTTOM_RIGHT -> maxY
         }
         return x to y
+    }
+
+    private fun fitTextToMaxWidth(
+        paint: Paint,
+        text: String,
+        maxTextWidth: Float,
+        minTextSize: Float
+    ) {
+        val measured = paint.measureText(text)
+        if (measured > maxTextWidth && measured > 1f) {
+            paint.textSize = (paint.textSize * (maxTextWidth / measured)).coerceAtLeast(minTextSize)
+        }
     }
 
     private fun withAlpha(argb: Int, alpha: Int): Int {
