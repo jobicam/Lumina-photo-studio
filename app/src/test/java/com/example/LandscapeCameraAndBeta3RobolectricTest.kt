@@ -114,11 +114,48 @@ class LandscapeCameraAndBeta3RobolectricTest {
         composeTestRule.onNodeWithTag("toggle_camera_filters_button").assertIsDisplayed()
         composeTestRule.onNodeWithTag("toggle_camera_stamp_button").assertIsDisplayed()
 
+        composeTestRule.onNodeWithTag("camera_zoom_bar").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("camera_live_filter_strip").assertIsDisplayed()
+
         composeTestRule.onNodeWithTag("toggle_camera_pro_button").performClick()
         composeTestRule.onNodeWithTag("camera_pro_drawer").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("camera_zoom_bar").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("camera_live_filter_strip").assertDoesNotExist()
 
         composeTestRule.onNodeWithTag("toggle_camera_stamp_button").performClick()
         composeTestRule.onNodeWithTag("camera_stamp_drawer").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("camera_zoom_bar").assertDoesNotExist()
+
+        composeTestRule.onNodeWithTag("toggle_camera_stamp_button").performClick()
+        composeTestRule.onNodeWithTag("camera_zoom_bar").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("camera_live_filter_strip").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w400dp-h800dp-port")
+    fun cameraCaptureView_portraitLayout_displaysTopBarAndBottomDockCleanly() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        Shadows.shadowOf(app).grantPermissions(Manifest.permission.CAMERA)
+
+        composeTestRule.setContent {
+            LuminaTheme {
+                CameraCaptureView(
+                    lang = AppLanguage.ENGLISH,
+                    onPhotoCaptured = { _, _, _, _ -> },
+                    onOpenGallery = {},
+                    onClose = {}
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithTag("camera_capture_screen").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("camera_landscape_left_rail").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("camera_landscape_right_rail").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("close_camera_button").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("camera_shutter_button").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("camera_zoom_bar").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("camera_live_filter_strip").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("toggle_camera_stamp_button").assertIsDisplayed()
     }
 
     @Test

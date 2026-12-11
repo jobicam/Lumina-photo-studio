@@ -98,6 +98,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -156,13 +157,13 @@ fun PhotoEditorScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val lang = uiState.settings.appLanguage
-    var showPhotoPicker by remember { mutableStateOf(false) }
-    var showCamera by remember { mutableStateOf(false) }
-    var showWhatsNew by remember { mutableStateOf(false) }
-    var showSavePresetDialog by remember { mutableStateOf(false) }
-    var showReorderTabsModal by remember { mutableStateOf(false) }
-    var showSmartEnhanceSheet by remember { mutableStateOf(false) }
-    var showSaveProjectDialog by remember { mutableStateOf(false) }
+    var showPhotoPicker by rememberSaveable { mutableStateOf(false) }
+    var showCamera by rememberSaveable { mutableStateOf(false) }
+    var showWhatsNew by rememberSaveable { mutableStateOf(false) }
+    var showSavePresetDialog by rememberSaveable { mutableStateOf(false) }
+    var showReorderTabsModal by rememberSaveable { mutableStateOf(false) }
+    var showSmartEnhanceSheet by rememberSaveable { mutableStateOf(false) }
+    var showSaveProjectDialog by rememberSaveable { mutableStateOf(false) }
     val orderedTabs = remember(uiState.settings.editorTabOrder) {
         com.example.model.UserSettings.normalizeTabOrder(uiState.settings.editorTabOrder)
     }
@@ -235,16 +236,23 @@ fun PhotoEditorScreen(
         }
     }
 
-    Box(
+    androidx.compose.foundation.layout.BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .background(StudioBackground)
-            .windowInsetsPadding(
-                WindowInsets.statusBars
-                    .union(WindowInsets.displayCutout)
-                    .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
-            )
     ) {
+        val isCompactLandscape = maxWidth > maxHeight && maxHeight < 540.dp
+        val maxLandscapeDrawerHeight = (maxHeight * 0.42f).coerceIn(136.dp, 260.dp)
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(
+                    WindowInsets.statusBars
+                        .union(WindowInsets.displayCutout)
+                        .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+                )
+        ) {
         val isCropMode = uiState.activeTab == EditorTab.CROP
         val cropSourceBmp = uiState.workingBitmap ?: uiState.displayBitmap
         val lockedCropRatio = cropSourceBmp?.let { bmp ->
@@ -267,7 +275,8 @@ fun PhotoEditorScreen(
         val dockReservedBottom by animateDpAsState(
             targetValue = when {
                 uiState.isZenFocusMode -> 16.dp
-                uiState.isToolDockCollapsed -> 82.dp
+                uiState.isToolDockCollapsed -> if (isCompactLandscape) 68.dp else 82.dp
+                isCompactLandscape -> maxLandscapeDrawerHeight + 68.dp
                 else -> 252.dp
             },
             animationSpec = StudioMotion.PanelHeightSpring,
@@ -719,7 +728,7 @@ fun PhotoEditorScreen(
                         )
                     }
 
-                    val targetDrawerHeight = if (uiState.isToolDockCollapsed) {
+                    val rawDrawerHeight = if (uiState.isToolDockCollapsed) {
                         0.dp
                     } else {
                         when (uiState.activeTab) {
@@ -739,6 +748,11 @@ fun PhotoEditorScreen(
                                 else -> 208.dp
                             }
                         }
+                    }
+                    val targetDrawerHeight = if (isCompactLandscape && !uiState.isToolDockCollapsed) {
+                        minOf(rawDrawerHeight, maxLandscapeDrawerHeight)
+                    } else {
+                        rawDrawerHeight
                     }
                     val drawerHeight by animateDpAsState(
                         targetValue = targetDrawerHeight,
@@ -1115,8 +1129,12 @@ fun PhotoEditorScreen(
             )
         }
 
-        // CameraX Live Capture View
-        if (showCamera) {
+        // CameraX Live Capture View (full-bleed edge-to-edge outside Editor safe-area wrapper)
+        AnimatedVisibility(
+            visible = showCamera,
+            enter = fadeIn(tween(180)),
+            exit = fadeOut(tween(150))
+        ) {
             CameraCaptureView(
                 onPhotoCaptured = { bitmap, preset, intensity, stamp ->
                     viewModel.loadCapturedBitmap(bitmap, preset, intensity, stamp)
@@ -1237,38 +1255,6 @@ fun PhotoEditorScreen(
             )
         }
 
-        // Smart Enhance Sheet (Offline Scene & Subject Tools)
-        if (showSmartEnhanceSheet) {
-            SmartEnhanceSheet(
-                smartEnhance = uiState.smartEnhance,
-                lang = lang,
-                hapticFeedback = uiState.settings.hapticFeedback,
-                onSelectMode = { viewModel.applySmartEnhanceMode(it) },
-                onSubjectPopChanged = { viewModel.setSubjectPop(it) },
-                onSubjectSmoothChanged = { viewModel.setSubjectSmooth(it) },
-                onEditFinished = { viewModel.finishContinuousEdit() },
-                onDismiss = { showSmartEnhanceSheet = false }
-            )
-        }
-
-        // Save Editable Project Dialog
-        if (showSaveProjectDialog) {
-            val defaultProjectName = uiState.currentProjectTitle.ifBlank {
-                "${AppStrings.sessionSourceLabel(uiState.sessionSource, lang)} Project"
-            }
-            SaveProjectDialog(
-                dialogTitle = AppStrings.saveProjectDialogTitle(lang),
-                initialTitle = defaultProjectName,
-                confirmLabel = AppStrings.save(lang),
-                lang = lang,
-                onConfirm = { title ->
-                    showSaveProjectDialog = false
-                    viewModel.saveCurrentProject(title)
-                },
-                onDismiss = { showSaveProjectDialog = false }
-            )
-        }
-
         // Batch Filter & Watermark Export Modal
         if (uiState.showBatchExportModal) {
             BatchExportModal(
@@ -1300,6 +1286,7 @@ fun PhotoEditorScreen(
                 },
                 onDismiss = { viewModel.closeSaveSuccessModal() }
             )
+        }
         }
     }
 }

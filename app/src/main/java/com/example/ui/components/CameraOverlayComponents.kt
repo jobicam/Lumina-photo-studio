@@ -608,11 +608,17 @@ fun CameraProControlDrawer(
                         text = AppStrings.cameraRatioTitle(lang),
                         color = TextPrimary,
                         fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1
                     )
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Spacer(modifier = Modifier.width(8.dp))
+
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     CameraAspectRatio.values().forEach { ratio ->
                         val selected = ratio == aspectRatio
                         ProOptionChip(
@@ -644,11 +650,17 @@ fun CameraProControlDrawer(
                         text = AppStrings.cameraTimerTitle(lang),
                         color = TextPrimary,
                         fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1
                     )
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Spacer(modifier = Modifier.width(8.dp))
+
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     CameraTimerMode.values().forEach { mode ->
                         val selected = mode == timerMode
                         ProOptionChip(
@@ -1113,7 +1125,10 @@ fun CameraShotOnStampDrawer(
 
                 Spacer(modifier = Modifier.width(8.dp))
 
-                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
                     cornerPositions.forEach { pos ->
                         ProOptionChip(
                             label = pos.shortCode,

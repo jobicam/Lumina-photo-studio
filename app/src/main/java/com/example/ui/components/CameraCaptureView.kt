@@ -107,6 +107,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -170,6 +171,43 @@ private data class PendingCameraShot(
     val intensity: Float,
     val stamp: StudioStampState
 )
+
+private val StudioStampSaver = listSaver<StudioStampState, Any?>(
+    save = {
+        listOf(
+            it.style.name,
+            it.label,
+            it.position.name,
+            it.color.name,
+            it.includeDate
+        )
+    },
+    restore = { saved ->
+        StudioStampState(
+            style = StudioStampStyle.values().firstOrNull { it.name == saved.getOrNull(0) as? String }
+                ?: StudioStampStyle.NONE,
+            label = (saved.getOrNull(1) as? String) ?: StudioStampState.DEFAULT_STAMP_LABEL,
+            position = com.example.model.StampPosition.values().firstOrNull { it.name == saved.getOrNull(2) as? String }
+                ?: com.example.model.StampPosition.BOTTOM_LEFT,
+            color = com.example.model.StampInkColor.values().firstOrNull { it.name == saved.getOrNull(3) as? String }
+                ?: com.example.model.StampInkColor.WHITE,
+            includeDate = (saved.getOrNull(4) as? Boolean) ?: true
+        )
+    }
+)
+
+private fun resolveDisplayRotation(
+    context: Context,
+    previewView: PreviewView,
+    isLandscapeConfig: Boolean
+): Int {
+    previewView.display?.rotation?.let { return it }
+    val defaultDisplayRotation = runCatching {
+        ContextCompat.getDisplayOrDefault(context).rotation
+    }.getOrNull()
+    if (defaultDisplayRotation != null) return defaultDisplayRotation
+    return if (isLandscapeConfig) Surface.ROTATION_90 else Surface.ROTATION_0
+}
 
 @Composable
 fun CameraCaptureView(
@@ -304,9 +342,9 @@ fun CameraCaptureView(
     var viewfinderSize by remember { mutableStateOf(IntSize.Zero) }
 
     // Pro Controls & Shot-On Stamp State
-    var showProDrawer by remember { mutableStateOf(false) }
-    var showStampDrawer by remember { mutableStateOf(false) }
-    var cameraStamp by remember(defaultCameraStamp, context) {
+    var showProDrawer by rememberSaveable { mutableStateOf(false) }
+    var showStampDrawer by rememberSaveable { mutableStateOf(false) }
+    var cameraStamp by rememberSaveable(defaultCameraStamp, stateSaver = StudioStampSaver) {
         mutableStateOf(
             defaultCameraStamp.copy(
                 label = StudioStampState.resolveCameraStampLabel(defaultCameraStamp.label, context)
@@ -320,12 +358,12 @@ fun CameraCaptureView(
     var quickReviewEnabled by rememberSaveable { mutableStateOf(false) }
 
     // Optical Zoom & Hardware Exposure State
-    var zoomRatio by remember { mutableFloatStateOf(1.0f) }
+    var zoomRatio by rememberSaveable { mutableFloatStateOf(1.0f) }
     var minZoomRatio by remember { mutableFloatStateOf(1.0f) }
     var maxZoomRatio by remember { mutableFloatStateOf(4.0f) }
     var hasFlashUnit by remember { mutableStateOf(false) }
     var exposureSupported by remember { mutableStateOf(false) }
-    var exposureIndex by remember { mutableIntStateOf(0) }
+    var exposureIndex by rememberSaveable(lensFacing) { mutableIntStateOf(0) }
     var exposureMin by remember { mutableIntStateOf(0) }
     var exposureMax by remember { mutableIntStateOf(0) }
     var exposureStep by remember { mutableFloatStateOf(0.33f) }
@@ -464,14 +502,22 @@ fun CameraCaptureView(
         runCatching { boundCamera?.cameraControl?.enableTorch(enableTorch) }
     }
 
-    // Keep CameraX targetRotation synchronized on display & sensor changes (including 180° flips & multi-window)
-    DisposableEffect(context, previewView) {
+    // Keep CameraX targetRotation synchronized on display, layout, attach & sensor changes (including 180° flips & multi-window)
+    DisposableEffect(context, previewView, isLandscapeConfig) {
+        val syncUseCaseRotation = {
+            val rotation = resolveDisplayRotation(context, previewView, isLandscapeConfig)
+            previewUseCase?.targetRotation = rotation
+            imageCapture?.targetRotation = rotation
+            imageAnalysisUseCase?.targetRotation = rotation
+        }
+
         val displayManager = context.getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager
         val displayListener = object : DisplayManager.DisplayListener {
             override fun onDisplayAdded(displayId: Int) = Unit
             override fun onDisplayRemoved(displayId: Int) = Unit
             override fun onDisplayChanged(displayId: Int) {
                 val viewDisplay = previewView.display
+                    ?: runCatching { ContextCompat.getDisplayOrDefault(context) }.getOrNull()
                 if (viewDisplay != null && viewDisplay.displayId == displayId) {
                     val rotation = viewDisplay.rotation
                     previewUseCase?.targetRotation = rotation
@@ -481,6 +527,16 @@ fun CameraCaptureView(
             }
         }
         runCatching { displayManager?.registerDisplayListener(displayListener, null) }
+
+        val attachListener = object : android.view.View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: android.view.View) = syncUseCaseRotation()
+            override fun onViewDetachedFromWindow(v: android.view.View) = Unit
+        }
+        val layoutListener = android.view.View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            syncUseCaseRotation()
+        }
+        previewView.addOnAttachStateChangeListener(attachListener)
+        previewView.addOnLayoutChangeListener(layoutListener)
 
         val orientationListener = object : OrientationEventListener(context) {
             override fun onOrientationChanged(orientation: Int) {
@@ -503,6 +559,8 @@ fun CameraCaptureView(
 
         onDispose {
             runCatching { displayManager?.unregisterDisplayListener(displayListener) }
+            previewView.removeOnAttachStateChangeListener(attachListener)
+            previewView.removeOnLayoutChangeListener(layoutListener)
             runCatching { orientationListener.disable() }
         }
     }
@@ -526,7 +584,7 @@ fun CameraCaptureView(
             try {
                 val cameraProvider = cameraProviderFuture.get()
                 activeProvider = cameraProvider
-                val initialRotation = previewView.display?.rotation ?: Surface.ROTATION_0
+                val initialRotation = resolveDisplayRotation(context, previewView, isLandscapeConfig)
 
                 val preview = Preview.Builder()
                     .setTargetRotation(initialRotation)
@@ -646,8 +704,9 @@ fun CameraCaptureView(
                 val zs = camera.cameraInfo.zoomState.value
                 minZoomRatio = zs?.minZoomRatio ?: 1.0f
                 maxZoomRatio = (zs?.maxZoomRatio ?: 4.0f).coerceAtLeast(minZoomRatio)
-                zoomRatio = 1.0f.coerceIn(minZoomRatio, maxZoomRatio)
-                camera.cameraControl.setZoomRatio(zoomRatio)
+                val restoredZoom = zoomRatio.coerceIn(minZoomRatio, maxZoomRatio)
+                zoomRatio = restoredZoom
+                camera.cameraControl.setZoomRatio(restoredZoom)
 
                 hasFlashUnit = camera.cameraInfo.hasFlashUnit()
                 val exp = camera.cameraInfo.exposureState
@@ -655,7 +714,11 @@ fun CameraCaptureView(
                 exposureMin = exp.exposureCompensationRange.lower
                 exposureMax = exp.exposureCompensationRange.upper
                 exposureStep = exp.exposureCompensationStep.toFloat()
-                exposureIndex = 0
+                val restoredExposure = exposureIndex.coerceIn(exposureMin, exposureMax)
+                exposureIndex = restoredExposure
+                if (exposureSupported && restoredExposure != 0) {
+                    camera.cameraControl.setExposureCompensationIndex(restoredExposure)
+                }
             } catch (e: Exception) {
                 e.printStackTrace()
             }
@@ -819,7 +882,7 @@ fun CameraCaptureView(
             .testTag("camera_capture_screen")
     ) {
         val isLandscape = maxWidth > maxHeight
-        val landscapeDrawerMaxH = (maxHeight - 72.dp).coerceAtLeast(180.dp)
+        val landscapeDrawerMaxH = (maxHeight - 62.dp).coerceAtLeast(160.dp)
 
         // 1. Hardware CameraX Preview + Live Filter Layer + Gesture Surface
         Box(
@@ -875,6 +938,12 @@ fun CameraCaptureView(
         ) {
             AndroidView(
                 factory = { previewView },
+                update = { view ->
+                    val rot = resolveDisplayRotation(context, view, isLandscapeConfig)
+                    previewUseCase?.targetRotation = rot
+                    imageCapture?.targetRotation = rot
+                    imageAnalysisUseCase?.targetRotation = rot
+                },
                 modifier = Modifier.fillMaxSize()
             )
 
@@ -1093,7 +1162,9 @@ fun CameraCaptureView(
                 }
             }
 
-            // Landscape Top-Center Status Pills (clear of left/right rails)
+            val showBottomControls = !showProDrawer && !showStampDrawer
+
+            // Landscape Top-Center Status Pills (clear of cutouts, nav bars, and side rails)
             CameraStatusPillsRow(
                 selectedPreset = selectedPreset,
                 aspectRatio = aspectRatio,
@@ -1105,10 +1176,11 @@ fun CameraCaptureView(
                     .align(Alignment.TopCenter)
                     .windowInsetsPadding(
                         WindowInsets.statusBars
+                            .union(WindowInsets.navigationBars)
                             .union(WindowInsets.displayCutout)
-                            .only(WindowInsetsSides.Top)
+                            .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
                     )
-                    .padding(start = 82.dp, end = 102.dp, top = 8.dp)
+                    .padding(start = 76.dp, end = 98.dp, top = 8.dp)
             )
 
             // Landscape Floating Pro & Shot-On Drawers inside center safe zone
@@ -1116,7 +1188,7 @@ fun CameraCaptureView(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .windowInsetsPadding(WindowInsets.safeDrawing)
-                    .padding(start = 82.dp, end = 102.dp, top = 46.dp, bottom = 10.dp),
+                    .padding(start = 76.dp, end = 98.dp, top = 46.dp, bottom = 10.dp),
                 contentAlignment = Alignment.TopCenter
             ) {
                 CameraProControlDrawer(
@@ -1157,28 +1229,31 @@ fun CameraCaptureView(
                 )
             }
 
-            // Landscape Center-Bottom Stack: Zoom Pills + Compact Filter Strip
+            // Landscape Center-Bottom Stack: Zoom Pills + Compact Filter Strip (yields to open drawers)
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .windowInsetsPadding(
-                        WindowInsets.navigationBars
+                        WindowInsets.statusBars
+                            .union(WindowInsets.navigationBars)
                             .union(WindowInsets.displayCutout)
-                            .only(WindowInsetsSides.Bottom)
+                            .only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
                     )
-                    .padding(start = 82.dp, end = 102.dp, bottom = 8.dp),
+                    .padding(start = 76.dp, end = 98.dp, bottom = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                CameraZoomPillBar(
-                    zoomRatio = zoomRatio,
-                    presets = zoomPresets,
-                    onSelectZoom = applyZoomRatio,
-                    modifier = Modifier.padding(bottom = if (showFilterStrip && !showProDrawer && !showStampDrawer) 6.dp else 4.dp)
-                )
+                if (showBottomControls) {
+                    CameraZoomPillBar(
+                        zoomRatio = zoomRatio,
+                        presets = zoomPresets,
+                        onSelectZoom = applyZoomRatio,
+                        modifier = Modifier.padding(bottom = if (showFilterStrip) 6.dp else 4.dp)
+                    )
+                }
 
                 CameraLiveFilterStrip(
-                    visible = showFilterStrip && !showProDrawer && !showStampDrawer,
+                    visible = showFilterStrip && showBottomControls,
                     compact = true,
                     selectedPreset = selectedPreset,
                     filterIntensity = filterIntensity,

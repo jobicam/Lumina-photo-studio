@@ -52,6 +52,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -104,8 +105,8 @@ fun IntroLoadingScreen(
     val latestOnFinished by rememberUpdatedState(onFinished)
     val latestReady by rememberUpdatedState(isWorkspaceReady)
 
-    var targetProgress by remember { mutableFloatStateOf(0.14f) }
-    var entranceTriggered by remember { mutableStateOf(false) }
+    var targetProgress by rememberSaveable { mutableFloatStateOf(0.14f) }
+    var entranceTriggered by rememberSaveable { mutableStateOf(false) }
 
     val animatedProgress by animateFloatAsState(
         targetValue = targetProgress,
@@ -126,15 +127,21 @@ fun IntroLoadingScreen(
     LaunchedEffect(autoDismiss, durationMs) {
         entranceTriggered = true
         if (!autoDismiss) {
-            targetProgress = 0.68f
+            if (targetProgress < 0.68f) {
+                targetProgress = 0.68f
+            }
             return@LaunchedEffect
         }
         val step1Ms = (durationMs * 0.30f).toLong().coerceAtLeast(160L)
         val step2Ms = (durationMs * 0.42f).toLong().coerceAtLeast(220L)
-        delay(step1Ms)
-        targetProgress = 0.52f
-        delay(step2Ms)
-        targetProgress = 0.86f
+        if (targetProgress < 0.52f) {
+            delay(step1Ms)
+            targetProgress = 0.52f
+        }
+        if (targetProgress < 0.86f) {
+            delay(step2Ms)
+            targetProgress = 0.86f
+        }
 
         var waitedMs = 0L
         while (!latestReady && waitedMs < 900L) {
@@ -182,11 +189,12 @@ fun IntroLoadingScreen(
         val isLandscape = maxWidth > maxHeight
 
         if (isLandscape) {
+            val adaptiveEmblemSize = (maxHeight * 0.42f).coerceIn(96.dp, 136.dp)
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 24.dp, vertical = 14.dp),
+                    .padding(horizontal = 24.dp, vertical = 10.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Row(
@@ -194,11 +202,11 @@ fun IntroLoadingScreen(
                         .fillMaxWidth()
                         .widthIn(max = 760.dp)
                         .graphicsLayer { alpha = contentAlpha },
-                    horizontalArrangement = Arrangement.spacedBy(28.dp),
+                    horizontalArrangement = Arrangement.spacedBy(24.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     IntroLensEmblem(
-                        emblemSize = 128.dp,
+                        emblemSize = adaptiveEmblemSize,
                         modifier = Modifier.graphicsLayer {
                             scaleX = emblemScale
                             scaleY = emblemScale
@@ -207,7 +215,7 @@ fun IntroLoadingScreen(
 
                     Column(
                         modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         IntroBrandHeader(lang = lang, centered = false)
                         IntroProgressSection(

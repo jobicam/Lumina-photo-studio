@@ -81,6 +81,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -138,9 +139,9 @@ fun HomeScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val lang = uiState.settings.appLanguage
-    var showCamera by remember { mutableStateOf(false) }
-    var showWhatsNew by remember { mutableStateOf(false) }
-    var showSaveProjectDialog by remember { mutableStateOf(false) }
+    var showCamera by rememberSaveable { mutableStateOf(false) }
+    var showWhatsNew by rememberSaveable { mutableStateOf(false) }
+    var showSaveProjectDialog by rememberSaveable { mutableStateOf(false) }
 
     // Automatically show What's New modal whenever the app is updated to a new version or build
     androidx.compose.runtime.LaunchedEffect(Unit) {
@@ -252,12 +253,16 @@ fun HomeScreen(
                     radius = size.width * 0.58f
                 )
             }
-            .windowInsetsPadding(
-                WindowInsets.statusBars
-                    .union(WindowInsets.displayCutout)
-                    .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
-            )
     ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(
+                    WindowInsets.statusBars
+                        .union(WindowInsets.displayCutout)
+                        .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+                )
+        ) {
         Column(
             modifier = Modifier
                 .align(Alignment.TopCenter)
@@ -838,9 +843,14 @@ fun HomeScreen(
             )
         }
         }
+        }
 
-        // Live Camera Capture Fullscreen View
-        if (showCamera) {
+        // Live Camera Capture Fullscreen View (full-bleed outside Home safe-area wrapper)
+        androidx.compose.animation.AnimatedVisibility(
+            visible = showCamera,
+            enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(180)),
+            exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(150))
+        ) {
             CameraCaptureView(
                 onPhotoCaptured = { bitmap, preset, intensity, stamp ->
                     viewModel.loadCapturedBitmap(bitmap, preset, intensity, stamp)
