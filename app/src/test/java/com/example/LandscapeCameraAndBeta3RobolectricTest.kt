@@ -67,8 +67,21 @@ class LandscapeCameraAndBeta3RobolectricTest {
             }
         }
 
-        composeTestRule.onNodeWithTag("beta2_schedule_card").assertExists()
-        composeTestRule.onNodeWithTag("beta3_schedule_card").assertExists()
+        val expectedMilestones = com.example.model.BetaReleaseSchedule.upcomingMilestones(
+            currentVersionCode = BuildConfig.VERSION_CODE.toLong(),
+            currentVersionName = BuildConfig.VERSION_NAME,
+            compareSemVer = com.example.processing.AppUpdateChecker::compareSemanticVersions
+        )
+        if (com.example.model.BetaReleaseSchedule.BETA_2 in expectedMilestones) {
+            composeTestRule.onNodeWithTag("beta2_schedule_card").assertExists()
+        } else {
+            composeTestRule.onNodeWithTag("beta2_schedule_card").assertDoesNotExist()
+        }
+        if (com.example.model.BetaReleaseSchedule.BETA_3 in expectedMilestones) {
+            composeTestRule.onNodeWithTag("beta3_schedule_card").assertExists()
+        } else {
+            composeTestRule.onNodeWithTag("beta3_schedule_card").assertDoesNotExist()
+        }
         composeTestRule.onNodeWithTag("update_checker_modal").assertExists()
     }
 

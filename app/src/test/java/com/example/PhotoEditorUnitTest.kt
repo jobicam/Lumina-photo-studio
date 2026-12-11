@@ -271,7 +271,7 @@ class PhotoEditorUnitTest {
         assertTrue(com.example.util.AppStrings.skinSmoothBannerTitle(km).isNotBlank())
         assertTrue(com.example.util.AppStrings.skinSmoothBannerDesc(en).isNotBlank())
         assertTrue(com.example.util.AppStrings.skinSmoothBannerDesc(km).isNotBlank())
-        assertTrue(com.example.util.AppStrings.studioCapabilities(en).contains("3.0.0-beta.1"))
+        assertTrue(com.example.util.AppStrings.studioCapabilities(en).contains(com.example.BuildConfig.VERSION_NAME))
         assertTrue(com.example.util.AppStrings.zoomIn(en).isNotBlank())
         assertTrue(com.example.util.AppStrings.zoomIn(km).isNotBlank())
         assertTrue(com.example.util.AppStrings.zoomOut(en).isNotBlank())
@@ -1023,7 +1023,7 @@ class PhotoEditorUnitTest {
         assertTrue(com.example.util.AppStrings.curvesResetAllLabel(km).isNotBlank())
         assertTrue(com.example.util.AppStrings.statusAllCurvesReset(en).isNotBlank())
         assertTrue(com.example.util.AppStrings.statusAllCurvesReset(km).isNotBlank())
-        assertTrue(com.example.util.AppStrings.studioCapabilities(en).contains("3.0.0-beta.1"))
+        assertTrue(com.example.util.AppStrings.studioCapabilities(en).contains(com.example.BuildConfig.VERSION_NAME))
     }
 
     @Test

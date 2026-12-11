@@ -60,18 +60,38 @@ jobs:
         run: |
           echo "scheduled_beta2=false" >> "$GITHUB_OUTPUT"
           echo "scheduled_beta=false" >> "$GITHUB_OUTPUT"
+          TODAY_UTC=$(date -u +%Y-%m-%d)
+
+          emit_scheduled_beta() {
+            local ver_name="$1"
+            local ver_code="$2"
+            local notes="$3"
+            {
+              echo "should_release=true"
+              echo "scheduled_beta=true"
+              if [ "$ver_name" = "3.0.0-beta.2" ]; then
+                echo "scheduled_beta2=true"
+              fi
+              echo "scheduled_version_name=$ver_name"
+              echo "scheduled_version_code=$ver_code"
+              echo "scheduled_release_notes=$notes"
+            } >> "$GITHUB_OUTPUT"
+          }
+
+          BETA2_NOTES="Major Update 3.0 Beta 2 (v3.0.0-beta.2 — Dec 11, 2026): Pre-release SemVer update channel support, Studio UI 3.0 Darkroom & Batch Export polish, and stability fixes for Smart Enhance & Projects Library."
+          BETA3_NOTES="Major Update 3.0 Beta 3 (v3.0.0-beta.3 — Dec 26, 2026): Intro First Loading Screen on launch, Android 17 adaptive multi-window compliance, and Landscape Camera Studio UI/UX fixes."
+
           if [ "${{ github.event_name }}" = "schedule" ]; then
-            TODAY_UTC=$(date -u +%Y-%m-%d)
             if [ "$TODAY_UTC" = "2026-12-11" ]; then
               TARGET_TAG="v3.0.0-beta.2"
               TARGET_VER_NAME="3.0.0-beta.2"
               TARGET_VER_CODE="25"
-              TARGET_NOTES="Major Update 3.0 Beta 2 (v3.0.0-beta.2 — Dec 11, 2026): Pre-release SemVer update channel support, Studio UI 3.0 Darkroom & Batch Export polish, and stability fixes for Smart Enhance & Projects Library."
+              TARGET_NOTES="$BETA2_NOTES"
             elif [ "$TODAY_UTC" = "2026-12-26" ]; then
               TARGET_TAG="v3.0.0-beta.3"
               TARGET_VER_NAME="3.0.0-beta.3"
               TARGET_VER_CODE="26"
-              TARGET_NOTES="Major Update 3.0 Beta 3 (v3.0.0-beta.3 — Dec 26, 2026): Intro First Loading Screen on launch, Android 17 adaptive multi-window compliance, and Landscape Camera Studio UI/UX fixes."
+              TARGET_NOTES="$BETA3_NOTES"
             else
               echo "Skipping scheduled beta check: UTC date is $TODAY_UTC (targets 2026-12-11 and 2026-12-26)."
               echo "should_release=false" >> "$GITHUB_OUTPUT"
@@ -83,21 +103,29 @@ jobs:
               exit 0
             fi
             echo "Triggering scheduled release ($TARGET_TAG) for $TODAY_UTC."
-            {
-              echo "should_release=true"
-              echo "scheduled_beta=true"
-              if [ "$TARGET_VER_NAME" = "3.0.0-beta.2" ]; then
-                echo "scheduled_beta2=true"
-              fi
-              echo "scheduled_version_name=$TARGET_VER_NAME"
-              echo "scheduled_version_code=$TARGET_VER_CODE"
-              echo "scheduled_release_notes=$TARGET_NOTES"
-            } >> "$GITHUB_OUTPUT"
+            emit_scheduled_beta "$TARGET_VER_NAME" "$TARGET_VER_CODE" "$TARGET_NOTES"
             exit 0
           fi
 
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ "${{ github.ref_type }}" = "tag" ]; then
-            echo "Triggering release: event=${{ github.event_name }}, ref_type=${{ github.ref_type }}, ref=${{ github.ref_name }}"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            RAW_TAG=$(echo "${{ github.event.inputs.tag }}" | tr -d '[:space:]')
+            DISPATCH_TAG=""
+            if [ -n "$RAW_TAG" ]; then
+              DISPATCH_TAG="v${RAW_TAG#[vV]}"
+            fi
+            echo "Triggering manual release: tag=$DISPATCH_TAG"
+            if [ "$DISPATCH_TAG" = "v3.0.0-beta.2" ]; then
+              emit_scheduled_beta "3.0.0-beta.2" "25" "$BETA2_NOTES"
+            elif [ "$DISPATCH_TAG" = "v3.0.0-beta.3" ]; then
+              emit_scheduled_beta "3.0.0-beta.3" "26" "$BETA3_NOTES"
+            else
+              echo "should_release=true" >> "$GITHUB_OUTPUT"
+            fi
+            exit 0
+          fi
+
+          if [ "${{ github.ref_type }}" = "tag" ]; then
+            echo "Triggering release: ref_type=tag, ref=${{ github.ref_name }}"
             echo "should_release=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -106,6 +134,18 @@ jobs:
           TAG_NAME=""
           if [ -n "$VER_NAME" ]; then
             TAG_NAME="v${VER_NAME#[vV]}"
+          fi
+
+          if [ "$TODAY_UTC" = "2026-12-11" ] && [ "$TAG_NAME" = "v3.0.0-beta.1" ] && ! gh release view "v3.0.0-beta.2" >/dev/null 2>&1; then
+            echo "Catching up scheduled Beta 2 release (v3.0.0-beta.2) on push for $TODAY_UTC."
+            emit_scheduled_beta "3.0.0-beta.2" "25" "$BETA2_NOTES"
+            exit 0
+          fi
+
+          if [ "$TODAY_UTC" = "2026-12-26" ] && [ "$TAG_NAME" != "v3.0.0-beta.3" ] && ! gh release view "v3.0.0-beta.3" >/dev/null 2>&1; then
+            echo "Catching up scheduled Beta 3 release (v3.0.0-beta.3) on push for $TODAY_UTC."
+            emit_scheduled_beta "3.0.0-beta.3" "26" "$BETA3_NOTES"
+            exit 0
           fi
 
           BEFORE="${{ github.event.before }}"

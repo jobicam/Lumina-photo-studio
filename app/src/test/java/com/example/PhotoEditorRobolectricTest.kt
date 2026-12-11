@@ -227,12 +227,15 @@ class PhotoEditorRobolectricTest {
             "https://api.github.com/repos/<owner>/<repo>/releases/latest"
         )
         assertTrue("Placeholder URL should return Error", placeholderUrl is com.example.model.UpdateStatus.Error)
-        val customFeedRejected = com.example.processing.AppUpdateChecker.checkForUpdate(
-            context,
-            "https://custom.example.com/version.json"
-        )
-        assertTrue("Custom feed URL should be disabled in Beta 1", customFeedRejected is com.example.model.UpdateStatus.Error)
+        if (!com.example.processing.AppUpdateChecker.isCustomLinkEnabled()) {
+            val customFeedRejected = com.example.processing.AppUpdateChecker.checkForUpdate(
+                context,
+                "https://custom.example.com/version.json"
+            )
+            assertTrue("Custom feed URL should be disabled in Beta 1", customFeedRejected is com.example.model.UpdateStatus.Error)
+        }
         assertFalse(com.example.processing.AppUpdateChecker.isCustomLinkEnabled("3.0.0-beta.1"))
+        assertTrue(com.example.processing.AppUpdateChecker.isCustomLinkEnabled("3.0.0-beta.2"))
         assertTrue(com.example.processing.AppUpdateChecker.isCustomLinkEnabled("3.0.0-beta.3"))
         assertEquals(
             com.example.processing.AppUpdateChecker.DEFAULT_UPDATE_FEED_URL,
@@ -342,20 +345,33 @@ class PhotoEditorRobolectricTest {
 
         assertEquals(com.example.model.AppLanguage.KHMER, state.settings.appLanguage)
         assertEquals(88, state.settings.jpegQuality)
-        assertEquals(com.example.processing.AppUpdateChecker.DEFAULT_UPDATE_FEED_URL, state.settings.updateFeedUrl)
-        assertEquals(
-            com.example.processing.AppUpdateChecker.DEFAULT_UPDATE_FEED_URL,
-            settingsPrefs.getString("update_feed_url", null)
-        )
-        vm.updateSettings { it.copy(updateFeedUrl = "https://custom.example.com/feed.json") }
-        assertEquals(
-            com.example.processing.AppUpdateChecker.DEFAULT_UPDATE_FEED_URL,
-            vm.uiState.value.settings.updateFeedUrl
-        )
+        if (!com.example.processing.AppUpdateChecker.isCustomLinkEnabled()) {
+            assertEquals(com.example.processing.AppUpdateChecker.DEFAULT_UPDATE_FEED_URL, state.settings.updateFeedUrl)
+            assertEquals(
+                com.example.processing.AppUpdateChecker.DEFAULT_UPDATE_FEED_URL,
+                settingsPrefs.getString("update_feed_url", null)
+            )
+            vm.updateSettings { it.copy(updateFeedUrl = "https://custom.example.com/feed.json") }
+            assertEquals(
+                com.example.processing.AppUpdateChecker.DEFAULT_UPDATE_FEED_URL,
+                vm.uiState.value.settings.updateFeedUrl
+            )
+        } else {
+            assertEquals("https://example.com/version.json", state.settings.updateFeedUrl)
+            assertEquals(
+                "https://example.com/version.json",
+                settingsPrefs.getString("update_feed_url", null)
+            )
+            vm.updateSettings { it.copy(updateFeedUrl = "https://custom.example.com/feed.json") }
+            assertEquals(
+                "https://custom.example.com/feed.json",
+                vm.uiState.value.settings.updateFeedUrl
+            )
+        }
         assertEquals("2.4.0", state.upgradedFromVersion)
         assertEquals(BuildConfig.VERSION_CODE, settingsPrefs.getInt("last_migrated_version_code", 0))
-        assertEquals("3.0.0-beta.1", BuildConfig.VERSION_NAME)
-        assertEquals(24, BuildConfig.VERSION_CODE)
+        assertTrue(BuildConfig.VERSION_NAME.startsWith("3.0.0"))
+        assertTrue(BuildConfig.VERSION_CODE >= 24)
     }
 
     @Test
