@@ -346,4 +346,69 @@ class LandscapeCameraAndBeta3RobolectricTest {
             )
         }
     }
+
+    @Test
+    fun cameraRotation_preservesCameraAndRouteWithoutReturningHome() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        Shadows.shadowOf(app).grantPermissions(Manifest.permission.CAMERA)
+
+        // Verify MainActivity declares full rotation & multi-window configChanges so rotation won't destroy it
+        val activityInfo = app.packageManager.getActivityInfo(
+            android.content.ComponentName(app, MainActivity::class.java),
+            0
+        )
+        val requiredFlags = android.content.pm.ActivityInfo.CONFIG_ORIENTATION or
+            android.content.pm.ActivityInfo.CONFIG_SCREEN_SIZE or
+            android.content.pm.ActivityInfo.CONFIG_SMALLEST_SCREEN_SIZE or
+            android.content.pm.ActivityInfo.CONFIG_SCREEN_LAYOUT or
+            android.content.pm.ActivityInfo.CONFIG_DENSITY or
+            android.content.pm.ActivityInfo.CONFIG_NAVIGATION
+        assertTrue((activityInfo.configChanges and requiredFlags) == requiredFlags)
+
+        // Verify ViewModel retains intro completion, editor route, and open camera across rotation/recreation
+        val vm = com.example.viewmodel.PhotoEditorViewModel(app)
+        vm.completeIntro()
+        vm.navigateTo(com.example.viewmodel.AppScreen.EDITOR)
+        vm.openCamera()
+
+        assertTrue(vm.uiState.value.hasCompletedIntro)
+        assertTrue(vm.uiState.value.isCameraOpen)
+        assertTrue(vm.uiState.value.currentScreen == com.example.viewmodel.AppScreen.EDITOR)
+
+        // Simulate portrait -> landscape configuration change inside Compose UI
+        var orientationState by mutableStateOf(android.content.res.Configuration.ORIENTATION_PORTRAIT)
+        composeTestRule.setContent {
+            val baseConfig = androidx.compose.ui.platform.LocalConfiguration.current
+            val overrideConfig = android.content.res.Configuration(baseConfig).apply {
+                orientation = orientationState
+            }
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalConfiguration provides overrideConfig
+            ) {
+                LuminaTheme {
+                    if (vm.uiState.value.isCameraOpen) {
+                        CameraCaptureView(
+                            lang = AppLanguage.ENGLISH,
+                            onPhotoCaptured = { _, _, _, _ -> },
+                            onOpenGallery = {},
+                            onClose = { vm.closeCamera() }
+                        )
+                    }
+                }
+            }
+        }
+
+        composeTestRule.onNodeWithTag("camera_capture_screen").assertIsDisplayed()
+        orientationState = android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        composeTestRule.waitForIdle()
+
+        assertTrue(vm.uiState.value.isCameraOpen)
+        assertTrue(vm.uiState.value.currentScreen == com.example.viewmodel.AppScreen.EDITOR)
+        composeTestRule.onNodeWithTag("camera_capture_screen").assertIsDisplayed()
+
+        // Closing camera after rotation returns to Editor, NOT Home
+        vm.closeCamera()
+        assertTrue(!vm.uiState.value.isCameraOpen)
+        assertTrue(vm.uiState.value.currentScreen == com.example.viewmodel.AppScreen.EDITOR)
+    }
 }

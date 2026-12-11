@@ -1,10 +1,14 @@
 package com.example
 
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -46,7 +50,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,6 +65,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ui.HomeScreen
 import com.example.ui.PhotoEditorScreen
 import com.example.ui.SettingsScreen
+import com.example.ui.components.CameraCaptureView
 import com.example.ui.components.IntroLoadingScreen
 import com.example.ui.components.StudioMotion
 import com.example.ui.theme.AccentCyan
@@ -85,8 +89,15 @@ class MainActivity : ComponentActivity() {
         setContent {
             LuminaTheme {
                 val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-                var showIntroLoading by rememberSaveable { mutableStateOf(true) }
                 var visibleStatus by remember { mutableStateOf<String?>(null) }
+
+                val cameraGalleryLauncher = rememberLauncherForActivityResult(
+                    contract = ActivityResultContracts.PickVisualMedia()
+                ) { uri: Uri? ->
+                    if (uri != null) {
+                        viewModel.loadFromUri(uri)
+                    }
+                }
 
                 LaunchedEffect(uiState.statusMessage) {
                     val msg = uiState.statusMessage
@@ -100,7 +111,7 @@ class MainActivity : ComponentActivity() {
 
                 Box(modifier = Modifier.fillMaxSize()) {
                     Crossfade(
-                        targetState = showIntroLoading,
+                        targetState = !uiState.hasCompletedIntro,
                         animationSpec = tween(durationMillis = 320),
                         label = "intro_to_studio_crossfade"
                     ) { showingIntro ->
@@ -108,7 +119,7 @@ class MainActivity : ComponentActivity() {
                             IntroLoadingScreen(
                                 isWorkspaceReady = uiState.workingBitmap != null && uiState.availableLuts.isNotEmpty(),
                                 lang = uiState.settings.appLanguage,
-                                onFinished = { showIntroLoading = false },
+                                onFinished = { viewModel.completeIntro() },
                                 modifier = Modifier.fillMaxSize()
                             )
                         } else {
@@ -143,6 +154,41 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                         }
+                    }
+
+                    // Full-bleed Camera Studio hosted above screen navigation so rotations never pop back to Home
+                    AnimatedVisibility(
+                        visible = uiState.isCameraOpen,
+                        enter = fadeIn(tween(180)),
+                        exit = fadeOut(tween(150))
+                    ) {
+                        CameraCaptureView(
+                            onPhotoCaptured = { bitmap, preset, intensity, stamp ->
+                                viewModel.loadCapturedBitmap(bitmap, preset, intensity, stamp)
+                            },
+                            onClose = { viewModel.closeCamera() },
+                            defaultFrontCamera = uiState.settings.defaultFrontCamera,
+                            defaultMirrorFrontCamera = uiState.settings.mirrorFrontCamera,
+                            onMirrorFrontCameraChanged = { mirror ->
+                                viewModel.updateSettings { it.copy(mirrorFrontCamera = mirror) }
+                            },
+                            defaultCameraStamp = uiState.settings.cameraStamp,
+                            onCameraStampChanged = { stamp ->
+                                viewModel.updateSettings { it.copy(cameraStamp = stamp) }
+                            },
+                            onOpenGallery = {
+                                viewModel.closeCamera()
+                                if (uiState.currentScreen == AppScreen.EDITOR) {
+                                    viewModel.openEditorPhotoPicker()
+                                } else {
+                                    cameraGalleryLauncher.launch(
+                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                    )
+                                }
+                            },
+                            lang = uiState.settings.appLanguage,
+                            modifier = Modifier.fillMaxSize()
+                        )
                     }
 
                     StudioStatusBanner(

@@ -105,7 +105,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.BuildConfig
 import com.example.R
 import com.example.ui.components.BatchExportModal
-import com.example.ui.components.CameraCaptureView
 import com.example.ui.components.ProjectsLibrarySection
 import com.example.ui.components.SaveOptionsModal
 import com.example.ui.components.SaveProjectDialog
@@ -139,7 +138,6 @@ fun HomeScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val lang = uiState.settings.appLanguage
-    var showCamera by rememberSaveable { mutableStateOf(false) }
     var showWhatsNew by rememberSaveable { mutableStateOf(false) }
     var showSaveProjectDialog by rememberSaveable { mutableStateOf(false) }
 
@@ -472,7 +470,7 @@ fun HomeScreen(
                     subtitle = com.example.util.AppStrings.cameraSubtitle(lang),
                     icon = Icons.Default.PhotoCamera,
                     accentColor = AccentCyan,
-                    onClick = { showCamera = true },
+                    onClick = { viewModel.openCamera() },
                     modifier = Modifier
                         .weight(1f)
                         .testTag("home_camera_card")
@@ -843,38 +841,6 @@ fun HomeScreen(
             )
         }
         }
-        }
-
-        // Live Camera Capture Fullscreen View (full-bleed outside Home safe-area wrapper)
-        androidx.compose.animation.AnimatedVisibility(
-            visible = showCamera,
-            enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(180)),
-            exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(150))
-        ) {
-            CameraCaptureView(
-                onPhotoCaptured = { bitmap, preset, intensity, stamp ->
-                    viewModel.loadCapturedBitmap(bitmap, preset, intensity, stamp)
-                    showCamera = false
-                },
-                onClose = { showCamera = false },
-                defaultFrontCamera = uiState.settings.defaultFrontCamera,
-                defaultMirrorFrontCamera = uiState.settings.mirrorFrontCamera,
-                onMirrorFrontCameraChanged = { mirror ->
-                    viewModel.updateSettings { it.copy(mirrorFrontCamera = mirror) }
-                },
-                defaultCameraStamp = uiState.settings.cameraStamp,
-                onCameraStampChanged = { stamp ->
-                    viewModel.updateSettings { it.copy(cameraStamp = stamp) }
-                },
-                onOpenGallery = {
-                    showCamera = false
-                    photoPickerLauncher.launch(
-                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                    )
-                },
-                lang = lang,
-                modifier = Modifier.fillMaxSize()
-            )
         }
 
         // What's New Modal

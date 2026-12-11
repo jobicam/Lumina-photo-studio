@@ -203,7 +203,10 @@ data class EditorUiState(
     val batchExport: BatchExportState = BatchExportState(),
     val showBatchExportModal: Boolean = false,
     val isZenFocusMode: Boolean = false,
-    val isToolDockCollapsed: Boolean = false
+    val isToolDockCollapsed: Boolean = false,
+    val hasCompletedIntro: Boolean = false,
+    val isCameraOpen: Boolean = false,
+    val showEditorPhotoPicker: Boolean = false
 )
 
 class PhotoEditorViewModel(application: Application) : AndroidViewModel(application) {
@@ -410,6 +413,28 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
         } else if (screen == AppScreen.EDITOR && _uiState.value.activeTab == EditorTab.CURVES) {
             refreshCurvesHistogramIfNeeded()
         }
+    }
+
+    fun completeIntro() {
+        _uiState.update { state ->
+            if (state.hasCompletedIntro) state else state.copy(hasCompletedIntro = true)
+        }
+    }
+
+    fun openCamera() {
+        _uiState.update { it.copy(isCameraOpen = true, showEditorPhotoPicker = false) }
+    }
+
+    fun closeCamera() {
+        _uiState.update { it.copy(isCameraOpen = false) }
+    }
+
+    fun openEditorPhotoPicker() {
+        _uiState.update { it.copy(showEditorPhotoPicker = true) }
+    }
+
+    fun closeEditorPhotoPicker() {
+        _uiState.update { it.copy(showEditorPhotoPicker = false) }
     }
 
     fun updateSettings(update: (UserSettings) -> UserSettings) {
@@ -891,6 +916,8 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
                 isComparing = false,
                 canUndo = false,
                 canRedo = false,
+                isCameraOpen = false,
+                showEditorPhotoPicker = false,
                 currentScreen = if (autoNavigate) AppScreen.EDITOR else it.currentScreen,
                 statusMessage = if (autoNavigate) AppStrings.statusPhotoReady(lang) else null
             )
@@ -1783,6 +1810,8 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
                         canUndo = false,
                         canRedo = false,
                         isProcessing = false,
+                        isCameraOpen = false,
+                        showEditorPhotoPicker = false,
                         currentScreen = AppScreen.EDITOR,
                         statusMessage = AppStrings.statusProjectLoaded(project.title, lang)
                     )

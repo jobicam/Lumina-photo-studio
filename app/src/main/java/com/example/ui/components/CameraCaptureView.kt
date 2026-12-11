@@ -557,6 +557,8 @@ fun CameraCaptureView(
             }
         }
 
+        syncUseCaseRotation()
+
         onDispose {
             runCatching { displayManager?.unregisterDisplayListener(displayListener) }
             previewView.removeOnAttachStateChangeListener(attachListener)
@@ -565,8 +567,8 @@ fun CameraCaptureView(
         }
     }
 
-    // Bind CameraX Use Cases
-    DisposableEffect(lensFacing, lifecycleOwner, isLandscapeConfig) {
+    // Bind CameraX Use Cases (kept bound across rotations; targetRotation updates dynamically)
+    DisposableEffect(lensFacing, lifecycleOwner) {
         var activeProvider: ProcessCameraProvider? = null
         var disposed = false
         val analysisExecutor = Executors.newSingleThreadExecutor()

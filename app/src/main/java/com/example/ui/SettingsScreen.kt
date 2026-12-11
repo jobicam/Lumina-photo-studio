@@ -163,7 +163,7 @@ fun SettingsScreen(
         label = "settings_header_border"
     )
 
-    BackHandler {
+    BackHandler(enabled = !uiState.isCameraOpen) {
         viewModel.navigateTo(AppScreen.HOME)
     }
 

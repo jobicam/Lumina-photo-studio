@@ -157,8 +157,6 @@ fun PhotoEditorScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val lang = uiState.settings.appLanguage
-    var showPhotoPicker by rememberSaveable { mutableStateOf(false) }
-    var showCamera by rememberSaveable { mutableStateOf(false) }
     var showWhatsNew by rememberSaveable { mutableStateOf(false) }
     var showSavePresetDialog by rememberSaveable { mutableStateOf(false) }
     var showReorderTabsModal by rememberSaveable { mutableStateOf(false) }
@@ -228,7 +226,7 @@ fun PhotoEditorScreen(
     }
 
     // Intercept back button: exit Zen Focus Mode first if active, otherwise return to Home
-    BackHandler {
+    BackHandler(enabled = !uiState.isCameraOpen) {
         if (uiState.isZenFocusMode) {
             viewModel.setZenFocusMode(false)
         } else {
@@ -571,8 +569,8 @@ fun PhotoEditorScreen(
                 lang = lang,
                 onNavigateHome = { viewModel.navigateTo(AppScreen.HOME) },
                 onOpenSettings = { viewModel.navigateTo(AppScreen.SETTINGS) },
-                onOpenPicker = { showPhotoPicker = true },
-                onOpenCamera = { showCamera = true },
+                onOpenPicker = { viewModel.openEditorPhotoPicker() },
+                onOpenCamera = { viewModel.openCamera() },
                 onOpenSmartEnhance = { showSmartEnhanceSheet = true },
                 onSaveProject = { showSaveProjectDialog = true },
                 onOpenBatchExport = { viewModel.openBatchExportModal() },
@@ -1118,44 +1116,14 @@ fun PhotoEditorScreen(
         }
 
         // Photo Picker Modal
-        if (showPhotoPicker) {
+        if (uiState.showEditorPhotoPicker) {
             PhotoPickerModal(
                 lang = lang,
-                onDismiss = { showPhotoPicker = false },
-                onOpenCamera = { showCamera = true },
+                onDismiss = { viewModel.closeEditorPhotoPicker() },
+                onOpenCamera = { viewModel.openCamera() },
                 onSelectSamplePortrait = { viewModel.loadSamplePhoto(isPortrait = true) },
                 onSelectSampleLandscape = { viewModel.loadSamplePhoto(isPortrait = false) },
                 onImagePicked = { uri -> viewModel.loadFromUri(uri) }
-            )
-        }
-
-        // CameraX Live Capture View (full-bleed edge-to-edge outside Editor safe-area wrapper)
-        AnimatedVisibility(
-            visible = showCamera,
-            enter = fadeIn(tween(180)),
-            exit = fadeOut(tween(150))
-        ) {
-            CameraCaptureView(
-                onPhotoCaptured = { bitmap, preset, intensity, stamp ->
-                    viewModel.loadCapturedBitmap(bitmap, preset, intensity, stamp)
-                    showCamera = false
-                },
-                onClose = { showCamera = false },
-                defaultFrontCamera = uiState.settings.defaultFrontCamera,
-                defaultMirrorFrontCamera = uiState.settings.mirrorFrontCamera,
-                onMirrorFrontCameraChanged = { mirror ->
-                    viewModel.updateSettings { it.copy(mirrorFrontCamera = mirror) }
-                },
-                defaultCameraStamp = uiState.settings.cameraStamp,
-                onCameraStampChanged = { stamp ->
-                    viewModel.updateSettings { it.copy(cameraStamp = stamp) }
-                },
-                onOpenGallery = {
-                    showCamera = false
-                    showPhotoPicker = true
-                },
-                lang = lang,
-                modifier = Modifier.fillMaxSize()
             )
         }
 
