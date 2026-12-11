@@ -504,11 +504,22 @@ fun CameraCaptureView(
 
     // Keep CameraX targetRotation synchronized on display, layout, attach & sensor changes (including 180° flips & multi-window)
     DisposableEffect(context, previewView, isLandscapeConfig) {
+        val applyUseCaseRotation: (Int) -> Unit = { rotation ->
+            runCatching {
+                if (previewUseCase?.targetRotation != rotation) {
+                    previewUseCase?.targetRotation = rotation
+                }
+                if (imageCapture?.targetRotation != rotation) {
+                    imageCapture?.targetRotation = rotation
+                }
+                if (imageAnalysisUseCase?.targetRotation != rotation) {
+                    imageAnalysisUseCase?.targetRotation = rotation
+                }
+            }
+        }
         val syncUseCaseRotation = {
             val rotation = resolveDisplayRotation(context, previewView, isLandscapeConfig)
-            previewUseCase?.targetRotation = rotation
-            imageCapture?.targetRotation = rotation
-            imageAnalysisUseCase?.targetRotation = rotation
+            applyUseCaseRotation(rotation)
         }
 
         val displayManager = context.getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager
@@ -519,14 +530,11 @@ fun CameraCaptureView(
                 val viewDisplay = previewView.display
                     ?: runCatching { ContextCompat.getDisplayOrDefault(context) }.getOrNull()
                 if (viewDisplay != null && viewDisplay.displayId == displayId) {
-                    val rotation = viewDisplay.rotation
-                    previewUseCase?.targetRotation = rotation
-                    imageCapture?.targetRotation = rotation
-                    imageAnalysisUseCase?.targetRotation = rotation
+                    applyUseCaseRotation(viewDisplay.rotation)
                 }
             }
         }
-        runCatching { displayManager?.registerDisplayListener(displayListener, null) }
+        runCatching { displayManager?.registerDisplayListener(displayListener, android.os.Handler(android.os.Looper.getMainLooper())) }
 
         val attachListener = object : android.view.View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: android.view.View) = syncUseCaseRotation()
@@ -547,8 +555,14 @@ fun CameraCaptureView(
                     in 225 until 315 -> Surface.ROTATION_90
                     else -> Surface.ROTATION_0
                 }
-                imageCapture?.targetRotation = targetRot
-                imageAnalysisUseCase?.targetRotation = targetRot
+                runCatching {
+                    if (imageCapture?.targetRotation != targetRot) {
+                        imageCapture?.targetRotation = targetRot
+                    }
+                    if (imageAnalysisUseCase?.targetRotation != targetRot) {
+                        imageAnalysisUseCase?.targetRotation = targetRot
+                    }
+                }
             }
         }
         runCatching {
@@ -942,9 +956,11 @@ fun CameraCaptureView(
                 factory = { previewView },
                 update = { view ->
                     val rot = resolveDisplayRotation(context, view, isLandscapeConfig)
-                    previewUseCase?.targetRotation = rot
-                    imageCapture?.targetRotation = rot
-                    imageAnalysisUseCase?.targetRotation = rot
+                    runCatching {
+                        if (previewUseCase?.targetRotation != rot) previewUseCase?.targetRotation = rot
+                        if (imageCapture?.targetRotation != rot) imageCapture?.targetRotation = rot
+                        if (imageAnalysisUseCase?.targetRotation != rot) imageAnalysisUseCase?.targetRotation = rot
+                    }
                 },
                 modifier = Modifier.fillMaxSize()
             )

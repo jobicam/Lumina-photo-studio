@@ -8,6 +8,7 @@ import android.graphics.Matrix
 import android.media.ExifInterface
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.example.BuildConfig
 import com.example.R
@@ -209,23 +210,54 @@ data class EditorUiState(
     val showEditorPhotoPicker: Boolean = false
 )
 
-class PhotoEditorViewModel(application: Application) : AndroidViewModel(application) {
+class PhotoEditorViewModel @JvmOverloads constructor(
+    application: Application,
+    private val savedStateHandle: SavedStateHandle = SavedStateHandle()
+) : AndroidViewModel(application) {
+
+    private companion object {
+        const val KEY_CURRENT_SCREEN = "nav_current_screen"
+        const val KEY_HAS_COMPLETED_INTRO = "nav_has_completed_intro"
+        const val KEY_IS_CAMERA_OPEN = "nav_is_camera_open"
+        const val KEY_SHOW_EDITOR_PICKER = "nav_show_editor_picker"
+        const val KEY_HAS_ENTERED_EDITOR = "nav_has_entered_editor"
+    }
 
     private val prefs = application.getSharedPreferences("lumina_settings_prefs", Context.MODE_PRIVATE)
     private val versionPrefs = application.getSharedPreferences("lumina_version_prefs", Context.MODE_PRIVATE)
     private val initialSettings = loadSettings()
     private val initialStampLabel = prefs.getString("stamp_saved_label", StudioStampState.DEFAULT_STAMP_LABEL)
         ?.takeIf { it.isNotBlank() } ?: StudioStampState.DEFAULT_STAMP_LABEL
+    private val restoredScreen = savedStateHandle.get<String>(KEY_CURRENT_SCREEN)
+        ?.let { name -> AppScreen.values().firstOrNull { it.name == name } }
+        ?: AppScreen.HOME
+    private val restoredIntroCompleted = savedStateHandle.get<Boolean>(KEY_HAS_COMPLETED_INTRO) ?: false
+    private val restoredCameraOpen = savedStateHandle.get<Boolean>(KEY_IS_CAMERA_OPEN) ?: false
+    private val restoredEditorPicker = savedStateHandle.get<Boolean>(KEY_SHOW_EDITOR_PICKER) ?: false
+    private val restoredEnteredEditor = savedStateHandle.get<Boolean>(KEY_HAS_ENTERED_EDITOR) ?: false
     private val _uiState = MutableStateFlow(
         EditorUiState(
+            currentScreen = restoredScreen,
             settings = initialSettings,
             cropGridStyle = initialSettings.defaultCropGridStyle,
             stamp = StudioStampState(label = initialStampLabel),
+            hasEnteredEditor = restoredEnteredEditor,
+            hasCompletedIntro = restoredIntroCompleted,
+            isCameraOpen = restoredCameraOpen,
+            showEditorPhotoPicker = restoredEditorPicker,
             lastUpdateCheckMillis = prefs.getLong("last_update_check_ms", 0L),
             upgradedFromVersion = migrateFromOlderVersionIfNeeded(application)
         )
     )
     val uiState: StateFlow<EditorUiState> = _uiState.asStateFlow()
+
+    private fun syncSavedNavigationState(state: EditorUiState) {
+        savedStateHandle[KEY_CURRENT_SCREEN] = state.currentScreen.name
+        savedStateHandle[KEY_HAS_COMPLETED_INTRO] = state.hasCompletedIntro
+        savedStateHandle[KEY_IS_CAMERA_OPEN] = state.isCameraOpen
+        savedStateHandle[KEY_SHOW_EDITOR_PICKER] = state.showEditorPhotoPicker
+        savedStateHandle[KEY_HAS_ENTERED_EDITOR] = state.hasEnteredEditor
+    }
 
     private val undoStack = mutableListOf<EditorHistorySnapshot>()
     private val redoStack = mutableListOf<EditorHistorySnapshot>()
@@ -398,7 +430,7 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
     fun navigateTo(screen: AppScreen) {
         _uiState.update { state ->
             val enteringEditor = screen == AppScreen.EDITOR
-            state.copy(
+            val updated = state.copy(
                 currentScreen = screen,
                 hasEnteredEditor = state.hasEnteredEditor || enteringEditor,
                 lastEditedAtMillis = if (enteringEditor && state.lastEditedAtMillis == 0L) {
@@ -407,6 +439,8 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
                     state.lastEditedAtMillis
                 }
             )
+            syncSavedNavigationState(updated)
+            updated
         }
         if (screen == AppScreen.SETTINGS) {
             calculateCacheSize()
@@ -417,24 +451,46 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
 
     fun completeIntro() {
         _uiState.update { state ->
-            if (state.hasCompletedIntro) state else state.copy(hasCompletedIntro = true)
+            if (state.hasCompletedIntro) {
+                state
+            } else {
+                val updated = state.copy(hasCompletedIntro = true)
+                syncSavedNavigationState(updated)
+                updated
+            }
         }
     }
 
     fun openCamera() {
-        _uiState.update { it.copy(isCameraOpen = true, showEditorPhotoPicker = false) }
+        _uiState.update { state ->
+            val updated = state.copy(isCameraOpen = true, showEditorPhotoPicker = false)
+            syncSavedNavigationState(updated)
+            updated
+        }
     }
 
     fun closeCamera() {
-        _uiState.update { it.copy(isCameraOpen = false) }
+        _uiState.update { state ->
+            val updated = state.copy(isCameraOpen = false)
+            syncSavedNavigationState(updated)
+            updated
+        }
     }
 
     fun openEditorPhotoPicker() {
-        _uiState.update { it.copy(showEditorPhotoPicker = true) }
+        _uiState.update { state ->
+            val updated = state.copy(showEditorPhotoPicker = true)
+            syncSavedNavigationState(updated)
+            updated
+        }
     }
 
     fun closeEditorPhotoPicker() {
-        _uiState.update { it.copy(showEditorPhotoPicker = false) }
+        _uiState.update { state ->
+            val updated = state.copy(showEditorPhotoPicker = false)
+            syncSavedNavigationState(updated)
+            updated
+        }
     }
 
     fun updateSettings(update: (UserSettings) -> UserSettings) {
@@ -866,7 +922,7 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
         val lang = _uiState.value.settings.appLanguage
         val now = System.currentTimeMillis()
         _uiState.update {
-            it.copy(
+            val updated = it.copy(
                 originalBitmap = bitmap,
                 workingBitmap = copyBmp,
                 displayBitmap = copyBmp,
@@ -909,18 +965,20 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
                 hasGeometryEdits = false,
                 isMagicEnhanced = false,
                 sessionSource = sessionSource,
-                hasEnteredEditor = autoNavigate,
-                lastEditedAtMillis = if (autoNavigate) now else 0L,
+                hasEnteredEditor = if (autoNavigate) true else it.hasEnteredEditor,
+                lastEditedAtMillis = if (autoNavigate) now else it.lastEditedAtMillis,
                 isEraser = false,
                 isSplitView = false,
                 isComparing = false,
                 canUndo = false,
                 canRedo = false,
-                isCameraOpen = false,
-                showEditorPhotoPicker = false,
+                isCameraOpen = if (autoNavigate) false else it.isCameraOpen,
+                showEditorPhotoPicker = if (autoNavigate) false else it.showEditorPhotoPicker,
                 currentScreen = if (autoNavigate) AppScreen.EDITOR else it.currentScreen,
                 statusMessage = if (autoNavigate) AppStrings.statusPhotoReady(lang) else null
             )
+            syncSavedNavigationState(updated)
+            updated
         }
         if (initialTab == EditorTab.CURVES) {
             refreshCurvesHistogramIfNeeded()
@@ -1775,7 +1833,7 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
                 continuousEditSnapshotted = false
 
                 _uiState.update {
-                    it.copy(
+                    val updated = it.copy(
                         originalBitmap = orig,
                         workingBitmap = work,
                         displayBitmap = work,
@@ -1815,6 +1873,8 @@ class PhotoEditorViewModel(application: Application) : AndroidViewModel(applicat
                         currentScreen = AppScreen.EDITOR,
                         statusMessage = AppStrings.statusProjectLoaded(project.title, lang)
                     )
+                    syncSavedNavigationState(updated)
+                    updated
                 }
                 triggerRender()
                 analyzeCurrentSceneAsync(work)

@@ -406,9 +406,95 @@ class LandscapeCameraAndBeta3RobolectricTest {
         assertTrue(vm.uiState.value.currentScreen == com.example.viewmodel.AppScreen.EDITOR)
         composeTestRule.onNodeWithTag("camera_capture_screen").assertIsDisplayed()
 
+        // Rotate Landscape -> Portrait (បញ្ឈរ) inside Compose UI as well
+        orientationState = android.content.res.Configuration.ORIENTATION_PORTRAIT
+        composeTestRule.waitForIdle()
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+
+        assertTrue(vm.uiState.value.isCameraOpen)
+        assertTrue(vm.uiState.value.currentScreen == com.example.viewmodel.AppScreen.EDITOR)
+        composeTestRule.onNodeWithTag("camera_capture_screen").assertIsDisplayed()
+
         // Closing camera after rotation returns to Editor, NOT Home
         vm.closeCamera()
         assertTrue(!vm.uiState.value.isCameraOpen)
         assertTrue(vm.uiState.value.currentScreen == com.example.viewmodel.AppScreen.EDITOR)
+    }
+
+    @Test
+    fun savedStateHandle_restoresCameraAndIntroStateAfterProcessDeathDuringRotation() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val handle = androidx.lifecycle.SavedStateHandle()
+
+        val vm = com.example.viewmodel.PhotoEditorViewModel(app, handle)
+        vm.completeIntro()
+        vm.navigateTo(com.example.viewmodel.AppScreen.EDITOR)
+        vm.openCamera()
+
+        // Simulate full process/ViewModel recreation with the persisted SavedStateHandle
+        val restoredVm = com.example.viewmodel.PhotoEditorViewModel(app, handle)
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+
+        assertTrue(restoredVm.uiState.value.hasCompletedIntro)
+        assertTrue(restoredVm.uiState.value.isCameraOpen)
+        assertTrue(restoredVm.uiState.value.currentScreen == com.example.viewmodel.AppScreen.EDITOR)
+    }
+
+    @Test
+    fun mainActivity_rotateCameraToLandscapeAndBackToPortrait_staysInCamera() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        Shadows.shadowOf(app).grantPermissions(Manifest.permission.CAMERA)
+
+        val controller = org.robolectric.Robolectric.buildActivity(MainActivity::class.java).setup()
+        try {
+            val activity = controller.get()
+            val vm = androidx.lifecycle.ViewModelProvider(activity)[com.example.viewmodel.PhotoEditorViewModel::class.java]
+
+            vm.completeIntro()
+            vm.openCamera()
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+
+            assertTrue(vm.uiState.value.hasCompletedIntro)
+            assertTrue(vm.uiState.value.isCameraOpen)
+            assertTrue(activity.findViewById<android.view.View>(android.R.id.content) != null)
+
+            // Rotate Portrait -> Landscape via Android Configuration change
+            val landConfig = android.content.res.Configuration(activity.resources.configuration).apply {
+                orientation = android.content.res.Configuration.ORIENTATION_LANDSCAPE
+                screenWidthDp = 800
+                screenHeightDp = 400
+            }
+            controller.configurationChange(landConfig)
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+
+            assertTrue(vm.uiState.value.hasCompletedIntro)
+            assertTrue(vm.uiState.value.isCameraOpen)
+            assertTrue(vm.uiState.value.currentScreen == com.example.viewmodel.AppScreen.HOME)
+
+            // Rotate Landscape -> Portrait (បញ្ឈរ)
+            val portConfig = android.content.res.Configuration(activity.resources.configuration).apply {
+                orientation = android.content.res.Configuration.ORIENTATION_PORTRAIT
+                screenWidthDp = 400
+                screenHeightDp = 800
+            }
+            controller.configurationChange(portConfig)
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+
+            assertTrue(vm.uiState.value.hasCompletedIntro)
+            assertTrue(vm.uiState.value.isCameraOpen)
+
+            // Even if Android recreates MainActivity completely, Camera & Editor route remain intact
+            vm.navigateTo(com.example.viewmodel.AppScreen.EDITOR)
+            controller.recreate()
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+
+            val recreatedActivity = controller.get()
+            val recreatedVm = androidx.lifecycle.ViewModelProvider(recreatedActivity)[com.example.viewmodel.PhotoEditorViewModel::class.java]
+            assertTrue(recreatedVm.uiState.value.hasCompletedIntro)
+            assertTrue(recreatedVm.uiState.value.isCameraOpen)
+            assertTrue(recreatedVm.uiState.value.currentScreen == com.example.viewmodel.AppScreen.EDITOR)
+        } finally {
+            controller.pause().stop().destroy()
+        }
     }
 }
