@@ -5,7 +5,7 @@ import android.net.Uri
 data class SavedImageInfo(
     val uri: Uri,
     val filename: String,
-    val albumPath: String = "Pictures/Lumina",
+    val albumPath: String = "Pictures/Camma",
     val mimeType: String,
     val width: Int,
     val height: Int,

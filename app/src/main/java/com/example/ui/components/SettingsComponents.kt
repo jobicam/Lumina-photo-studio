@@ -287,7 +287,7 @@ fun StudioProfileHeroCard(
                         color = TextPrimary
                     )
                     Text(
-                        text = "Lumina Photo Studio · Build ${BuildConfig.VERSION_CODE}",
+                        text = "Camma Photo Studio · Build ${BuildConfig.VERSION_CODE}",
                         fontSize = 11.sp,
                         color = TextSecondary
                     )

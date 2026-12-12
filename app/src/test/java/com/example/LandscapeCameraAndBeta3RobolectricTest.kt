@@ -13,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -249,9 +250,14 @@ class LandscapeCameraAndBeta3RobolectricTest {
             }
         }
 
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        org.junit.Assert.assertEquals("Camma", app.getString(R.string.app_name))
+        org.junit.Assert.assertEquals("3.0.0-beta.3", BuildConfig.VERSION_NAME)
+        org.junit.Assert.assertEquals(26, BuildConfig.VERSION_CODE)
+
         composeTestRule.onNodeWithTag("intro_loading_screen").assertIsDisplayed()
         composeTestRule.onNodeWithTag("intro_beta3_badge").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("intro_brand_title").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("intro_brand_title").assertIsDisplayed().assertTextEquals("CAMMA")
         composeTestRule.onNodeWithTag("intro_status_text").assertIsDisplayed()
         composeTestRule.onNodeWithTag("intro_progress_bar").assertIsDisplayed()
         composeTestRule.onNodeWithTag("intro_skip_button").assertIsDisplayed().performClick()

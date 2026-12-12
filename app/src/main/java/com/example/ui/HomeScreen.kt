@@ -295,7 +295,7 @@ fun HomeScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Default.CameraAlt,
-                            contentDescription = "Lumina Logo",
+                            contentDescription = "Camma Logo",
                             tint = AccentCyan,
                             modifier = Modifier.size(22.dp)
                         )
@@ -306,14 +306,14 @@ fun HomeScreen(
                     Column {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                text = "Lumina",
+                                text = "Camma",
                                 fontSize = 20.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = TextPrimary
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = "Photo",
+                                text = "Studio",
                                 fontSize = 20.sp,
                                 fontWeight = FontWeight.Light,
                                 color = AccentCyan

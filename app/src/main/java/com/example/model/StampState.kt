@@ -60,11 +60,11 @@ data class StudioStampState(
     }
 
     companion object {
-        const val DEFAULT_STAMP_LABEL = "SHOT ON LUMINA"
+        const val DEFAULT_STAMP_LABEL = "SHOT ON CAMMA"
         private const val MAX_DEVICE_NAME_CHARS = 20
 
         val QUICK_LABELS = listOf(
-            "SHOT ON LUMINA",
+            "SHOT ON CAMMA",
             "35MM FILM",
             "RAW ARCHIVE",
             "EDITION 01",
@@ -319,7 +319,7 @@ enum class StampPreset(
     ),
     CAMERA_TAG(
         style = StudioStampStyle.EXIF_BADGE,
-        label = "SHOT ON LUMINA",
+        label = "SHOT ON CAMMA",
         position = StampPosition.BOTTOM_LEFT,
         color = StampInkColor.CYAN,
         opacity = 0.90f,

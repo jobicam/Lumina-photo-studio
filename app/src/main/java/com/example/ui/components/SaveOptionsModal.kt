@@ -98,7 +98,7 @@ fun SaveOptionsModal(
     val focusManager = LocalFocusManager.current
     val defaultFilename = remember {
         val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-        "Lumina_$stamp"
+        "Camma_$stamp"
     }
 
     var filename by remember { mutableStateOf(defaultFilename) }

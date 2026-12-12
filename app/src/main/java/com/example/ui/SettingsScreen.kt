@@ -717,7 +717,7 @@ fun SettingsScreen(
                                         .padding(horizontal = 8.dp, vertical = 5.dp)
                                 ) {
                                     Text(
-                                        text = "Pictures/Lumina",
+                                        text = "Pictures/Camma",
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = AccentCyan
@@ -1184,7 +1184,7 @@ fun SettingsScreen(
                                     Spacer(modifier = Modifier.width(12.dp))
                                     Column {
                                         Text(
-                                            text = "Lumina Photo Studio",
+                                            text = "Camma Photo Studio",
                                             fontSize = 14.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = TextPrimary

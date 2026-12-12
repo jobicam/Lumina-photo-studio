@@ -101,7 +101,7 @@ object BatchExportProcessor {
                 }
                 ensureActive()
 
-                val customName = "Lumina_${batchStamp}_${index + 1}"
+                val customName = "Camma_${batchStamp}_${index + 1}"
                 val saveRes = ImageExporter.saveToGallery(
                     context = context,
                     bitmap = rendered,

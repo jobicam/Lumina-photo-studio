@@ -463,7 +463,7 @@ object AppUpdateChecker {
         val request = Request.Builder()
             .url(url)
             .header("Accept", "application/json")
-            .header("User-Agent", "LuminaPhoto/$currentName")
+            .header("User-Agent", "Camma/$currentName")
             .get()
             .build()
 
@@ -640,14 +640,14 @@ object AppUpdateChecker {
         updatesDir.listFiles()?.forEach { it.delete() }
 
         val safeVer = versionName.trim().replace(Regex("[^A-Za-z0-9._-]"), "_").ifBlank { "latest" }
-        val partFile = File(updatesDir, "lumina-update-$safeVer.apk.part")
-        val targetFile = File(updatesDir, "lumina-update-$safeVer.apk")
+        val partFile = File(updatesDir, "camma-update-$safeVer.apk.part")
+        val targetFile = File(updatesDir, "camma-update-$safeVer.apk")
 
         return try {
             val request = Request.Builder()
                 .url(trimmedUrl)
                 .header("Accept", "application/vnd.android.package-archive, application/octet-stream, */*")
-                .header("User-Agent", "LuminaPhoto/${BuildConfig.VERSION_NAME}")
+                .header("User-Agent", "Camma/${BuildConfig.VERSION_NAME}")
                 .get()
                 .build()
 

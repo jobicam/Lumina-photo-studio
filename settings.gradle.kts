@@ -27,6 +27,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "Lumina Photo"
+rootProject.name = "Camma"
 
 include(":app")

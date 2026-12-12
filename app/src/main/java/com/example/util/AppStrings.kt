@@ -14,7 +14,7 @@ object AppStrings {
     }
 
     // --- Header & Navigation ---
-    fun appName(lang: AppLanguage) = "Lumina Photo"
+    fun appName(lang: AppLanguage) = "Camma"
     fun appSubtitle(lang: AppLanguage) = if (isKhmer(lang)) "ស្ទូឌីយោកែរូប & តម្រងពណ៌កម្រិតខ្ពស់" else "Pro Retouching & Filter Studio"
     fun tabStudio(lang: AppLanguage) = if (isKhmer(lang)) "ស្ទូឌីយោ" else "Studio"
     fun tabEditor(lang: AppLanguage) = if (isKhmer(lang)) "កែសម្រួល" else "Editor"
@@ -205,7 +205,7 @@ object AppStrings {
 
     // --- Camera Capture View ---
     fun cameraPermTitle(lang: AppLanguage) = if (isKhmer(lang)) "ត្រូវការសិទ្ធិប្រើកាមេរ៉ា" else "Camera Permission Required"
-    fun cameraPermDesc(lang: AppLanguage) = if (isKhmer(lang)) "សូមអនុញ្ញាតឱ្យប្រើកាមេរ៉ា ដើម្បីថតរូប និងកែសម្រួលផ្ទាល់ក្នុង Lumina Photo។" else "Please allow camera access to snap photos and edit them directly in Lumina Photo."
+    fun cameraPermDesc(lang: AppLanguage) = if (isKhmer(lang)) "សូមអនុញ្ញាតឱ្យប្រើកាមេរ៉ា ដើម្បីថតរូប និងកែសម្រួលផ្ទាល់ក្នុង Camma។" else "Please allow camera access to snap photos and edit them directly in Camma."
     fun grantPermission(lang: AppLanguage) = if (isKhmer(lang)) "ផ្តល់សិទ្ធិ" else "Grant Permission"
     fun liveFilters(lang: AppLanguage) = if (isKhmer(lang)) "តម្រងផ្ទាល់" else "Live Filters"
     fun cameraProToolsLabel(lang: AppLanguage) = if (isKhmer(lang)) "ឧបករណ៍ Pro" else "Pro"
@@ -244,15 +244,15 @@ object AppStrings {
     fun cameraFocusHint(lang: AppLanguage) = if (isKhmer(lang)) "ចុចផ្ដោត • ពង្រីកដោយម្រាមពីរ" else "Tap to focus • Pinch to zoom"
     fun cameraShotOnTitle(lang: AppLanguage) = if (isKhmer(lang)) "ត្រា Shot On កាមេរ៉ា" else "Shot On Stamp"
     fun cameraShotOnBadge(lang: AppLanguage) = if (isKhmer(lang)) "ត្រា Shot On" else "Shot On"
-    fun cameraShotOnHint(lang: AppLanguage) = if (isKhmer(lang)) "វាយអក្សរ Shot On (ឧ. SHOT ON LUMINA)" else "Custom Shot On text (e.g. SHOT ON LUMINA)"
+    fun cameraShotOnHint(lang: AppLanguage) = if (isKhmer(lang)) "វាយអក្សរ Shot On (ឧ. SHOT ON CAMMA)" else "Custom Shot On text (e.g. SHOT ON CAMMA)"
     fun cameraShotOnPositionTitle(lang: AppLanguage) = if (isKhmer(lang)) "ទីតាំង & ពណ៌ទឹកថ្នាំ" else "Position & Ink"
     fun cameraShotOnStateLabel(enabled: Boolean, lang: AppLanguage) =
         if (enabled) (if (isKhmer(lang)) "បើក" else "On") else (if (isKhmer(lang)) "បិទ" else "Off")
 
     // --- Save Modal ---
     fun saveToDeviceGallery(lang: AppLanguage) = if (isKhmer(lang)) "រក្សាទុកក្នុងវិចិត្រសាលទូរសព្ទ" else "Save to Device Gallery"
-    fun galleryAlbumHeader(lang: AppLanguage) = if (isKhmer(lang)) "អាល់ប៊ុម Pictures/Lumina" else "Pictures/Lumina Album"
-    fun galleryAlbumLocation(lang: AppLanguage) = if (isKhmer(lang)) "អាល់ប៊ុមវិចិត្រសាល៖ Pictures/Lumina" else "Gallery Album: Pictures/Lumina"
+    fun galleryAlbumHeader(lang: AppLanguage) = if (isKhmer(lang)) "អាល់ប៊ុម Pictures/Camma" else "Pictures/Camma Album"
+    fun galleryAlbumLocation(lang: AppLanguage) = if (isKhmer(lang)) "អាល់ប៊ុមវិចិត្រសាល៖ Pictures/Camma" else "Gallery Album: Pictures/Camma"
     fun visibleInGallery(lang: AppLanguage) = if (isKhmer(lang)) "បង្ហាញក្នុង Google Photos & វិចិត្រសាលទូរសព្ទ" else "Visible in Google Photos & Device Gallery"
     fun fileNameHeader(lang: AppLanguage) = if (isKhmer(lang)) "ឈ្មោះឯកសារ" else "FILE NAME"
     fun enterPhotoName(lang: AppLanguage) = if (isKhmer(lang)) "បញ្ចូលឈ្មោះរូបថត" else "Enter photo name"
@@ -266,7 +266,7 @@ object AppStrings {
 
     // --- Save Success ---
     fun savedSuccessTitle(lang: AppLanguage) = if (isKhmer(lang)) "បានរក្សាទុកក្នុងវិចិត្រសាល!" else "Saved to Device Gallery!"
-    fun savedSuccessSubtitle(lang: AppLanguage) = if (isKhmer(lang)) "បានបន្ថែមទៅអាល់ប៊ុម Pictures/Lumina" else "Added to Pictures/Lumina album"
+    fun savedSuccessSubtitle(lang: AppLanguage) = if (isKhmer(lang)) "បានបន្ថែមទៅអាល់ប៊ុម Pictures/Camma" else "Added to Pictures/Camma album"
     fun openInGallery(lang: AppLanguage) = if (isKhmer(lang)) "បើកមើលក្នុងកម្មវិធីវិចិត្រសាល" else "Open in Gallery App"
     fun done(lang: AppLanguage) = if (isKhmer(lang)) "រួចរាល់" else "Done"
 
@@ -332,7 +332,7 @@ object AppStrings {
     fun stampsSectionLabel(lang: AppLanguage) = if (isKhmer(lang)) "ត្រារូបភាព" else "Photo Stamp"
     fun stampsSubtitle(lang: AppLanguage) = if (isKhmer(lang)) "បន្ថែមត្រា Shot On ម៉ូដែល និងកាលបរិច្ឆេទ" else "Clean Shot On tags, dates & studio stamps"
     fun stampActiveBadge(lang: AppLanguage) = if (isKhmer(lang)) "មានត្រា" else "Stamp"
-    fun stampTextHint(lang: AppLanguage) = if (isKhmer(lang)) "អក្សរលើត្រា (ឧ. SHOT ON LUMINA)..." else "Stamp text (e.g. SHOT ON LUMINA)..."
+    fun stampTextHint(lang: AppLanguage) = if (isKhmer(lang)) "អក្សរលើត្រា (ឧ. SHOT ON CAMMA)..." else "Stamp text (e.g. SHOT ON CAMMA)..."
     fun stampDateLabel(lang: AppLanguage) = if (isKhmer(lang)) "+ កាលបរិច្ឆេទ" else "+ Date"
     fun stampDeviceChip(lang: AppLanguage) = if (isKhmer(lang)) "ទូរសព្ទ" else "Device"
     fun stampFineTuneLabel(lang: AppLanguage) = if (isKhmer(lang)) "ទំហំ & ភាពថ្លា" else "Size & Opacity"
@@ -385,7 +385,7 @@ object AppStrings {
     fun installApkNow(lang: AppLanguage) = if (isKhmer(lang)) "ដំឡើងកំណែថ្មីឥឡូវនេះ" else "Install Update Now"
     fun downloadingApkLabel(lang: AppLanguage) = if (isKhmer(lang)) "កំពុងទាញយកកំណែថ្មី APK..." else "Downloading update APK..."
     fun apkReadyToInstallLabel(lang: AppLanguage) = if (isKhmer(lang)) "បានទាញយក APK រួចរាល់" else "Update package ready to install"
-    fun allowInstallPermissionHint(lang: AppLanguage) = if (isKhmer(lang)) "សូមអនុញ្ញាតឱ្យ Lumina Photo ដំឡើងកម្មវិធីក្នុងការកំណត់ បន្ទាប់មកការដំឡើងនឹងចាប់ផ្តើមដោយស្វ័យប្រវត្តិ។" else "Enable \"Allow from this source\" in Settings — installation will resume automatically when you return."
+    fun allowInstallPermissionHint(lang: AppLanguage) = if (isKhmer(lang)) "សូមអនុញ្ញាតឱ្យ Camma ដំឡើងកម្មវិធីក្នុងការកំណត់ បន្ទាប់មកការដំឡើងនឹងចាប់ផ្តើមដោយស្វ័យប្រវត្តិ។" else "Enable \"Allow from this source\" in Settings — installation will resume automatically when you return."
     fun openInBrowserLabel(lang: AppLanguage) = if (isKhmer(lang)) "បើកក្នុងកម្មវិធីរុករក" else "Open in browser"
     fun directUpdateHint(lang: AppLanguage) = if (isKhmer(lang)) "ទាញយក និងដំឡើង APK ដោយផ្ទាល់ក្នុងកម្មវិធី។ ប្រសិនបើ Android បដិសេធការអាប់ដេតដោយសារហត្ថលេខាខុសគ្នា សូមលុបកំណែចាស់ចេញម្តងសិនមុនដំឡើង។" else "Downloads & installs directly inside the app. If Android rejects the update due to a mismatched signing key, uninstall the previous build once before installing."
     fun linkCopiedToast(lang: AppLanguage) = if (isKhmer(lang)) "បានចម្លងតំណទាញយកហើយ" else "Download link copied"
@@ -401,8 +401,8 @@ object AppStrings {
 
     // --- Status Messages ---
     fun statusPhotoReady(lang: AppLanguage) = if (isKhmer(lang)) "រូបភាពរួចរាល់សម្រាប់កែសម្រួល" else "Photo ready to edit"
-    fun statusSaving(lang: AppLanguage) = if (isKhmer(lang)) "កំពុងរក្សាទុកទៅ Pictures/Lumina..." else "Saving to Pictures/Lumina..."
-    fun statusSaved(lang: AppLanguage) = if (isKhmer(lang)) "បានរក្សាទុករូបភាពទៅ Pictures/Lumina!" else "Photo saved to Pictures/Lumina!"
+    fun statusSaving(lang: AppLanguage) = if (isKhmer(lang)) "កំពុងរក្សាទុកទៅ Pictures/Camma..." else "Saving to Pictures/Camma..."
+    fun statusSaved(lang: AppLanguage) = if (isKhmer(lang)) "បានរក្សាទុករូបភាពទៅ Pictures/Camma!" else "Photo saved to Pictures/Camma!"
     fun statusAutoSmoothApplied(lang: AppLanguage) = if (isKhmer(lang)) "បានធ្វើឱ្យស្បែករលោងស្វ័យប្រវត្តិ" else "Auto Skin Smoothing applied"
     fun statusTransformApplied(lang: AppLanguage) = if (isKhmer(lang)) "បានអនុវត្តការកាត់តម្រឹម" else "Transform applied"
     fun statusCropApplied(lang: AppLanguage) = if (isKhmer(lang)) "បានកាត់តម្រឹមរូបភាពរួចរាល់" else "Crop applied"
@@ -596,7 +596,7 @@ object AppStrings {
     fun stampTabStamps(lang: AppLanguage) = if (isKhmer(lang)) "ត្រាស្ទូឌីយោ" else "Studio Stamps"
     fun stampTabWatermark(lang: AppLanguage) = if (isKhmer(lang)) "Watermark ផ្ទាល់ខ្លួន" else "Watermark"
     fun watermarkTitle(lang: AppLanguage) = if (isKhmer(lang)) "Watermark ការពាររូបភាព" else "Custom Watermark"
-    fun watermarkTextHint(lang: AppLanguage) = if (isKhmer(lang)) "អក្សរ Watermark (ឧ. Lumina Studio)..." else "Watermark text (e.g. Lumina Studio)..."
+    fun watermarkTextHint(lang: AppLanguage) = if (isKhmer(lang)) "អក្សរ Watermark (ឧ. Camma Studio)..." else "Watermark text (e.g. Camma Studio)..."
     fun watermarkStyleLabel(style: com.example.model.WatermarkStyle, lang: AppLanguage): String = when (style) {
         com.example.model.WatermarkStyle.CORNER_TAG -> if (isKhmer(lang)) "ជ្រុង" else "Corner Tag"
         com.example.model.WatermarkStyle.CENTER_BADGE -> if (isKhmer(lang)) "កណ្ដាល" else "Center Badge"
@@ -656,9 +656,9 @@ object AppStrings {
     fun batchEmptyListHint(lang: AppLanguage) = if (isKhmer(lang)) "មិនទាន់មានធាតុរក្សាទុកទេ — នឹងប្រើការកែស្រាល" else "None saved yet — neutral fallback will be used"
     fun batchExportSummary(succeeded: Int, failed: Int, lang: AppLanguage): String =
         if (isKhmer(lang)) {
-            if (failed == 0) "បាននាំចេញ $succeeded រូបភាពទៅ Pictures/Lumina!" else "ជោគជ័យ $succeeded • បរាជ័យ $failed"
+            if (failed == 0) "បាននាំចេញ $succeeded រូបភាពទៅ Pictures/Camma!" else "ជោគជ័យ $succeeded • បរាជ័យ $failed"
         } else {
-            if (failed == 0) "Batch exported $succeeded photos to Pictures/Lumina!" else "Exported $succeeded • $failed failed"
+            if (failed == 0) "Batch exported $succeeded photos to Pictures/Camma!" else "Exported $succeeded • $failed failed"
         }
     fun batchExportCancelled(lang: AppLanguage) = if (isKhmer(lang)) "បានបោះបង់ការនាំចេញជាក្រុម" else "Batch export cancelled"
 

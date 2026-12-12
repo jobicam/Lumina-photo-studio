@@ -103,8 +103,8 @@ object CubeLutParser {
 
     fun serializeCubeLut(lut: Lut3D): String {
         val sb = StringBuilder(lut.size * lut.size * lut.size * 28)
-        val safeTitle = lut.name.replace("\"", "'").ifBlank { "Lumina 3D LUT" }
-        sb.append("# Exported by Lumina Photo Studio\n")
+        val safeTitle = lut.name.replace("\"", "'").ifBlank { "Camma 3D LUT" }
+        sb.append("# Exported by Camma Photo Studio\n")
         sb.append("TITLE \"").append(safeTitle).append("\"\n")
         sb.append("LUT_3D_SIZE ").append(lut.size).append('\n')
         sb.append(

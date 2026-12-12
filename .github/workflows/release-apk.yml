@@ -1,4 +1,4 @@
-name: Release Lumina Photo APK
+name: Release Camma APK
 
 on:
   schedule:
@@ -16,15 +16,15 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag (e.g. v3.0.0-beta.2)'
+        description: 'Release tag (e.g. v3.0.0-beta.3)'
         required: true
-        default: 'v3.0.0-beta.2'
+        default: 'v3.0.0-beta.3'
       apk_name:
-        description: 'APK file name (e.g. LuminaPhoto.apk)'
+        description: 'APK file name (e.g. Camma.apk)'
         required: false
-        default: 'LuminaPhoto.apk'
+        default: 'Camma.apk'
       release_title:
-        description: 'Release title (leave blank for Lumina Photo <tag>)'
+        description: 'Release title (leave blank for Camma <tag>)'
         required: false
         default: ''
 
@@ -79,7 +79,7 @@ jobs:
           }
 
           BETA2_NOTES="Major Update 3.0 Beta 2 (v3.0.0-beta.2 — Dec 11, 2026): Pre-release SemVer update channel support, Studio UI 3.0 Darkroom & Batch Export polish, and stability fixes for Smart Enhance & Projects Library."
-          BETA3_NOTES="Major Update 3.0 Beta 3 (v3.0.0-beta.3 — Dec 26, 2026): Intro First Loading Screen on launch, Android 17 adaptive multi-window compliance, and Landscape Camera Studio UI/UX fixes."
+          BETA3_NOTES="Camma Beta 3 (v3.0.0-beta.3): Rebranded studio identity to Camma with refreshed adaptive icon, Intro First Loading Screen on launch, Android 17 adaptive multi-window compliance, and Landscape Camera + 8-tool Darkroom Studio workspace fixes."
 
           if [ "${{ github.event_name }}" = "schedule" ]; then
             if [ "$TODAY_UTC" = "2026-12-11" ]; then
@@ -339,10 +339,10 @@ jobs:
           if [ -n "$CLEAN_APK_INPUT" ]; then
             APK_NAME=$(basename "$CLEAN_APK_INPUT")
           else
-            APK_NAME="LuminaPhoto.apk"
+            APK_NAME="Camma.apk"
           fi
           if [ -z "$APK_NAME" ] || [ "$APK_NAME" = "." ] || [ "$APK_NAME" = ".." ]; then
-            APK_NAME="LuminaPhoto.apk"
+            APK_NAME="Camma.apk"
           fi
           case "$APK_NAME" in
             *.apk|*.APK) ;;
@@ -352,7 +352,7 @@ jobs:
           RAW_TITLE="${{ github.event.inputs.release_title }}"
           RELEASE_TITLE=$(echo "$RAW_TITLE" | tr -d '\r\n' | xargs)
           if [ -z "$RELEASE_TITLE" ]; then
-            RELEASE_TITLE="Lumina Photo $TAG_NAME"
+            RELEASE_TITLE="Camma $TAG_NAME"
           fi
 
           echo "TAG_NAME=$TAG_NAME" >> "$GITHUB_ENV"
@@ -368,7 +368,7 @@ jobs:
       - name: Upload APK build artifact
         uses: actions/upload-artifact@v6
         with:
-          name: LuminaPhoto-${{ env.TAG_NAME }}
+          name: Camma-${{ env.TAG_NAME }}
           path: |
             ${{ env.APK_NAME }}
             version.json
@@ -377,7 +377,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          NOTES=$(jq -r '.releaseNotes // "Lumina Photo release"' version.json)
+          NOTES=$(jq -r '.releaseNotes // "Camma release"' version.json)
           PRERELEASE_FLAG=""
           case "${TAG_NAME,,}" in
             *-alpha*|*-beta*|*-rc*|*-preview*)

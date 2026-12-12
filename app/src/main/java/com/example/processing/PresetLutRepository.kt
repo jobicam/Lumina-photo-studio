@@ -25,7 +25,7 @@ sealed class PresetLutImportResult {
 
 data class PortablePresetBundle(
     val formatVersion: Int = 1,
-    val app: String = "LuminaPhotoStudio",
+    val app: String = "CammaPhotoStudio",
     val preset: CustomPreset,
     val embeddedLutCubeText: String? = null,
     val embeddedLutName: String? = null
@@ -240,8 +240,8 @@ object PresetLutRepository {
     ): Intent {
         pruneStaleShareFiles(context)
         val shareDir = File(context.cacheDir, SHARE_CACHE_DIR).apply { mkdirs() }
-        val safeName = sanitizeFilename(preset.name).ifBlank { "LuminaPreset" }
-        val outFile = File(shareDir, "${safeName}.lumina.json")
+        val safeName = sanitizeFilename(preset.name).ifBlank { "CammaPreset" }
+        val outFile = File(shareDir, "${safeName}.camma.json")
         val associatedLut = preset.lutId?.let { id -> allLuts.firstOrNull { it.id == id } }
         outFile.writeText(exportPresetToJson(preset, associatedLut))
 
@@ -253,7 +253,7 @@ object PresetLutRepository {
         val sendIntent = Intent(Intent.ACTION_SEND).apply {
             type = "application/json"
             putExtra(Intent.EXTRA_STREAM, uri)
-            putExtra(Intent.EXTRA_SUBJECT, "Lumina Preset: ${preset.name}")
+            putExtra(Intent.EXTRA_SUBJECT, "Camma Preset: ${preset.name}")
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         return Intent.createChooser(sendIntent, "Share Preset: ${preset.name}")
@@ -262,7 +262,7 @@ object PresetLutRepository {
     fun createShareLutIntent(context: Context, lut: Lut3D): Intent {
         pruneStaleShareFiles(context)
         val shareDir = File(context.cacheDir, SHARE_CACHE_DIR).apply { mkdirs() }
-        val safeName = sanitizeFilename(lut.name).ifBlank { "LuminaLUT" }
+        val safeName = sanitizeFilename(lut.name).ifBlank { "CammaLUT" }
         val outFile = File(shareDir, "${safeName}.cube")
         outFile.writeText(CubeLutParser.serializeCubeLut(lut))
 
@@ -274,7 +274,7 @@ object PresetLutRepository {
         val sendIntent = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
             putExtra(Intent.EXTRA_STREAM, uri)
-            putExtra(Intent.EXTRA_SUBJECT, "Lumina 3D LUT: ${lut.name}")
+            putExtra(Intent.EXTRA_SUBJECT, "Camma 3D LUT: ${lut.name}")
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         return Intent.createChooser(sendIntent, "Share 3D LUT: ${lut.name}")

@@ -353,7 +353,7 @@ private fun IntroBrandHeader(
             Spacer(modifier = Modifier.height(2.dp))
         }
         Text(
-            text = "LUMINA",
+            text = "CAMMA",
             color = TextPrimary,
             fontSize = if (centered) 34.sp else 30.sp,
             fontWeight = FontWeight.ExtraBold,

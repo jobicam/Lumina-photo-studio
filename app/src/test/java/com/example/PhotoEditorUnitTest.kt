@@ -748,7 +748,7 @@ class PhotoEditorUnitTest {
         assertEquals(com.example.model.StampPosition.BOTTOM_LEFT, base.position)
         assertEquals(0f, base.rotationDegrees, 0.001f)
         assertEquals(com.example.model.StudioStampState.DEFAULT_STAMP_LABEL, base.label)
-        assertEquals("SHOT ON LUMINA", base.resolvedStampLabel("2025.03.10"))
+        assertEquals("SHOT ON CAMMA", base.resolvedStampLabel("2025.03.10"))
 
         val active = base.copy(
             style = com.example.model.StudioStampStyle.CIRCULAR_SEAL,
@@ -761,7 +761,7 @@ class PhotoEditorUnitTest {
         assertEquals("GALLERY PROOF · 2025.03.10", active.resolvedStampLabel("2025.03.10"))
 
         val blankFallsBack = active.copy(label = "   ", includeDate = false)
-        assertEquals("SHOT ON LUMINA", blankFallsBack.resolvedStampLabel())
+        assertEquals("SHOT ON CAMMA", blankFallsBack.resolvedStampLabel())
 
         // Verify all 6 quick labels are non-empty uppercase tags
         assertEquals(6, com.example.model.StudioStampState.QUICK_LABELS.size)
@@ -1138,7 +1138,7 @@ class PhotoEditorUnitTest {
 
         val blankEnabled = off.copy(enabled = true, text = "   ")
         assertFalse(blankEnabled.hasVisibleEffect)
-        assertEquals("© 2026 Lumina Studio", blankEnabled.resolvedText(yearOverride = "2026"))
+        assertEquals("© 2026 Camma Studio", blankEnabled.resolvedText(yearOverride = "2026"))
 
         val withYear = off.copy(enabled = true, text = "Chanthou Photo", includeYear = true)
         assertTrue(withYear.hasVisibleEffect)

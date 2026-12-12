@@ -273,6 +273,16 @@ fun WhatsNewModal(
                 WhatsNewItem(
                     icon = Icons.Default.AutoAwesome,
                     iconTint = AccentCyan,
+                    title = if (isKhmer) "ម៉ាកសញ្ញាថ្មី Camma Studio (Beta 3)" else "Camma Brand Identity & Polish (Beta 3)",
+                    description = if (isKhmer)
+                        "ឈ្មោះកម្មវិធីថ្មី Camma រូបតំណាងកញ្ចក់កាមេរ៉ា Adaptive ថ្មី និងអេក្រង់ចាប់ផ្តើម CAMMA ជំនាន់ v$versionName។"
+                    else
+                        "Rebranded studio experience to Camma with refreshed adaptive icon, CAMMA intro branding, and landscape 8-tool darkroom layout."
+                )
+
+                WhatsNewItem(
+                    icon = Icons.Default.AutoAwesome,
+                    iconTint = AccentCyan,
                     title = if (isKhmer) "អេក្រង់ចាប់ផ្តើម Intro First Loading (Beta 3)" else "Intro First Loading Screen (Beta 3)",
                     description = if (isKhmer)
                         "អេក្រង់ស្វាគមន៍មានចលនាកញ្ចក់កាមេរ៉ា វឌ្ឍនភាពផ្ទុកស្ទូឌីយោពីរភាសា (ខ្មែរ/អង់គ្លេស) គាំទ្រទាំងទម្រង់បញ្ឈរ និងផ្តេក ព្រមទាំងប៊ូតុងរំលងរហ័ស។"
@@ -557,7 +567,7 @@ fun WhatsNewModal(
                         icon = Icons.Default.SaveAlt,
                         iconTint = Color(0xFF40C4FF),
                         title = "v1.1.0: Gallery Album Export & Save Options",
-                        description = "Direct export to Pictures/Lumina with custom filename, JPEG quality, resolution presets, and direct Gallery opening."
+                        description = "Direct export to Pictures/Camma with custom filename, JPEG quality, resolution presets, and direct Gallery opening."
                     )
 
                     WhatsNewItem(

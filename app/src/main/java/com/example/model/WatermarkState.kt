@@ -40,12 +40,12 @@ data class WatermarkState(
     }
 
     companion object {
-        const val DEFAULT_WATERMARK_TEXT = "Lumina Studio"
+        const val DEFAULT_WATERMARK_TEXT = "Camma Studio"
         val QUICK_WATERMARKS = listOf(
-            "Lumina Studio",
+            "Camma Studio",
             "RAW Archive",
             "Portrait Studio",
-            "@LuminaPhoto"
+            "@CammaPhoto"
         )
     }
 }

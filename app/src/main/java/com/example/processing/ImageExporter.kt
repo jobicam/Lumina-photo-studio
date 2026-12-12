@@ -45,7 +45,7 @@ object ImageExporter {
             }
             val baseName = rawBaseName.replace(Regex("""[\\/:*?"<>|]"""), "_").trim().ifEmpty {
                 val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-                "Lumina_$timestamp"
+                "Camma_$timestamp"
             }
             val filename = if (baseName.endsWith(".$extension", ignoreCase = true)) {
                 baseName
@@ -58,16 +58,16 @@ object ImageExporter {
                 put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
                 put(MediaStore.MediaColumns.DATE_ADDED, System.currentTimeMillis() / 1000)
                 put(MediaStore.MediaColumns.DATE_TAKEN, System.currentTimeMillis())
-                put(MediaStore.Images.Media.DESCRIPTION, "Edited with Lumina Photo Studio")
+                put(MediaStore.Images.Media.DESCRIPTION, "Edited with Camma Photo Studio")
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Lumina")
+                    put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Camma")
                     put(MediaStore.MediaColumns.IS_PENDING, 1)
                 }
             }
 
             val resolver = context.contentResolver
             val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, contentValues)
-                ?: return@withContext Result.failure(Exception("Could not create MediaStore entry in Pictures/Lumina"))
+                ?: return@withContext Result.failure(Exception("Could not create MediaStore entry in Pictures/Camma"))
 
             var bytesWritten = 0L
 

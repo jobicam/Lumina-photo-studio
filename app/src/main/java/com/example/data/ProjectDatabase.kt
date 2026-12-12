@@ -147,7 +147,7 @@ class ProjectRepository(
 
         val entity = ProjectEntity(
             id = id,
-            title = title.trim().ifBlank { if (isAutoDraft) "Auto Draft" else "Lumina Project" },
+            title = title.trim().ifBlank { if (isAutoDraft) "Auto Draft" else "Camma Project" },
             createdAtMillis = existing?.createdAtMillis ?: now,
             updatedAtMillis = now,
             sourceName = sourceName,
