@@ -41,7 +41,7 @@ import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], qualifiers = "w800dp-h400dp-land")
+@Config(sdk = [36], qualifiers = "w800dp-h400dp-land")
 class LandscapeCameraAndBeta3RobolectricTest {
 
     @get:Rule
@@ -132,7 +132,7 @@ class LandscapeCameraAndBeta3RobolectricTest {
     }
 
     @Test
-    @Config(sdk = [34], qualifiers = "w400dp-h800dp-port")
+    @Config(sdk = [36], qualifiers = "w400dp-h800dp-port")
     fun cameraCaptureView_portraitLayout_displaysTopBarAndBottomDockCleanly() {
         val app = ApplicationProvider.getApplicationContext<Application>()
         Shadows.shadowOf(app).grantPermissions(Manifest.permission.CAMERA)
@@ -259,7 +259,7 @@ class LandscapeCameraAndBeta3RobolectricTest {
     }
 
     @Test
-    @Config(sdk = [34], qualifiers = "w400dp-h800dp-port")
+    @Config(sdk = [36], qualifiers = "w400dp-h800dp-port")
     fun introLoadingScreen_portraitDisplaysElementsAndSkipTriggersCallback() {
         var finished = false
         composeTestRule.setContent {
@@ -283,7 +283,7 @@ class LandscapeCameraAndBeta3RobolectricTest {
     }
 
     @Test
-    @Config(sdk = [34], qualifiers = "w400dp-h800dp-port")
+    @Config(sdk = [36], qualifiers = "w400dp-h800dp-port")
     fun cameraShotOnStampDrawer_preservesCustomLabelAndResetsToDeviceName() {
         val app = ApplicationProvider.getApplicationContext<Application>()
         val previousDeviceName = android.provider.Settings.Global.getString(
@@ -496,5 +496,120 @@ class LandscapeCameraAndBeta3RobolectricTest {
         } finally {
             controller.pause().stop().destroy()
         }
+    }
+
+    @Test
+    fun photoEditorScreen_landscapeMode_rendersAllEightEditorToolsWithoutClipping() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val vm = com.example.viewmodel.PhotoEditorViewModel(app)
+        val deadline = System.currentTimeMillis() + 10_000L
+        while (vm.uiState.value.workingBitmap == null && System.currentTimeMillis() < deadline) {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            Thread.sleep(20)
+        }
+        vm.completeIntro()
+        vm.navigateTo(com.example.viewmodel.AppScreen.EDITOR)
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+
+        composeTestRule.setContent {
+            LuminaTheme {
+                com.example.ui.PhotoEditorScreen(viewModel = vm)
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        // Side-by-side studio workspace & primary controls are displayed
+        composeTestRule.onNodeWithTag("photo_editor_canvas_container").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("landscape_inspector_dock").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("tool_dock_handle").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("magic_enhance_button").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("save_photo_button").assertIsDisplayed()
+
+        // 1. FILTERS (with intensity slider, category chips, and LUT browser)
+        composeTestRule.onNodeWithTag("tab_filters").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("filters_panel").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("filter_browser_filters").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("filter_preset_sepia").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("filter_intensity_slider").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("filter_browser_luts").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("lut_card_none").assertIsDisplayed()
+
+        // 2. CROP (rotate, straighten, grid, ratio chips, apply button)
+        composeTestRule.onNodeWithTag("tab_crop").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("crop_panel").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("rotate_button").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("straighten_slider").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("apply_crop_button").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("crop_ratio_square").performScrollTo().assertIsDisplayed()
+
+        // 3. ADJUST (categories + light/effects sliders)
+        composeTestRule.onNodeWithTag("tab_adjust").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("adjust_panel").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("adjust_cat_light").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("slider_exposure").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("adjust_cat_effects").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("slider_background_blur").performScrollTo().assertIsDisplayed()
+
+        // 4. RETOUCH (tools, sliders, sculpt modes, one-tap actions)
+        composeTestRule.onNodeWithTag("tab_retouch").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("retouch_panel").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("retouch_eraser_toggle").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("brush_size_slider").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("retouch_tool_sculpt").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("sculpt_mode_slim").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("auto_skin_smooth_button").performScrollTo().assertIsDisplayed()
+
+        // 5. STAMPS & WATERMARK
+        composeTestRule.onNodeWithTag("tab_stamps").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("stamp_panel").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("stamp_label_input").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("stamp_pos_bottom_left").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("stamp_mode_watermark").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("watermark_controls").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("watermark_text_input").performScrollTo().assertIsDisplayed()
+
+        // 6. COLOR GRADE (tone selector, 3-way tonal wheel, sliders, preset strip)
+        composeTestRule.onNodeWithTag("tab_color_grade").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("color_grade_panel").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("grade_tone_shadows").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("color_grade_wheel_canvas").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("slider_grade_luminance").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("grade_preset_teal_orange").performScrollTo().assertIsDisplayed()
+
+        // 7. CURVES (channel tabs, interactive canvas, curve preset strip)
+        composeTestRule.onNodeWithTag("tab_curves").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("curves_panel").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("curve_channel_rgb").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("curves_interactive_canvas").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("curve_preset_soft_s").performScrollTo().assertIsDisplayed()
+
+        // 8. HSL (color swatches + Hue/Saturation/Luminance sliders)
+        composeTestRule.onNodeWithTag("tab_hsl").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("hsl_panel").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("hsl_color_red").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("slider_hsl_hue").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("slider_hsl_saturation").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("slider_hsl_luminance").performScrollTo().assertIsDisplayed()
+
+        // Collapse and re-expand the side inspector rail in landscape
+        composeTestRule.onNodeWithTag("tool_dock_handle").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("magic_enhance_button").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("tab_filters").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("filters_panel").assertIsDisplayed()
     }
 }

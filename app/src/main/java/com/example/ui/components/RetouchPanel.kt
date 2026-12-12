@@ -18,6 +18,7 @@ import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -619,6 +620,7 @@ fun RetouchPanel(
                             .clip(RoundedCornerShape(10.dp))
                             .background(AccentPurple.copy(alpha = 0.12f))
                             .border(1.dp, AccentPurple.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
+                            .horizontalScroll(rememberScrollState())
                             .padding(horizontal = 8.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -658,8 +660,7 @@ fun RetouchPanel(
                             color = TextSecondary,
                             fontSize = 10.sp,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
+                            softWrap = false
                         )
                     }
                 }

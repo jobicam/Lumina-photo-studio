@@ -438,8 +438,10 @@ fun StampPanel(
 
         // 4. Single Compact Row: 4 Corner Chips (BL, BR, TL, TR) + Ink Swatches + Size/Opacity Toggle
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {

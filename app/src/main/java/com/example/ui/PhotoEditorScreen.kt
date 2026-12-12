@@ -25,7 +25,9 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.material3.Surface
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -38,9 +40,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -49,12 +54,16 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.core.content.ContextCompat
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Redo
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.AddPhotoAlternate
@@ -239,8 +248,10 @@ fun PhotoEditorScreen(
             .fillMaxSize()
             .background(StudioBackground)
     ) {
-        val isCompactLandscape = maxWidth > maxHeight && maxHeight < 540.dp
+        val isLandscapeSideBySide = maxWidth > maxHeight && maxWidth >= 560.dp
+        val isCompactLandscape = maxWidth > maxHeight && maxHeight < 540.dp && !isLandscapeSideBySide
         val maxLandscapeDrawerHeight = (maxHeight * 0.42f).coerceIn(136.dp, 260.dp)
+        val expandedSideInspectorWidth = (maxWidth * 0.45f).coerceIn(316.dp, 420.dp)
 
         Box(
             modifier = Modifier
@@ -248,6 +259,7 @@ fun PhotoEditorScreen(
                 .windowInsetsPadding(
                     WindowInsets.statusBars
                         .union(WindowInsets.displayCutout)
+                        .union(WindowInsets.navigationBars)
                         .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
                 )
         ) {
@@ -272,6 +284,7 @@ fun PhotoEditorScreen(
 
         val dockReservedBottom by animateDpAsState(
             targetValue = when {
+                isLandscapeSideBySide -> 0.dp
                 uiState.isZenFocusMode -> 16.dp
                 uiState.isToolDockCollapsed -> if (isCompactLandscape) 68.dp else 82.dp
                 isCompactLandscape -> maxLandscapeDrawerHeight + 68.dp
@@ -281,272 +294,784 @@ fun PhotoEditorScreen(
             label = "canvas_bottom_padding"
         )
 
-        // ---------------------------------------------
-        // FULL-BLEED DARKROOM CANVAS
-        // ---------------------------------------------
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(
-                    top = if (uiState.isZenFocusMode) 8.dp else 66.dp,
-                    bottom = dockReservedBottom
+        val canvasStageContent: @Composable (Modifier) -> Unit = { stageModifier ->
+            Box(modifier = stageModifier) {
+                PhotoCanvas(
+                    displayBitmap = uiState.displayBitmap,
+                    originalBitmap = uiState.originalBitmap,
+                    isRetouchMode = uiState.activeTab == EditorTab.RETOUCH,
+                    retouchType = uiState.activeRetouchTool,
+                    brushRadius = uiState.brushRadius,
+                    brushIntensity = uiState.brushIntensity,
+                    brushHardness = uiState.brushHardness,
+                    sculptMode = uiState.sculptMode,
+                    isEraser = uiState.isEraser,
+                    isComparing = uiState.isComparing,
+                    isSplitView = uiState.isSplitView,
+                    splitRatio = uiState.splitRatio,
+                    showGridOverlay = uiState.settings.showGridOverlay,
+                    isCropMode = isCropMode,
+                    cropRect = uiState.pendingCropRect,
+                    lockedCropRatio = lockedCropRatio,
+                    straightenDegrees = uiState.pendingStraightenDegrees,
+                    cropGridStyle = uiState.cropGridStyle,
+                    isBlurFocusMode = isBlurFocusMode,
+                    blurFocusX = uiState.adjustments.blurFocusX,
+                    blurFocusY = uiState.adjustments.blurFocusY,
+                    blurFocusRadius = uiState.adjustments.blurFocusRadius,
+                    lang = lang,
+                    onCropRectChanged = { viewModel.updatePendingCropRect(it) },
+                    onBlurFocusChanged = { nx, ny -> viewModel.setBlurFocusPoint(nx, ny) },
+                    onSplitRatioChanged = { viewModel.setSplitRatio(it) },
+                    onRetouchStroke = { viewModel.applyRetouchStroke(it) },
+                    onUndoGesture = { viewModel.undo() },
+                    onRedoGesture = { viewModel.redo() },
+                    onCompareChanged = { viewModel.setComparing(it) }
                 )
-        ) {
-            PhotoCanvas(
-                displayBitmap = uiState.displayBitmap,
-                originalBitmap = uiState.originalBitmap,
-                isRetouchMode = uiState.activeTab == EditorTab.RETOUCH,
-                retouchType = uiState.activeRetouchTool,
-                brushRadius = uiState.brushRadius,
-                brushIntensity = uiState.brushIntensity,
-                brushHardness = uiState.brushHardness,
-                sculptMode = uiState.sculptMode,
-                isEraser = uiState.isEraser,
-                isComparing = uiState.isComparing,
-                isSplitView = uiState.isSplitView,
-                splitRatio = uiState.splitRatio,
-                showGridOverlay = uiState.settings.showGridOverlay,
-                isCropMode = isCropMode,
-                cropRect = uiState.pendingCropRect,
-                lockedCropRatio = lockedCropRatio,
-                straightenDegrees = uiState.pendingStraightenDegrees,
-                cropGridStyle = uiState.cropGridStyle,
-                isBlurFocusMode = isBlurFocusMode,
-                blurFocusX = uiState.adjustments.blurFocusX,
-                blurFocusY = uiState.adjustments.blurFocusY,
-                blurFocusRadius = uiState.adjustments.blurFocusRadius,
-                lang = lang,
-                onCropRectChanged = { viewModel.updatePendingCropRect(it) },
-                onBlurFocusChanged = { nx, ny -> viewModel.setBlurFocusPoint(nx, ny) },
-                onSplitRatioChanged = { viewModel.setSplitRatio(it) },
-                onRetouchStroke = { viewModel.applyRetouchStroke(it) },
-                onUndoGesture = { viewModel.undo() },
-                onRedoGesture = { viewModel.redo() },
-                onCompareChanged = { viewModel.setComparing(it) }
-            )
 
-            // Secondary Darkroom HUD Row: Smart Scene Pill (left) + Canvas Metadata & Save Draft (right)
-            val activeBmp = if (uiState.isDisplayProxy) {
-                uiState.workingBitmap ?: uiState.displayBitmap
-            } else {
-                uiState.displayBitmap
-            }
-            AnimatedVisibility(
-                visible = !uiState.isZenFocusMode && !uiState.isSplitView && activeBmp != null,
-                enter = fadeIn(tween(180)) + scaleIn(initialScale = 0.94f),
-                exit = fadeOut(tween(140)) + scaleOut(targetScale = 0.94f),
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 10.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                // Secondary Darkroom HUD Row: Smart Scene Pill (left) + Canvas Metadata & Save Draft (right)
+                val activeBmp = if (uiState.isDisplayProxy) {
+                    uiState.workingBitmap ?: uiState.displayBitmap
+                } else {
+                    uiState.displayBitmap
+                }
+                AnimatedVisibility(
+                    visible = !uiState.isZenFocusMode && !uiState.isSplitView && activeBmp != null,
+                    enter = fadeIn(tween(180)) + scaleIn(initialScale = 0.94f),
+                    exit = fadeOut(tween(140)) + scaleOut(targetScale = 0.94f),
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .padding(
+                            horizontal = if (isLandscapeSideBySide) 10.dp else 12.dp,
+                            vertical = if (isLandscapeSideBySide) 6.dp else 10.dp
+                        )
                 ) {
-                    // Smart Scene / Subject Enhance pill
-                    val smartActive = uiState.smartEnhance.hasVisibleEffect || uiState.isMagicEnhanced
                     Row(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(18.dp))
-                            .background(DarkroomGlass)
-                            .border(
-                                1.dp,
-                                if (smartActive) AccentCyan.copy(alpha = 0.65f) else DarkroomPillBorder,
-                                RoundedCornerShape(18.dp)
-                            )
-                            .bounceClickable(pressedScale = 0.94f) { showSmartEnhanceSheet = true }
-                            .padding(horizontal = 10.dp, vertical = 5.dp)
-                            .testTag("smart_enhance_pill"),
+                            .fillMaxWidth()
+                            .then(
+                                if (isLandscapeSideBySide) Modifier.horizontalScroll(rememberScrollState())
+                                else Modifier
+                            ),
+                        horizontalArrangement = if (isLandscapeSideBySide) {
+                            Arrangement.spacedBy(6.dp)
+                        } else {
+                            Arrangement.SpaceBetween
+                        },
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.AutoAwesome,
-                            contentDescription = AppStrings.smartEnhanceTitle(lang),
-                            tint = if (smartActive) AccentCyan else AccentAmber,
-                            modifier = Modifier.size(13.dp)
-                        )
-                        Spacer(modifier = Modifier.width(5.dp))
-                        Text(
-                            text = AppStrings.smartSceneLabel(uiState.smartEnhance.detectedScene, lang),
-                            color = if (smartActive) AccentCyan else TextPrimary,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
-
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        // Save Editable Project Pill
-                        Box(
+                        // Smart Scene / Subject Enhance pill
+                        val smartActive = uiState.smartEnhance.hasVisibleEffect || uiState.isMagicEnhanced
+                        Row(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(18.dp))
                                 .background(DarkroomGlass)
                                 .border(
                                     1.dp,
-                                    if (uiState.currentProjectId != null) AccentCyan.copy(alpha = 0.45f) else DarkroomPillBorder,
+                                    if (smartActive) AccentCyan.copy(alpha = 0.65f) else DarkroomPillBorder,
                                     RoundedCornerShape(18.dp)
                                 )
-                                .bounceClickable(pressedScale = 0.94f) { showSaveProjectDialog = true }
-                                .padding(horizontal = 9.dp, vertical = 5.dp)
-                                .testTag("save_project_pill"),
-                            contentAlignment = Alignment.Center
+                                .bounceClickable(pressedScale = 0.94f) { showSmartEnhanceSheet = true }
+                                .padding(horizontal = 10.dp, vertical = 5.dp)
+                                .testTag("smart_enhance_pill"),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    imageVector = Icons.Default.BookmarkAdd,
-                                    contentDescription = AppStrings.saveProjectBtn(lang),
-                                    tint = AccentCyan,
-                                    modifier = Modifier.size(12.dp)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    text = AppStrings.saveProjectBtn(lang),
-                                    color = TextPrimary,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                            }
+                            Icon(
+                                imageVector = Icons.Default.AutoAwesome,
+                                contentDescription = AppStrings.smartEnhanceTitle(lang),
+                                tint = if (smartActive) AccentCyan else AccentAmber,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Text(
+                                text = AppStrings.smartSceneLabel(uiState.smartEnhance.detectedScene, lang),
+                                color = if (smartActive) AccentCyan else TextPrimary,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false
+                            )
                         }
 
-                        // Compact Canvas Metadata & Active Look Pill
-                        activeBmp?.let { bmp ->
-                            val lookName = uiState.activeLut?.name
-                                ?: if (uiState.activePreset != com.example.model.FilterPresets.NONE) uiState.activePreset.name else null
-                            val infoLabel = buildString {
-                                append("${bmp.width}×${bmp.height}")
-                                if (lookName != null) {
-                                    append(" • ")
-                                    append(lookName)
-                                } else if (activeEditsCount > 0) {
-                                    append(" • ")
-                                    append(AppStrings.activeEditsCount(activeEditsCount, lang))
-                                }
-                            }
-                            Row(
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            // Save Editable Project Pill
+                            Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(18.dp))
                                     .background(DarkroomGlass)
                                     .border(
                                         1.dp,
-                                        if (activeEditsCount > 0) AccentCyan.copy(alpha = 0.45f) else DarkroomPillBorder,
+                                        if (uiState.currentProjectId != null) AccentCyan.copy(alpha = 0.45f) else DarkroomPillBorder,
                                         RoundedCornerShape(18.dp)
                                     )
-                                    .padding(horizontal = 10.dp, vertical = 5.dp)
-                                    .testTag("canvas_info_badge"),
-                                verticalAlignment = Alignment.CenterVertically
+                                    .bounceClickable(pressedScale = 0.94f) { showSaveProjectDialog = true }
+                                    .padding(horizontal = 9.dp, vertical = 5.dp)
+                                    .testTag("save_project_pill"),
+                                contentAlignment = Alignment.Center
                             ) {
-                                if (activeEditsCount > 0) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        imageVector = Icons.Default.BookmarkAdd,
+                                        contentDescription = AppStrings.saveProjectBtn(lang),
+                                        tint = AccentCyan,
+                                        modifier = Modifier.size(12.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = AppStrings.saveProjectBtn(lang),
+                                        color = TextPrimary,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
+                            }
+
+                            // Compact Canvas Metadata & Active Look Pill
+                            activeBmp?.let { bmp ->
+                                val lookName = uiState.activeLut?.name
+                                    ?: if (uiState.activePreset != com.example.model.FilterPresets.NONE) uiState.activePreset.name else null
+                                val infoLabel = buildString {
+                                    append("${bmp.width}×${bmp.height}")
+                                    if (lookName != null) {
+                                        append(" • ")
+                                        append(lookName)
+                                    } else if (activeEditsCount > 0) {
+                                        append(" • ")
+                                        append(AppStrings.activeEditsCount(activeEditsCount, lang))
+                                    }
+                                }
+                                Row(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(18.dp))
+                                        .background(DarkroomGlass)
+                                        .border(
+                                            1.dp,
+                                            if (activeEditsCount > 0) AccentCyan.copy(alpha = 0.45f) else DarkroomPillBorder,
+                                            RoundedCornerShape(18.dp)
+                                        )
+                                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                                        .testTag("canvas_info_badge"),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    if (activeEditsCount > 0) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(6.dp)
+                                                .background(AccentCyan, CircleShape)
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                    }
+                                    Text(
+                                        text = infoLabel,
+                                        color = TextPrimary,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Hold to Compare floating pill
+                val compareScale by animateFloatAsState(
+                    targetValue = if (uiState.isComparing) 0.93f else 1f,
+                    animationSpec = StudioMotion.PressSpring,
+                    label = "compare_pill_scale"
+                )
+                val compareBorder by animateColorAsState(
+                    targetValue = if (uiState.isComparing) AccentAmber else DarkroomPillBorder,
+                    animationSpec = tween(150),
+                    label = "compare_pill_border"
+                )
+                AnimatedVisibility(
+                    visible = !uiState.isSplitView && uiState.activeTab != EditorTab.CROP,
+                    enter = fadeIn(tween(180)) + slideInVertically { it / 3 },
+                    exit = fadeOut(tween(140)) + slideOutVertically { it / 3 },
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(if (isLandscapeSideBySide) 12.dp else 16.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .graphicsLayer {
+                                scaleX = compareScale
+                                scaleY = compareScale
+                            }
+                            .clip(RoundedCornerShape(24.dp))
+                            .background(DarkroomGlass)
+                            .border(1.dp, compareBorder, RoundedCornerShape(24.dp))
+                            .pointerInput(Unit) {
+                                detectTapGestures(
+                                    onPress = {
+                                        viewModel.setComparing(true)
+                                        tryAwaitRelease()
+                                        viewModel.setComparing(false)
+                                    }
+                                )
+                            }
+                            .padding(horizontal = 14.dp, vertical = 8.dp)
+                            .testTag("hold_to_compare_button"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Default.Compare,
+                                contentDescription = AppStrings.holdOriginal(lang),
+                                tint = if (uiState.isComparing) AccentAmber else AccentCyan,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = AppStrings.holdOriginal(lang),
+                                color = if (uiState.isComparing) AccentAmber else TextPrimary,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                }
+
+                // Processing Indicator
+                AnimatedVisibility(
+                    visible = uiState.isProcessing,
+                    enter = fadeIn(tween(150)) + scaleIn(initialScale = 0.85f),
+                    exit = fadeOut(tween(150)) + scaleOut(targetScale = 0.85f),
+                    modifier = Modifier.align(Alignment.Center)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(60.dp)
+                            .background(DarkroomGlass, RoundedCornerShape(16.dp))
+                            .border(1.dp, DarkroomPillBorder, RoundedCornerShape(16.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator(
+                            color = AccentCyan,
+                            strokeWidth = 3.dp,
+                            modifier = Modifier.size(32.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        val toolContentPane: @Composable (Modifier) -> Unit = { contentModifier ->
+            AnimatedContent(
+                targetState = uiState.activeTab,
+                transitionSpec = {
+                    val toRight = orderedTabs.indexOf(targetState) > orderedTabs.indexOf(initialState)
+                    val slideIn = slideInHorizontally(
+                        animationSpec = StudioMotion.SlideSpring
+                    ) { width -> if (toRight) width / 8 else -width / 8 }
+                    val slideOut = slideOutHorizontally(
+                        animationSpec = tween(140)
+                    ) { width -> if (toRight) -width / 10 else width / 10 }
+                    (fadeIn(tween(200)) + slideIn) togetherWith (fadeOut(tween(140)) + slideOut)
+                },
+                modifier = contentModifier,
+                label = "editor_tab_content"
+            ) { tab ->
+                val hapticsEnabled = uiState.settings.hapticFeedback
+                when (tab) {
+                    EditorTab.FILTERS -> FiltersPanel(
+                        activePreset = uiState.activePreset,
+                        filterIntensity = uiState.filterIntensity,
+                        onSelectPreset = { viewModel.selectFilter(it) },
+                        onIntensityChanged = { viewModel.setFilterIntensity(it) },
+                        lang = lang,
+                        hapticFeedback = hapticsEnabled,
+                        onEditFinished = { viewModel.finishContinuousEdit() },
+                        browserMode = uiState.filterBrowserMode,
+                        onSelectBrowserMode = { viewModel.setFilterBrowserMode(it) },
+                        customPresets = uiState.customPresets,
+                        availableLuts = uiState.availableLuts,
+                        activeLut = uiState.activeLut,
+                        lutIntensity = uiState.lutIntensity,
+                        onSelectLut = { viewModel.selectLut(it) },
+                        onLutIntensityChanged = { viewModel.setLutIntensity(it) },
+                        onApplyCustomPreset = { viewModel.applyCustomPreset(it) },
+                        onShareCustomPreset = { preset ->
+                            viewModel.shareCustomPreset(preset) { intent ->
+                                runCatching { context.startActivity(intent) }
+                            }
+                        },
+                        onDeleteCustomPreset = { viewModel.deleteCustomPreset(it) },
+                        onShareLut = { lut ->
+                            viewModel.shareLut(lut) { intent ->
+                                runCatching { context.startActivity(intent) }
+                            }
+                        },
+                        onDeleteLut = { viewModel.deleteCustomLut(it) },
+                        onSavePresetClick = { showSavePresetDialog = true },
+                        onImportPresetOrLutClick = {
+                            importPresetLutLauncher.launch(arrayOf("*/*"))
+                        }
+                    )
+                    EditorTab.RETOUCH -> RetouchPanel(
+                        activeTool = uiState.activeRetouchTool,
+                        brushRadius = uiState.brushRadius,
+                        brushIntensity = uiState.brushIntensity,
+                        onSelectTool = { viewModel.selectRetouchTool(it) },
+                        onRadiusChanged = { viewModel.setBrushRadius(it) },
+                        onIntensityChanged = { viewModel.setBrushIntensity(it) },
+                        isEraser = uiState.isEraser,
+                        onToggleEraser = { viewModel.toggleEraser() },
+                        texturePreserve = uiState.texturePreserve,
+                        onTexturePreserveChanged = { viewModel.setTexturePreserve(it) },
+                        brushHardness = uiState.brushHardness,
+                        onHardnessChanged = { viewModel.setBrushHardness(it) },
+                        sculptMode = uiState.sculptMode,
+                        onSelectSculptMode = { viewModel.selectSculptMode(it) },
+                        hasRetouchEdits = uiState.hasRetouchEdits,
+                        onResetRetouch = { viewModel.resetRetouchLayer() },
+                        onAutoSkinSmooth = { viewModel.applyAutoSkinSmoothing() },
+                        onOpenBackgroundBlur = { viewModel.openBackgroundBlurTool() },
+                        lang = lang,
+                        hapticFeedback = hapticsEnabled
+                    )
+                    EditorTab.ADJUST -> AdjustPanel(
+                        adjustments = uiState.adjustments,
+                        activeCategory = uiState.activeAdjustCategory,
+                        isMagicEnhanced = uiState.isMagicEnhanced,
+                        onSelectCategory = { viewModel.selectAdjustCategory(it) },
+                        onAdjustmentsChanged = { viewModel.updateAdjustments(it) },
+                        onReset = { viewModel.resetAdjustments() },
+                        onAutoEnhance = { viewModel.magicEnhance() },
+                        lang = lang,
+                        hapticFeedback = hapticsEnabled,
+                        onEditFinished = { viewModel.finishContinuousEdit() }
+                    )
+                    EditorTab.COLOR_GRADE -> ColorGradePanel(
+                        colorGrade = uiState.colorGrade,
+                        onSelectTone = { viewModel.selectColorGradeTone(it) },
+                        onWheelChanged = { viewModel.updateActiveColorWheel(it) },
+                        onBalanceChanged = { viewModel.updateColorGradeBalance(it) },
+                        onResetWheel = { viewModel.resetActiveColorWheel() },
+                        onResetAll = { viewModel.resetAllColorGrade() },
+                        lang = lang,
+                        hapticFeedback = hapticsEnabled,
+                        onIntensityChanged = { viewModel.updateColorGradeIntensity(it) },
+                        onApplyPreset = { viewModel.applyColorGradePreset(it) },
+                        onEditFinished = { viewModel.finishContinuousEdit() }
+                    )
+                    EditorTab.CURVES -> CurvesPanel(
+                        curves = uiState.curves,
+                        onSelectChannel = { viewModel.selectCurveChannel(it) },
+                        onCurveChanged = { viewModel.updateActiveCurve(it) },
+                        onResetChannel = { viewModel.resetActiveCurve() },
+                        lang = lang,
+                        histogram = uiState.curvesHistogram,
+                        hapticFeedback = hapticsEnabled,
+                        onApplyPreset = { viewModel.applyCurvePreset(it) },
+                        onResetAll = { viewModel.resetAllCurves() },
+                        onEditFinished = { viewModel.finishContinuousEdit() }
+                    )
+                    EditorTab.HSL -> HslPanel(
+                        hsl = uiState.hsl,
+                        onSelectChannel = { viewModel.selectHslChannel(it) },
+                        onAdjustmentChanged = { viewModel.updateHslAdjustment(it) },
+                        onResetChannel = { viewModel.resetActiveHslChannel() },
+                        lang = lang,
+                        hapticFeedback = hapticsEnabled,
+                        onEditFinished = { viewModel.finishContinuousEdit() }
+                    )
+                    EditorTab.CROP -> CropPanel(
+                        onRotate = { viewModel.rotateClockwise() },
+                        onRotateLeft = { viewModel.rotateCounterClockwise() },
+                        onFlipH = { viewModel.flipHorizontal() },
+                        onFlipV = { viewModel.flipVertical() },
+                        selectedRatio = uiState.selectedCropRatio,
+                        isRatioInverted = uiState.isCropRatioInverted,
+                        cropRect = uiState.pendingCropRect,
+                        straightenDegrees = uiState.pendingStraightenDegrees,
+                        cropGridStyle = uiState.cropGridStyle,
+                        onSelectRatio = { viewModel.selectCropRatio(it) },
+                        onSwapRatioOrientation = { viewModel.swapCropRatioOrientation() },
+                        onStraightenChanged = { viewModel.setPendingStraighten(it) },
+                        onCycleGridStyle = { viewModel.cycleCropGridStyle() },
+                        onApplyCrop = { viewModel.applyPendingCrop() },
+                        onResetCrop = { viewModel.resetPendingCropRect() },
+                        lang = lang,
+                        hapticFeedback = hapticsEnabled
+                    )
+                    EditorTab.STAMPS -> StampPanel(
+                        stamp = uiState.stamp,
+                        activeFrame = uiState.activeFrame,
+                        watermark = uiState.watermark,
+                        onSelectStyle = { viewModel.selectStampStyle(it) },
+                        onLabelChanged = { viewModel.setStampLabel(it) },
+                        onSelectPosition = { viewModel.selectStampPosition(it) },
+                        onSelectColor = { viewModel.selectStampColor(it) },
+                        onOpacityChanged = { viewModel.setStampOpacity(it) },
+                        onSizeChanged = { viewModel.setStampSize(it) },
+                        onRotationChanged = { viewModel.setStampRotation(it) },
+                        onToggleDate = { viewModel.toggleStampDate() },
+                        onToggleFrameMargin = { viewModel.toggleStampFrameMargin() },
+                        onSelectFrame = { viewModel.selectFrame(it) },
+                        onApplyPreset = { viewModel.applyStampPreset(it) },
+                        onReset = { viewModel.resetStamp() },
+                        onToggleWatermark = { viewModel.toggleWatermark(it) },
+                        onUpdateWatermark = { coalesce, updater -> viewModel.updateWatermark(coalesce, updater) },
+                        onEditFinished = { viewModel.finishContinuousEdit() },
+                        lang = lang,
+                        hapticFeedback = hapticsEnabled
+                    )
+                }
+            }
+        }
+
+        val hasTabEditsFor: (EditorTab) -> Boolean = { tab ->
+            when (tab) {
+                EditorTab.FILTERS -> uiState.activePreset != com.example.model.FilterPresets.NONE || uiState.activeLut != null
+                EditorTab.RETOUCH -> uiState.hasRetouchEdits
+                EditorTab.ADJUST -> !uiState.adjustments.isDefault
+                EditorTab.COLOR_GRADE -> !uiState.colorGrade.isDefault
+                EditorTab.CURVES -> !uiState.curves.isDefault
+                EditorTab.HSL -> !uiState.hsl.isDefault
+                EditorTab.CROP -> !uiState.pendingCropRect.isFull ||
+                    kotlin.math.abs(uiState.pendingStraightenDegrees) >= 0.1f
+                EditorTab.STAMPS -> uiState.stamp.hasVisibleEffect ||
+                    uiState.watermark.hasVisibleEffect ||
+                    uiState.activeFrame != com.example.model.FrameStyle.NONE
+            }
+        }
+
+        val magicBg by animateColorAsState(
+            targetValue = if (uiState.isMagicEnhanced) AccentCyan else AccentCyan.copy(alpha = 0.14f),
+            animationSpec = tween(160),
+            label = "magic_enhance_bg"
+        )
+        val magicBorder by animateColorAsState(
+            targetValue = if (uiState.isMagicEnhanced) AccentCyan else AccentCyan.copy(alpha = 0.48f),
+            animationSpec = tween(160),
+            label = "magic_enhance_border"
+        )
+
+        if (isLandscapeSideBySide) {
+            // ---------------------------------------------
+            // LANDSCAPE STUDIO WORKSPACE (Canvas Left + Inspector Dock Right)
+            // ---------------------------------------------
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(top = if (uiState.isZenFocusMode) 6.dp else 62.dp)
+                    .navigationBarsPadding()
+                    .imePadding()
+            ) {
+                canvasStageContent(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                )
+
+                val sideDockWidth by animateDpAsState(
+                    targetValue = if (uiState.isToolDockCollapsed) 66.dp else expandedSideInspectorWidth,
+                    animationSpec = StudioMotion.PanelHeightSpring,
+                    label = "landscape_side_dock_width"
+                )
+
+                AnimatedVisibility(
+                    visible = !uiState.isZenFocusMode,
+                    enter = fadeIn(tween(180)) + slideInHorizontally { it / 3 },
+                    exit = fadeOut(tween(140)) + slideOutHorizontally { it / 3 }
+                ) {
+                    Surface(
+                        color = StudioSurface.copy(alpha = 0.96f),
+                        shape = RoundedCornerShape(20.dp),
+                        modifier = Modifier
+                            .width(sideDockWidth)
+                            .fillMaxHeight()
+                            .padding(end = 8.dp, bottom = 6.dp)
+                            .border(
+                                1.dp,
+                                DarkroomPillBorder,
+                                RoundedCornerShape(20.dp)
+                            )
+                            .testTag("landscape_inspector_dock")
+                    ) {
+                        if (uiState.isToolDockCollapsed) {
+                            // Collapsed Slim Vertical Tool Rail
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(vertical = 6.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(34.dp)
+                                        .bounceClickable(pressedScale = 0.94f) {
+                                            viewModel.toggleToolDockCollapsed()
+                                        }
+                                        .testTag("tool_dock_handle"),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                                        contentDescription = AppStrings.dockToggleHint(true, lang),
+                                        tint = AccentCyan,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center,
+                                    modifier = Modifier
+                                        .padding(horizontal = 6.dp, vertical = 4.dp)
+                                        .fillMaxWidth()
+                                        .height(42.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(magicBg)
+                                        .border(1.dp, magicBorder, RoundedCornerShape(12.dp))
+                                        .bounceClickable(
+                                            enabled = !uiState.isProcessing && uiState.workingBitmap != null,
+                                            pressedScale = 0.92f,
+                                            onClick = { viewModel.magicEnhance() }
+                                        )
+                                        .testTag("magic_enhance_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.AutoFixHigh,
+                                        contentDescription = AppStrings.magicEnhance(lang),
+                                        tint = if (uiState.isMagicEnhanced) Color.Black else AccentCyan,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                                        .height(1.dp)
+                                        .background(StudioBorder.copy(alpha = 0.6f))
+                                )
+
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxWidth()
+                                        .verticalScroll(rememberScrollState()),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    orderedTabs.forEach { tab ->
+                                        val isSelected = uiState.activeTab == tab
+                                        val hasTabEdits = hasTabEditsFor(tab)
+                                        val tabTint by animateColorAsState(
+                                            targetValue = if (isSelected) AccentCyan else if (hasTabEdits) TextPrimary else TextSecondary,
+                                            animationSpec = tween(160),
+                                            label = "rail_tab_tint_${tab.name}"
+                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .size(44.dp)
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(if (isSelected) AccentCyan.copy(alpha = 0.16f) else Color.Transparent)
+                                                .bounceClickable(pressedScale = 0.90f) {
+                                                    viewModel.selectTab(tab)
+                                                    viewModel.setToolDockCollapsed(false)
+                                                }
+                                                .testTag("tab_${tab.name.lowercase()}"),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = editorTabIcon(tab),
+                                                contentDescription = editorTabLabel(tab, lang),
+                                                tint = tabTint,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            // Expanded Side Inspector Dock: Tab Strip Header + Full Height Tool Content
+                            Column(modifier = Modifier.fillMaxSize()) {
+                                val selectedTabIndex = orderedTabs.indexOf(uiState.activeTab).coerceAtLeast(0)
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .background(StudioSurfaceVariant)
+                                        .padding(horizontal = 4.dp, vertical = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
                                     Box(
                                         modifier = Modifier
-                                            .size(6.dp)
-                                            .background(AccentCyan, CircleShape)
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
+                                            .width(30.dp)
+                                            .height(44.dp)
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .pointerInput(Unit) {
+                                                var dragDelta = 0f
+                                                detectHorizontalDragGestures(
+                                                    onDragStart = { dragDelta = 0f },
+                                                    onHorizontalDrag = { _, dx -> dragDelta += dx },
+                                                    onDragEnd = {
+                                                        if (dragDelta > 24f) {
+                                                            viewModel.setToolDockCollapsed(true)
+                                                        }
+                                                    }
+                                                )
+                                            }
+                                            .bounceClickable(pressedScale = 0.92f) {
+                                                viewModel.toggleToolDockCollapsed()
+                                            }
+                                            .testTag("tool_dock_handle"),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                            contentDescription = AppStrings.dockToggleHint(false, lang),
+                                            tint = TextSecondary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+
+                                    ScrollableTabRow(
+                                        selectedTabIndex = selectedTabIndex,
+                                        containerColor = StudioSurfaceVariant,
+                                        contentColor = AccentCyan,
+                                        edgePadding = 2.dp,
+                                        modifier = Modifier.weight(1f),
+                                        indicator = { tabPositions ->
+                                            if (selectedTabIndex in tabPositions.indices) {
+                                                TabRowDefaults.SecondaryIndicator(
+                                                    Modifier.tabIndicatorOffset(tabPositions[selectedTabIndex]),
+                                                    color = AccentCyan,
+                                                    height = 2.5.dp
+                                                )
+                                            }
+                                        },
+                                        divider = {}
+                                    ) {
+                                        orderedTabs.forEach { tab ->
+                                            val isSelected = uiState.activeTab == tab
+                                            val hasTabEdits = hasTabEditsFor(tab)
+                                            val tabInteraction = remember { MutableInteractionSource() }
+                                            val tabTint by animateColorAsState(
+                                                targetValue = if (isSelected) AccentCyan else if (hasTabEdits) TextPrimary else TextSecondary,
+                                                animationSpec = tween(180),
+                                                label = "land_tab_tint_${tab.name}"
+                                            )
+                                            val icon = editorTabIcon(tab)
+                                            val tabLabel = editorTabLabel(tab, lang)
+
+                                            Tab(
+                                                selected = isSelected,
+                                                onClick = { viewModel.selectTab(tab) },
+                                                interactionSource = tabInteraction,
+                                                modifier = Modifier
+                                                    .height(44.dp)
+                                                    .pressBounce(tabInteraction, pressedScale = 0.92f)
+                                                    .testTag("tab_${tab.name.lowercase()}")
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.padding(horizontal = 8.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                                ) {
+                                                    Icon(
+                                                        imageVector = icon,
+                                                        contentDescription = tabLabel,
+                                                        tint = tabTint,
+                                                        modifier = Modifier.size(15.dp)
+                                                    )
+                                                    Text(
+                                                        text = tabLabel,
+                                                        fontSize = 11.sp,
+                                                        fontWeight = if (isSelected || hasTabEdits) FontWeight.Bold else FontWeight.Medium,
+                                                        color = tabTint,
+                                                        maxLines = 1,
+                                                        softWrap = false
+                                                    )
+                                                    if (hasTabEdits) {
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .size(5.dp)
+                                                                .background(AccentCyan, CircleShape)
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.Center,
+                                        modifier = Modifier
+                                            .padding(start = 4.dp, end = 4.dp)
+                                            .height(34.dp)
+                                            .clip(RoundedCornerShape(11.dp))
+                                            .background(magicBg)
+                                            .border(1.dp, magicBorder, RoundedCornerShape(11.dp))
+                                            .bounceClickable(
+                                                enabled = !uiState.isProcessing && uiState.workingBitmap != null,
+                                                pressedScale = 0.92f,
+                                                onClick = { viewModel.magicEnhance() }
+                                            )
+                                            .padding(horizontal = 8.dp)
+                                            .testTag("magic_enhance_button")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.AutoFixHigh,
+                                            contentDescription = AppStrings.magicEnhance(lang),
+                                            tint = if (uiState.isMagicEnhanced) Color.Black else AccentCyan,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            text = AppStrings.magicEnhanceShort(lang),
+                                            color = if (uiState.isMagicEnhanced) Color.Black else AccentCyan,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    }
                                 }
-                                Text(
-                                    text = infoLabel,
-                                    color = TextPrimary,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1,
-                                    softWrap = false
+
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(1.dp)
+                                        .background(StudioBorder.copy(alpha = 0.6f))
+                                )
+
+                                toolContentPane(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .weight(1f)
                                 )
                             }
                         }
                     }
                 }
             }
-
-            // Hold to Compare floating pill
-            val compareScale by animateFloatAsState(
-                targetValue = if (uiState.isComparing) 0.93f else 1f,
-                animationSpec = StudioMotion.PressSpring,
-                label = "compare_pill_scale"
-            )
-            val compareBorder by animateColorAsState(
-                targetValue = if (uiState.isComparing) AccentAmber else DarkroomPillBorder,
-                animationSpec = tween(150),
-                label = "compare_pill_border"
-            )
-            AnimatedVisibility(
-                visible = !uiState.isSplitView && uiState.activeTab != EditorTab.CROP,
-                enter = fadeIn(tween(180)) + slideInVertically { it / 3 },
-                exit = fadeOut(tween(140)) + slideOutVertically { it / 3 },
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(16.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .graphicsLayer {
-                            scaleX = compareScale
-                            scaleY = compareScale
-                        }
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(DarkroomGlass)
-                        .border(1.dp, compareBorder, RoundedCornerShape(24.dp))
-                        .pointerInput(Unit) {
-                            detectTapGestures(
-                                onPress = {
-                                    viewModel.setComparing(true)
-                                    tryAwaitRelease()
-                                    viewModel.setComparing(false)
-                                }
-                            )
-                        }
-                        .padding(horizontal = 14.dp, vertical = 8.dp)
-                        .testTag("hold_to_compare_button"),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Default.Compare,
-                            contentDescription = AppStrings.holdOriginal(lang),
-                            tint = if (uiState.isComparing) AccentAmber else AccentCyan,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = AppStrings.holdOriginal(lang),
-                            color = if (uiState.isComparing) AccentAmber else TextPrimary,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
-                }
-            }
-
-            // Processing Indicator
-            AnimatedVisibility(
-                visible = uiState.isProcessing,
-                enter = fadeIn(tween(150)) + scaleIn(initialScale = 0.85f),
-                exit = fadeOut(tween(150)) + scaleOut(targetScale = 0.85f),
-                modifier = Modifier.align(Alignment.Center)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(60.dp)
-                        .background(DarkroomGlass, RoundedCornerShape(16.dp))
-                        .border(1.dp, DarkroomPillBorder, RoundedCornerShape(16.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    CircularProgressIndicator(
-                        color = AccentCyan,
-                        strokeWidth = 3.dp,
-                        modifier = Modifier.size(32.dp)
+        } else {
+            // ---------------------------------------------
+            // PORTRAIT / STACKED DARKROOM CANVAS & BOTTOM DOCK
+            // ---------------------------------------------
+            canvasStageContent(
+                Modifier
+                    .fillMaxSize()
+                    .padding(
+                        top = if (uiState.isZenFocusMode) 8.dp else 66.dp,
+                        bottom = dockReservedBottom
                     )
-                }
-            }
+            )
         }
 
         // ---------------------------------------------
@@ -559,7 +1084,10 @@ fun PhotoEditorScreen(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 6.dp)
+                .padding(
+                    horizontal = 10.dp,
+                    vertical = if (isLandscapeSideBySide) 4.dp else 6.dp
+                )
         ) {
             TopEditorBar(
                 canUndo = uiState.canUndo,
@@ -659,10 +1187,10 @@ fun PhotoEditorScreen(
         }
 
         // ---------------------------------------------
-        // FLOATING BOTTOM TOOL DOCK (Collapsible)
+        // FLOATING BOTTOM TOOL DOCK (Portrait / Compact Stacked Mode)
         // ---------------------------------------------
         AnimatedVisibility(
-            visible = !uiState.isZenFocusMode,
+            visible = !uiState.isZenFocusMode && !isLandscapeSideBySide,
             enter = fadeIn(tween(200)) + slideInVertically { it / 2 },
             exit = fadeOut(tween(150)) + slideOutVertically { it / 2 },
             modifier = Modifier.align(Alignment.BottomCenter)
@@ -673,6 +1201,7 @@ fun PhotoEditorScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
+                    .imePadding()
                     .border(
                         1.dp,
                         DarkroomPillBorder,
@@ -759,170 +1288,11 @@ fun PhotoEditorScreen(
                     )
 
                     if (drawerHeight > 2.dp) {
-                        AnimatedContent(
-                            targetState = uiState.activeTab,
-                            transitionSpec = {
-                                val toRight = orderedTabs.indexOf(targetState) > orderedTabs.indexOf(initialState)
-                                val slideIn = slideInHorizontally(
-                                    animationSpec = StudioMotion.SlideSpring
-                                ) { width -> if (toRight) width / 8 else -width / 8 }
-                                val slideOut = slideOutHorizontally(
-                                    animationSpec = tween(140)
-                                ) { width -> if (toRight) -width / 10 else width / 10 }
-                                (fadeIn(tween(200)) + slideIn) togetherWith (fadeOut(tween(140)) + slideOut)
-                            },
-                            modifier = Modifier
+                        toolContentPane(
+                            Modifier
                                 .fillMaxWidth()
-                                .height(drawerHeight),
-                            label = "editor_tab_content"
-                        ) { tab ->
-                            val hapticsEnabled = uiState.settings.hapticFeedback
-                            when (tab) {
-                                EditorTab.FILTERS -> FiltersPanel(
-                                    activePreset = uiState.activePreset,
-                                    filterIntensity = uiState.filterIntensity,
-                                    onSelectPreset = { viewModel.selectFilter(it) },
-                                    onIntensityChanged = { viewModel.setFilterIntensity(it) },
-                                    lang = lang,
-                                    hapticFeedback = hapticsEnabled,
-                                    onEditFinished = { viewModel.finishContinuousEdit() },
-                                    browserMode = uiState.filterBrowserMode,
-                                    onSelectBrowserMode = { viewModel.setFilterBrowserMode(it) },
-                                    customPresets = uiState.customPresets,
-                                    availableLuts = uiState.availableLuts,
-                                    activeLut = uiState.activeLut,
-                                    lutIntensity = uiState.lutIntensity,
-                                    onSelectLut = { viewModel.selectLut(it) },
-                                    onLutIntensityChanged = { viewModel.setLutIntensity(it) },
-                                    onApplyCustomPreset = { viewModel.applyCustomPreset(it) },
-                                    onShareCustomPreset = { preset ->
-                                        viewModel.shareCustomPreset(preset) { intent ->
-                                            runCatching { context.startActivity(intent) }
-                                        }
-                                    },
-                                    onDeleteCustomPreset = { viewModel.deleteCustomPreset(it) },
-                                    onShareLut = { lut ->
-                                        viewModel.shareLut(lut) { intent ->
-                                            runCatching { context.startActivity(intent) }
-                                        }
-                                    },
-                                    onDeleteLut = { viewModel.deleteCustomLut(it) },
-                                    onSavePresetClick = { showSavePresetDialog = true },
-                                    onImportPresetOrLutClick = {
-                                        importPresetLutLauncher.launch(arrayOf("*/*"))
-                                    }
-                                )
-                                EditorTab.RETOUCH -> RetouchPanel(
-                                    activeTool = uiState.activeRetouchTool,
-                                    brushRadius = uiState.brushRadius,
-                                    brushIntensity = uiState.brushIntensity,
-                                    onSelectTool = { viewModel.selectRetouchTool(it) },
-                                    onRadiusChanged = { viewModel.setBrushRadius(it) },
-                                    onIntensityChanged = { viewModel.setBrushIntensity(it) },
-                                    isEraser = uiState.isEraser,
-                                    onToggleEraser = { viewModel.toggleEraser() },
-                                    texturePreserve = uiState.texturePreserve,
-                                    onTexturePreserveChanged = { viewModel.setTexturePreserve(it) },
-                                    brushHardness = uiState.brushHardness,
-                                    onHardnessChanged = { viewModel.setBrushHardness(it) },
-                                    sculptMode = uiState.sculptMode,
-                                    onSelectSculptMode = { viewModel.selectSculptMode(it) },
-                                    hasRetouchEdits = uiState.hasRetouchEdits,
-                                    onResetRetouch = { viewModel.resetRetouchLayer() },
-                                    onAutoSkinSmooth = { viewModel.applyAutoSkinSmoothing() },
-                                    onOpenBackgroundBlur = { viewModel.openBackgroundBlurTool() },
-                                    lang = lang,
-                                    hapticFeedback = hapticsEnabled
-                                )
-                                EditorTab.ADJUST -> AdjustPanel(
-                                    adjustments = uiState.adjustments,
-                                    activeCategory = uiState.activeAdjustCategory,
-                                    isMagicEnhanced = uiState.isMagicEnhanced,
-                                    onSelectCategory = { viewModel.selectAdjustCategory(it) },
-                                    onAdjustmentsChanged = { viewModel.updateAdjustments(it) },
-                                    onReset = { viewModel.resetAdjustments() },
-                                    onAutoEnhance = { viewModel.magicEnhance() },
-                                    lang = lang,
-                                    hapticFeedback = hapticsEnabled,
-                                    onEditFinished = { viewModel.finishContinuousEdit() }
-                                )
-                                EditorTab.COLOR_GRADE -> ColorGradePanel(
-                                    colorGrade = uiState.colorGrade,
-                                    onSelectTone = { viewModel.selectColorGradeTone(it) },
-                                    onWheelChanged = { viewModel.updateActiveColorWheel(it) },
-                                    onBalanceChanged = { viewModel.updateColorGradeBalance(it) },
-                                    onResetWheel = { viewModel.resetActiveColorWheel() },
-                                    onResetAll = { viewModel.resetAllColorGrade() },
-                                    lang = lang,
-                                    hapticFeedback = hapticsEnabled,
-                                    onIntensityChanged = { viewModel.updateColorGradeIntensity(it) },
-                                    onApplyPreset = { viewModel.applyColorGradePreset(it) },
-                                    onEditFinished = { viewModel.finishContinuousEdit() }
-                                )
-                                EditorTab.CURVES -> CurvesPanel(
-                                    curves = uiState.curves,
-                                    onSelectChannel = { viewModel.selectCurveChannel(it) },
-                                    onCurveChanged = { viewModel.updateActiveCurve(it) },
-                                    onResetChannel = { viewModel.resetActiveCurve() },
-                                    lang = lang,
-                                    histogram = uiState.curvesHistogram,
-                                    hapticFeedback = hapticsEnabled,
-                                    onApplyPreset = { viewModel.applyCurvePreset(it) },
-                                    onResetAll = { viewModel.resetAllCurves() },
-                                    onEditFinished = { viewModel.finishContinuousEdit() }
-                                )
-                                EditorTab.HSL -> HslPanel(
-                                    hsl = uiState.hsl,
-                                    onSelectChannel = { viewModel.selectHslChannel(it) },
-                                    onAdjustmentChanged = { viewModel.updateHslAdjustment(it) },
-                                    onResetChannel = { viewModel.resetActiveHslChannel() },
-                                    lang = lang,
-                                    hapticFeedback = hapticsEnabled,
-                                    onEditFinished = { viewModel.finishContinuousEdit() }
-                                )
-                                EditorTab.CROP -> CropPanel(
-                                    onRotate = { viewModel.rotateClockwise() },
-                                    onRotateLeft = { viewModel.rotateCounterClockwise() },
-                                    onFlipH = { viewModel.flipHorizontal() },
-                                    onFlipV = { viewModel.flipVertical() },
-                                    selectedRatio = uiState.selectedCropRatio,
-                                    isRatioInverted = uiState.isCropRatioInverted,
-                                    cropRect = uiState.pendingCropRect,
-                                    straightenDegrees = uiState.pendingStraightenDegrees,
-                                    cropGridStyle = uiState.cropGridStyle,
-                                    onSelectRatio = { viewModel.selectCropRatio(it) },
-                                    onSwapRatioOrientation = { viewModel.swapCropRatioOrientation() },
-                                    onStraightenChanged = { viewModel.setPendingStraighten(it) },
-                                    onCycleGridStyle = { viewModel.cycleCropGridStyle() },
-                                    onApplyCrop = { viewModel.applyPendingCrop() },
-                                    onResetCrop = { viewModel.resetPendingCropRect() },
-                                    lang = lang,
-                                    hapticFeedback = hapticsEnabled
-                                )
-                                EditorTab.STAMPS -> StampPanel(
-                                    stamp = uiState.stamp,
-                                    activeFrame = uiState.activeFrame,
-                                    watermark = uiState.watermark,
-                                    onSelectStyle = { viewModel.selectStampStyle(it) },
-                                    onLabelChanged = { viewModel.setStampLabel(it) },
-                                    onSelectPosition = { viewModel.selectStampPosition(it) },
-                                    onSelectColor = { viewModel.selectStampColor(it) },
-                                    onOpacityChanged = { viewModel.setStampOpacity(it) },
-                                    onSizeChanged = { viewModel.setStampSize(it) },
-                                    onRotationChanged = { viewModel.setStampRotation(it) },
-                                    onToggleDate = { viewModel.toggleStampDate() },
-                                    onToggleFrameMargin = { viewModel.toggleStampFrameMargin() },
-                                    onSelectFrame = { viewModel.selectFrame(it) },
-                                    onApplyPreset = { viewModel.applyStampPreset(it) },
-                                    onReset = { viewModel.resetStamp() },
-                                    onToggleWatermark = { viewModel.toggleWatermark(it) },
-                                    onUpdateWatermark = { coalesce, updater -> viewModel.updateWatermark(coalesce, updater) },
-                                    onEditFinished = { viewModel.finishContinuousEdit() },
-                                    lang = lang,
-                                    hapticFeedback = hapticsEnabled
-                                )
-                            }
-                        }
+                                .height(drawerHeight)
+                        )
                     }
 
                     Box(
@@ -934,16 +1304,6 @@ fun PhotoEditorScreen(
 
                     // Main Category Tab Row + Pinned One-Tap Magic Enhance Action
                     val selectedTabIndex = orderedTabs.indexOf(uiState.activeTab).coerceAtLeast(0)
-                    val magicBg by animateColorAsState(
-                        targetValue = if (uiState.isMagicEnhanced) AccentCyan else AccentCyan.copy(alpha = 0.14f),
-                        animationSpec = tween(160),
-                        label = "magic_enhance_bg"
-                    )
-                    val magicBorder by animateColorAsState(
-                        targetValue = if (uiState.isMagicEnhanced) AccentCyan else AccentCyan.copy(alpha = 0.48f),
-                        animationSpec = tween(160),
-                        label = "magic_enhance_border"
-                    )
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1010,19 +1370,7 @@ fun PhotoEditorScreen(
                         ) {
                             orderedTabs.forEach { tab ->
                                 val isSelected = uiState.activeTab == tab
-                                val hasTabEdits = when (tab) {
-                                    EditorTab.FILTERS -> uiState.activePreset != com.example.model.FilterPresets.NONE || uiState.activeLut != null
-                                    EditorTab.RETOUCH -> uiState.hasRetouchEdits
-                                    EditorTab.ADJUST -> !uiState.adjustments.isDefault
-                                    EditorTab.COLOR_GRADE -> !uiState.colorGrade.isDefault
-                                    EditorTab.CURVES -> !uiState.curves.isDefault
-                                    EditorTab.HSL -> !uiState.hsl.isDefault
-                                    EditorTab.CROP -> !uiState.pendingCropRect.isFull ||
-                                        kotlin.math.abs(uiState.pendingStraightenDegrees) >= 0.1f
-                                    EditorTab.STAMPS -> uiState.stamp.hasVisibleEffect ||
-                                        uiState.watermark.hasVisibleEffect ||
-                                        uiState.activeFrame != com.example.model.FrameStyle.NONE
-                                }
+                                val hasTabEdits = hasTabEditsFor(tab)
                                 val tabInteraction = remember { MutableInteractionSource() }
                                 val iconScale by animateFloatAsState(
                                     targetValue = if (isSelected) 1.14f else 1f,
@@ -1205,21 +1553,6 @@ fun PhotoEditorScreen(
                     viewModel.saveCurrentProject(title)
                 },
                 onDismiss = { showSaveProjectDialog = false }
-            )
-        }
-
-        // Batch Filter & Watermark Export Modal
-        if (uiState.showBatchExportModal) {
-            BatchExportModal(
-                batchState = uiState.batchExport,
-                customPresets = uiState.customPresets,
-                availableLuts = uiState.availableLuts,
-                lang = lang,
-                onPickPhotos = { viewModel.setBatchUris(it) },
-                onUpdateConfig = { viewModel.updateBatchConfig(it) },
-                onStartExport = { viewModel.startBatchExport() },
-                onCancelExport = { viewModel.cancelBatchExport() },
-                onDismiss = { viewModel.closeBatchExportModal() }
             )
         }
 

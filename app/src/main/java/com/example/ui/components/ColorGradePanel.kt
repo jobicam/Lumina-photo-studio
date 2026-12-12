@@ -12,6 +12,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Icon
@@ -96,12 +98,23 @@ fun ColorGradePanel(
     var lastBalStep by remember { mutableIntStateOf(colorGrade.balance.roundToInt()) }
     var lastMixStep by remember { mutableIntStateOf((colorGrade.intensity * 100f).roundToInt()) }
 
-    Column(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 6.dp)
             .testTag("color_grade_panel")
     ) {
+        val wheelSize = if (constraints.hasBoundedHeight) {
+            (maxHeight - 130.dp).coerceIn(112.dp, 154.dp)
+        } else {
+            154.dp
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 14.dp, vertical = 4.dp)
+        ) {
         // Tone selector chips + Reset controls
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -251,9 +264,7 @@ fun ColorGradePanel(
 
         // Interactive Color Wheel + Luma/Balance/Mix Sliders
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -263,7 +274,7 @@ fun ColorGradePanel(
                 onEditFinished = onEditFinished,
                 hapticFeedback = hapticFeedback,
                 modifier = Modifier
-                    .size(154.dp)
+                    .size(wheelSize)
                     .testTag("color_grade_wheel_canvas")
             )
 
@@ -409,6 +420,7 @@ fun ColorGradePanel(
             color = TextSecondary,
             maxLines = 1
         )
+        }
     }
 }
 

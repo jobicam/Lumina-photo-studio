@@ -798,13 +798,17 @@ fun PhotoCanvas(
         // Quick Zoom In / Out / Reset pill bar for precision editing & retouching
         val showZoomControls = displayBitmap != null && containerWidth > 0f && containerHeight > 0f &&
             !isSplitView && !isCropMode && !isComparing
+        val compactCanvasHeight = maxHeight < 380.dp
         AnimatedVisibility(
             visible = showZoomControls,
             enter = fadeIn(tween(180)) + scaleIn(initialScale = 0.92f),
             exit = fadeOut(tween(140)) + scaleOut(targetScale = 0.92f),
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(end = 16.dp, bottom = 64.dp)
+                .padding(
+                    end = if (compactCanvasHeight) 12.dp else 16.dp,
+                    bottom = if (compactCanvasHeight) 54.dp else 64.dp
+                )
         ) {
             if (displayBitmap != null && containerWidth > 0f && containerHeight > 0f) {
                 val bmpWidth = displayBitmap.width.toFloat()

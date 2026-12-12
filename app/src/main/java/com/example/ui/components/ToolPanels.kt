@@ -22,6 +22,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.ui.graphics.graphicsLayer
@@ -151,6 +152,7 @@ fun FiltersPanel(
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
             .padding(vertical = 6.dp)
             .testTag("filters_panel")
     ) {
@@ -753,7 +755,7 @@ private fun AdjustSliderItem(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Row(
-            modifier = Modifier.width(88.dp),
+            modifier = Modifier.width(80.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (isModified) {
@@ -837,195 +839,217 @@ fun CurvesPanel(
     val activeCurve = curves.getActiveCurve()
     val editedCount = curves.editedChannelCount()
 
-    Column(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp)
-            .testTag("curves_panel"),
-        horizontalAlignment = Alignment.CenterHorizontally
+            .testTag("curves_panel")
     ) {
-        // Channel Tabs + Reset Controls
-        Row(
+        val adaptiveCanvasSize = if (constraints.hasBoundedHeight) {
+            (maxHeight - 108.dp).coerceIn(136.dp, 204.dp)
+        } else {
+            204.dp
+        }
+
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+                .verticalScroll(rememberScrollState())
+                .padding(vertical = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            // Channel Tabs + Reset Controls
             Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                CurveChannel.values().forEach { ch ->
-                    val isSelected = curves.activeChannel == ch
-                    val isEdited = !curves.getCurve(ch).isLinear()
-                    val dotColor = when (ch) {
-                        CurveChannel.RGB -> Color.White
-                        CurveChannel.RED -> Color(0xFFFF5252)
-                        CurveChannel.GREEN -> Color(0xFF69F0AE)
-                        CurveChannel.BLUE -> Color(0xFF448AFF)
-                    }
-                    val tabBg by animateColorAsState(
-                        targetValue = if (isSelected) StudioSurfaceVariant else StudioCard,
-                        animationSpec = tween(160),
-                        label = "curve_bg_${ch.name}"
-                    )
-                    val tabBorder by animateColorAsState(
-                        targetValue = if (isSelected) dotColor else if (isEdited) dotColor.copy(alpha = 0.5f) else StudioBorder,
-                        animationSpec = tween(160),
-                        label = "curve_border_${ch.name}"
-                    )
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    CurveChannel.values().forEach { ch ->
+                        val isSelected = curves.activeChannel == ch
+                        val isEdited = !curves.getCurve(ch).isLinear()
+                        val dotColor = when (ch) {
+                            CurveChannel.RGB -> Color.White
+                            CurveChannel.RED -> Color(0xFFFF5252)
+                            CurveChannel.GREEN -> Color(0xFF69F0AE)
+                            CurveChannel.BLUE -> Color(0xFF448AFF)
+                        }
+                        val tabBg by animateColorAsState(
+                            targetValue = if (isSelected) StudioSurfaceVariant else StudioCard,
+                            animationSpec = tween(160),
+                            label = "curve_bg_${ch.name}"
+                        )
+                        val tabBorder by animateColorAsState(
+                            targetValue = if (isSelected) dotColor else if (isEdited) dotColor.copy(alpha = 0.5f) else StudioBorder,
+                            animationSpec = tween(160),
+                            label = "curve_border_${ch.name}"
+                        )
 
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(tabBg)
-                            .border(
-                                width = if (isSelected) 1.5.dp else 1.dp,
-                                color = tabBorder,
-                                shape = RoundedCornerShape(12.dp)
-                            )
-                            .bounceClickable(pressedScale = 0.93f) { onSelectChannel(ch) }
-                            .padding(horizontal = 9.dp, vertical = 6.dp)
-                            .testTag("curve_channel_${ch.name.lowercase()}")
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                modifier = Modifier
-                                    .size(7.dp)
-                                    .background(dotColor, CircleShape)
-                            )
-                            Spacer(modifier = Modifier.width(5.dp))
-                            Text(
-                                text = ch.label,
-                                color = if (isSelected) dotColor else TextPrimary,
-                                fontSize = 11.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
-                            )
-                            if (isEdited) {
-                                Spacer(modifier = Modifier.width(4.dp))
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(tabBg)
+                                .border(
+                                    width = if (isSelected) 1.5.dp else 1.dp,
+                                    color = tabBorder,
+                                    shape = RoundedCornerShape(12.dp)
+                                )
+                                .bounceClickable(pressedScale = 0.93f) { onSelectChannel(ch) }
+                                .padding(horizontal = 9.dp, vertical = 6.dp)
+                                .testTag("curve_channel_${ch.name.lowercase()}")
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
                                 Box(
                                     modifier = Modifier
-                                        .size(5.dp)
-                                        .background(AccentCyan, CircleShape)
+                                        .size(7.dp)
+                                        .background(dotColor, CircleShape)
                                 )
+                                Spacer(modifier = Modifier.width(5.dp))
+                                Text(
+                                    text = ch.label,
+                                    color = if (isSelected) dotColor else TextPrimary,
+                                    fontSize = 11.sp,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                                if (isEdited) {
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Box(
+                                        modifier = Modifier
+                                            .size(5.dp)
+                                            .background(AccentCyan, CircleShape)
+                                    )
+                                }
                             }
                         }
                     }
                 }
+
+                Spacer(modifier = Modifier.width(6.dp))
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (editedCount >= 2 || (!curves.isDefault && activeCurve.isLinear())) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(StudioCard)
+                                .border(1.dp, StudioBorder, RoundedCornerShape(10.dp))
+                                .bounceClickable(pressedScale = 0.92f) { onResetAll() }
+                                .padding(horizontal = 8.dp, vertical = 5.dp)
+                                .testTag("curves_reset_all_button")
+                        ) {
+                            Text(
+                                text = AppStrings.curvesResetAllLabel(lang),
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = AccentAmber,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(2.dp))
+                    }
+
+                    val curvesResetInteraction = remember { MutableInteractionSource() }
+                    IconButton(
+                        onClick = onResetChannel,
+                        interactionSource = curvesResetInteraction,
+                        modifier = Modifier
+                            .pressBounce(curvesResetInteraction, pressedScale = 0.88f)
+                            .testTag("curves_reset_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Refresh,
+                            contentDescription = "Reset curve channel",
+                            tint = if (activeCurve.isLinear()) TextSecondary else AccentCyan,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
             }
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (editedCount >= 2 || (!curves.isDefault && activeCurve.isLinear())) {
+            Spacer(modifier = Modifier.height(4.dp))
+
+            // Curves interactive canvas with live histogram silhouette & ghost channels
+            CurvesCanvas(
+                curve = activeCurve,
+                channel = curves.activeChannel,
+                onCurveChanged = onCurveChanged,
+                allCurves = curves,
+                histogram = histogram,
+                hapticFeedback = hapticFeedback,
+                canvasSize = adaptiveCanvasSize,
+                onEditFinished = onEditFinished
+            )
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            // Quick 1-Tap Curve Looks strip
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                CurvePreset.values().forEach { preset ->
+                    val isActivePreset = preset.matches(activeCurve)
+                    val chipBg by animateColorAsState(
+                        targetValue = if (isActivePreset) AccentCyan.copy(alpha = 0.16f) else StudioCard,
+                        animationSpec = tween(150),
+                        label = "curve_preset_bg_${preset.name}"
+                    )
+                    val chipBorder by animateColorAsState(
+                        targetValue = if (isActivePreset) AccentCyan else StudioBorder,
+                        animationSpec = tween(150),
+                        label = "curve_preset_border_${preset.name}"
+                    )
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(10.dp))
-                            .background(StudioCard)
-                            .border(1.dp, StudioBorder, RoundedCornerShape(10.dp))
-                            .bounceClickable(pressedScale = 0.92f) { onResetAll() }
-                            .padding(horizontal = 8.dp, vertical = 5.dp)
-                            .testTag("curves_reset_all_button")
+                            .background(chipBg)
+                            .border(1.dp, chipBorder, RoundedCornerShape(10.dp))
+                            .bounceClickable(pressedScale = 0.94f) {
+                                if (hapticFeedback) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                                if (onApplyPreset != null) {
+                                    onApplyPreset(preset)
+                                } else {
+                                    onCurveChanged(preset.toSingleCurve())
+                                    onEditFinished()
+                                }
+                            }
+                            .padding(horizontal = 10.dp, vertical = 5.dp)
+                            .testTag("curve_preset_${preset.name.lowercase()}")
                     ) {
                         Text(
-                            text = AppStrings.curvesResetAllLabel(lang),
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = AccentAmber
+                            text = AppStrings.curvePresetLabel(preset, lang),
+                            fontSize = 11.sp,
+                            fontWeight = if (isActivePreset) FontWeight.Bold else FontWeight.Medium,
+                            color = if (isActivePreset) AccentCyan else TextPrimary
                         )
                     }
-                    Spacer(modifier = Modifier.width(2.dp))
-                }
-
-                val curvesResetInteraction = remember { MutableInteractionSource() }
-                IconButton(
-                    onClick = onResetChannel,
-                    interactionSource = curvesResetInteraction,
-                    modifier = Modifier
-                        .pressBounce(curvesResetInteraction, pressedScale = 0.88f)
-                        .testTag("curves_reset_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Refresh,
-                        contentDescription = "Reset curve channel",
-                        tint = if (activeCurve.isLinear()) TextSecondary else AccentCyan,
-                        modifier = Modifier.size(18.dp)
-                    )
                 }
             }
+
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = AppStrings.curvesHint(lang),
+                fontSize = 10.sp,
+                color = TextSecondary,
+                maxLines = 1
+            )
         }
-
-        Spacer(modifier = Modifier.height(4.dp))
-
-        // Curves interactive canvas with live histogram silhouette & ghost channels
-        CurvesCanvas(
-            curve = activeCurve,
-            channel = curves.activeChannel,
-            onCurveChanged = onCurveChanged,
-            allCurves = curves,
-            histogram = histogram,
-            hapticFeedback = hapticFeedback,
-            onEditFinished = onEditFinished
-        )
-
-        Spacer(modifier = Modifier.height(6.dp))
-
-        // Quick 1-Tap Curve Looks strip
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(7.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            CurvePreset.values().forEach { preset ->
-                val isActivePreset = preset.matches(activeCurve)
-                val chipBg by animateColorAsState(
-                    targetValue = if (isActivePreset) AccentCyan.copy(alpha = 0.16f) else StudioCard,
-                    animationSpec = tween(150),
-                    label = "curve_preset_bg_${preset.name}"
-                )
-                val chipBorder by animateColorAsState(
-                    targetValue = if (isActivePreset) AccentCyan else StudioBorder,
-                    animationSpec = tween(150),
-                    label = "curve_preset_border_${preset.name}"
-                )
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(chipBg)
-                        .border(1.dp, chipBorder, RoundedCornerShape(10.dp))
-                        .bounceClickable(pressedScale = 0.94f) {
-                            if (hapticFeedback) {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            }
-                            if (onApplyPreset != null) {
-                                onApplyPreset(preset)
-                            } else {
-                                onCurveChanged(preset.toSingleCurve())
-                                onEditFinished()
-                            }
-                        }
-                        .padding(horizontal = 10.dp, vertical = 5.dp)
-                        .testTag("curve_preset_${preset.name.lowercase()}")
-                ) {
-                    Text(
-                        text = AppStrings.curvePresetLabel(preset, lang),
-                        fontSize = 11.sp,
-                        fontWeight = if (isActivePreset) FontWeight.Bold else FontWeight.Medium,
-                        color = if (isActivePreset) AccentCyan else TextPrimary
-                    )
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            text = AppStrings.curvesHint(lang),
-            fontSize = 10.sp,
-            color = TextSecondary,
-            maxLines = 1
-        )
     }
 }
 
@@ -1048,6 +1072,7 @@ fun HslPanel(
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
             .padding(vertical = 4.dp)
             .testTag("hsl_panel")
     ) {
@@ -1337,18 +1362,23 @@ fun CropPanel(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = 14.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .horizontalScroll(rememberScrollState()),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Text(
                     text = AppStrings.aspectRatio(lang),
                     fontSize = 12.sp,
-                    color = TextSecondary
+                    color = TextSecondary,
+                    maxLines = 1,
+                    softWrap = false
                 )
 
                 // Grid overlay style cycle chip
@@ -1413,6 +1443,8 @@ fun CropPanel(
                     }
                 }
             }
+
+            Spacer(modifier = Modifier.width(6.dp))
 
             Row(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),

@@ -35,6 +35,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.model.CurveChannel
@@ -67,6 +68,7 @@ fun CurvesCanvas(
     allCurves: CurvesState? = null,
     histogram: HistogramData? = null,
     hapticFeedback: Boolean = true,
+    canvasSize: Dp = 204.dp,
     onEditFinished: () -> Unit = {}
 ) {
     val haptic = LocalHapticFeedback.current
@@ -136,7 +138,7 @@ fun CurvesCanvas(
 
     Box(
         modifier = modifier
-            .size(204.dp)
+            .size(canvasSize)
             .clip(RoundedCornerShape(12.dp))
             .background(StudioCard)
             .border(1.dp, StudioBorder.copy(alpha = 0.7f), RoundedCornerShape(12.dp))
